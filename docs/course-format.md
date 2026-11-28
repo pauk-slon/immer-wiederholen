@@ -58,7 +58,7 @@ A list of exercises:
 |---|---|---|
 | `word` | yes | the vocabulary item that the exercise practices |
 | `topic` | yes | the grammar aspect that the exercise practices |
-| `question` | yes | the text that the learner sees, such as a sentence with a `___` gap or a bare verb to conjugate. Use parentheses only for the material of the task (see [Parentheses](#parentheses)) |
+| `question` | yes | the text that the learner sees, such as a sentence with a `___` gap or a bare verb to conjugate. Parentheses in it hold only the material of the task (see [Parentheses](#parentheses)) |
 | `answer` | yes | the correct answer, or a list of correct answers (see [Several correct answers](#several-correct-answers)) |
 | `distractors` | yes, may be `[]` | wrong options. If there are any, the learner picks from `distractors` plus every answer, shuffled. If the list is empty, the learner types the answer. With [`show_primary_answer_only`](#several-correct-answers), the primary answer is the only correct option |
 | `explanation` | yes | `{ru, en}`, shown after every answer, right or wrong |
@@ -118,7 +118,7 @@ A recall asks the learner to type a whole sentence with the word they just answe
 
 | Field | Required | Meaning |
 |---|---|---|
-| `question` | yes | the prompt |
+| `question` | yes | the prompt. Parentheses in it hold only the material of the task, as in an exercise (see [Parentheses](#parentheses)) |
 | `answer` | yes | the accepted sentence, or a list of accepted sentences |
 | `hint` | no | `ru`, `en` or both, shown under the prompt, such as a translation of a rare word |
 
@@ -136,7 +136,7 @@ An exercise can have several classes, such as a narrow class and a broad class.
 
 ### Parentheses
 
-In a `question`, and also in a recall's `question`, parentheses hold only the material of the task. The learner changes this material to get the answer. The material can be:
+In a `question`, and also in a recall's `question`, parentheses hold only the material of the task. This is the text that the learner uses in the answer, often in another form. The material can be:
 
 - a word, such as `Er kommt mit dem (frisch) Brot.`
 - a phrase, such as `Er antwortet (mein Vater).`
@@ -144,9 +144,9 @@ In a `question`, and also in a recall's `question`, parentheses hold only the ma
 
 A question can have more than one pair, such as `Wenn ich Zeit (haben), (können) ich dir helfen.`
 
-The bot and the web widget emphasize the text in parentheses. Often a question has no `___` gap, so the material shows where the answer goes.
+The bot and the web widget emphasize the text in parentheses, so the learner finds the material at once. Often a question has no `___` gap. Then the material also shows where the answer goes.
 
-Don't use parentheses for other text in a question, such as a note or `(z. B.)`. The learner would see this text as the task. Put such text into `description` or into the topic's `instruction`.
+Don't use parentheses for other text in a question, such as the note `(z. B. im Sommer)`. The learner would see this text as the task. Put such text into `description` or into the topic's `instruction`.
 
 ### Validation
 

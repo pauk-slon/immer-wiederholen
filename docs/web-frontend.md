@@ -114,7 +114,7 @@ The widget defines all its colors and changes them for `prefers-color-scheme: da
 
 ### The material of the task
 
-`questionHtml()` escapes the question of an exercise or a recall, and then emphasizes the text in each pair of parentheses, as the bot does (see [Course format](course-format.md#parentheses)). The question is already bold, so the emphasis is a color, not a heavier font. `EMPHASIZE_TASK_MATERIAL` in `widget.js` turns the emphasis off.
+`questionHtml()` escapes the question of an exercise or a recall. Then it emphasizes the text in each pair of parentheses, as the bot does (see [Course format](course-format.md#parentheses)). The question is already bold, so the emphasis is a color, not a heavier font. `EMPHASIZE_TASK_MATERIAL` in `widget.js` turns the emphasis off.
 
 ### A deck of cards
 
