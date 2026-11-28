@@ -309,7 +309,7 @@ const STYLES = `
     text-align: center;
   }
   .question { font-size: 1.1em; font-weight: 600; }
-  .task-material { color: var(--gew-primary); }
+  .task-material { font-style: italic; }
   /* font-size: 1.1em matches .question — on the result card, this
      label (the ✅/❌ verdict plus, when wrong, the correct answer itself)
      plays .question's role in its own .centered-pair with .explanation
