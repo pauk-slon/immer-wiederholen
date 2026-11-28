@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from wiederholen.bot.bootstrap import load_bot_info
+from wiederholen.bot.bootstrap import load_bot_info, load_greeting
 from wiederholen.school.curriculum import Course
 
 DEMO_PATH = Path(__file__).parents[2] / "demo"
@@ -53,3 +53,8 @@ def test_demo_course_has_bot_info(monkeypatch: pytest.MonkeyPatch) -> None:
     bot_info = load_bot_info()
     assert bot_info is not None
     assert set(bot_info) == {"ru", "en"}
+
+
+def test_demo_course_has_a_greeting(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("COURSE_PATH", str(DEMO_PATH))
+    assert load_greeting() is not None

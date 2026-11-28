@@ -228,9 +228,12 @@ The bot shows each question of the topic with an illustration of the sentence (a
 
 ## bot.yaml
 
-**Bot only.** `bot.yaml` sets the bot's Telegram profile for each language.
+**Bot only.** `bot.yaml` sets the bot's Telegram profile and its greeting for each language.
 
 ```yaml
+greeting:
+  ru: Привет! Я буду давать вам короткие уроки по немецкой грамматике. …
+  en: Hi! I'll give you short German grammar lessons. …
 info:
   ru:
     name: Immer wiederholen!
@@ -242,7 +245,9 @@ info:
     short_description: German grammar on repeat
 ```
 
-The bot applies the file to its Telegram profile on every start. It ignores language keys other than `ru` and `en`. If the file is missing, the bot doesn't change its profile.
+The bot applies `info` to its Telegram profile on every start. It ignores language keys other than `ru` and `en` in `info`. If the file is missing, the bot doesn't change its profile.
+
+`greeting` is the reply to `/start`, in `ru` and `en`. The bot doesn't know the subject of the course, so the greeting of the course names it. The greeting also describes how the learner practices, for example the practice after a lesson. Without `greeting`, the bot uses a short greeting of its own that doesn't name the subject. The bot doesn't start if `greeting` doesn't have exactly the `ru` and `en` keys, or if a text is empty.
 
 ## lesson_recall.md
 
