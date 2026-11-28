@@ -8,6 +8,7 @@ from aiogram.fsm.storage.redis import RedisStorage
 from anthropic import AsyncAnthropic
 
 from wiederholen.school import (
+    LANGUAGES,
     CachedCueStore,
     Course,
     CueStore,
@@ -88,14 +89,20 @@ def load_anthropic_client() -> AsyncAnthropic | None:
     return AsyncAnthropic(api_key=api_key)
 
 
-def load_bot_info() -> dict[Language, BotInfo] | None:
-    # Optional, same as topics.yaml: if bot.yaml's absent, main() just
-    # leaves whatever name/description Telegram already has on file.
+def _load_bot_yaml() -> dict | None:
     path = Path(os.environ.get("COURSE_PATH", "data")) / "bot.yaml"
     if not path.exists():
         return None
     with open(path) as f:
-        data = yaml.safe_load(f) or {}
+        return yaml.safe_load(f) or {}
+
+
+def load_bot_info() -> dict[Language, BotInfo] | None:
+    # Optional, same as topics.yaml: if bot.yaml's absent, main() just
+    # leaves whatever name/description Telegram already has on file.
+    data = _load_bot_yaml()
+    if data is None:
+        return None
     info = data.get("info") or {}
     return {
         language: BotInfo(
@@ -105,6 +112,22 @@ def load_bot_info() -> dict[Language, BotInfo] | None:
         )
         for language, entry in info.items()
     }
+
+
+def load_greeting() -> dict[Language, str] | None:
+    # Optional: without it, /start uses the engine's own greeting, which
+    # doesn't name the subject of the course
+    greeting = (_load_bot_yaml() or {}).get("greeting")
+    if greeting is None:
+        return None
+    if not isinstance(greeting, dict) or set(greeting) != LANGUAGES:
+        raise ValueError(
+            f"bot.yaml greeting must have keys {LANGUAGES}, got {greeting!r}"
+        )
+    for language, text in greeting.items():
+        if not isinstance(text, str) or not text.strip():
+            raise ValueError(f"bot.yaml greeting.{language} must be a non-empty text")
+    return greeting
 
 
 def load_bot_course_and_storage() -> tuple[

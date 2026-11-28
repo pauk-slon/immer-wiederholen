@@ -37,6 +37,31 @@ async def test_defaults_to_ru(
     assert requests[0].text == RU.start
 
 
+@pytest.mark.parametrize("language", ["ru", "en"])
+async def test_greets_with_the_greeting_of_the_course(
+    state: FSMContext,
+    feed_message: FeedMessage,
+    language: str,
+) -> None:
+    await state.update_data(language=language)
+    greeting = {"ru": "Привет из курса!", "en": "Hi from the course!"}
+    requests = await feed_message("/start", course=_course(), greeting=greeting)
+
+    assert requests[0].text == greeting[language]
+
+
+async def test_greeting_of_the_course_keeps_the_topic_groups_of_a_link(
+    feed_message: FeedMessage,
+) -> None:
+    greeting = {"ru": "Привет из курса!", "en": "Hi from the course!"}
+    requests = await feed_message(
+        "/start ru-cases", course=_course(), greeting=greeting
+    )
+
+    assert requests[0].text.startswith("Привет из курса!\n\n✅")
+    assert "Падежи" in requests[0].text
+
+
 @pytest.mark.parametrize("language,expected", [("ru", RU.start), ("en", EN.start)])
 async def test_responds_in_current_language(
     state: FSMContext,

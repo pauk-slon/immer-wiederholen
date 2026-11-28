@@ -139,6 +139,7 @@ async def test_starts_polling_with_bot_and_dependencies(
     assert kwargs["feature_flags"] == {}
     assert kwargs["anthropic_client"] is None
     assert kwargs["cue_store"] is None
+    assert kwargs["greeting"] is None
     exercise = Tutor(kwargs["course"], {}).next_exercise()
     assert exercise is not None
     assert exercise == Exercise.from_dict(dict(exercise_data))
@@ -275,6 +276,53 @@ async def test_sets_short_description_for_all_languages(
     assert short_description_calls == {
         lc: p["short_description"] for lc, p in bot_info_data.items()
     }
+
+
+async def test_starts_polling_with_the_greeting_of_the_course(
+    mock_main_io: MockMainIO,
+    tmp_yaml_file: TmpYamlFile,
+) -> None:
+    greeting = {"ru": "Привет!", "en": "Hi!"}
+    with (
+        tmp_yaml_file({"greeting": greeting}, filename="bot.yaml"),
+        mock_main_io() as (_mock_request, mock_polling),
+    ):
+        await main()
+
+    _args, kwargs = mock_polling.call_args
+    assert kwargs["greeting"] == greeting
+
+
+@pytest.mark.parametrize("greeting", [{"ru": "Привет!"}, "Привет!"])
+async def test_a_greeting_without_every_language_fails_the_start(
+    mock_main_io: MockMainIO,
+    tmp_yaml_file: TmpYamlFile,
+    greeting: object,
+) -> None:
+    with (
+        tmp_yaml_file({"greeting": greeting}, filename="bot.yaml"),
+        mock_main_io() as (_mock_request, mock_polling),
+        pytest.raises(ValueError, match="greeting must have keys"),
+    ):
+        await main()
+
+    mock_polling.assert_not_called()
+
+
+@pytest.mark.parametrize("text", ["", "  ", 42])
+async def test_an_empty_greeting_fails_the_start(
+    mock_main_io: MockMainIO,
+    tmp_yaml_file: TmpYamlFile,
+    text: object,
+) -> None:
+    with (
+        tmp_yaml_file({"greeting": {"ru": "Привет!", "en": text}}, filename="bot.yaml"),
+        mock_main_io() as (_mock_request, mock_polling),
+        pytest.raises(ValueError, match="greeting.en must be a non-empty text"),
+    ):
+        await main()
+
+    mock_polling.assert_not_called()
 
 
 async def test_skips_name_and_description_when_bot_yaml_is_absent(

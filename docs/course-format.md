@@ -228,7 +228,7 @@ The bot shows each question of the topic with an illustration of the sentence (a
 
 ## bot.yaml
 
-**Bot only.** `bot.yaml` sets the bot's Telegram profile for each language.
+**Bot only.** `bot.yaml` sets the bot's Telegram profile and its greeting for each language.
 
 ```yaml
 info:
@@ -240,9 +240,16 @@ info:
     name: Immer wiederholen!
     description: German grammar on repeat
     short_description: German grammar on repeat
+greeting:
+  ru: Привет! Я буду давать вам короткие уроки по немецкой грамматике. …
+  en: Hi! I'll give you short German grammar lessons. …
 ```
 
-The bot applies the file to its Telegram profile on every start. It ignores language keys other than `ru` and `en`. If the file is missing, the bot doesn't change its profile.
+The bot applies `info` to its Telegram profile on every start. It ignores language keys other than `ru` and `en` in `info`. If the file is missing, the bot doesn't change its profile.
+
+`greeting` is the reply to `/start`, in `ru` and `en`. Without it, the bot uses a short greeting of its own. The bot doesn't know the subject of the course, so its own greeting doesn't name it. The bot doesn't start if `greeting` doesn't have exactly the `ru` and `en` keys, or if a text is empty.
+
+Name the subject of the course in the greeting, and say how the learner practices. For example, if the course has a [`lesson_recall.md`](#lesson_recallmd), say that the learner translates a few sentences after a lesson. The learner gets the same greeting at the first `/start` and at every later one, so don't write it only for a new learner. The greeting is plain text, so the learner sees markup characters such as `*` or `<b>` as they are.
 
 ## lesson_recall.md
 

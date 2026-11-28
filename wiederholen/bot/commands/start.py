@@ -34,7 +34,11 @@ def _parse_payload(
 
 @router.message(Command("start"))
 async def command_start(
-    message: Message, state: FSMContext, command: CommandObject, course: Course
+    message: Message,
+    state: FSMContext,
+    command: CommandObject,
+    course: Course,
+    greeting: dict[Language, str] | None = None,
 ) -> None:
     # A "start the bot" link can carry a language and topic groups as the
     # deep-link payload (t.me/<bot>?start=en-nouns), which Telegram delivers
@@ -63,7 +67,7 @@ async def command_start(
             await state.update_data(language=language)
     await clear_stale_buttons(message.bot, message.chat.id, state)
     locale = LOCALES[language]
-    text = locale.start
+    text = greeting[language] if greeting else locale.start
     if groups:
         text += (
             f"\n\n{describe_selected_groups(course, groups, language)}"
