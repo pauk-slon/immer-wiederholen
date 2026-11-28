@@ -434,7 +434,7 @@ def test_a_recall_after_a_wrong_answer_reports_a_required_first_attempt(
             {
                 "word": "warten",
                 "topic": "government",
-                "question": "Ich ___ (der Bus).",
+                "question": "Ich warte ___ den Bus.",
                 "recall_mode": "required",
                 "attempt": 1,
             },
@@ -444,7 +444,7 @@ def test_a_recall_after_a_wrong_answer_reports_a_required_first_attempt(
             {
                 "word": "warten",
                 "topic": "government",
-                "question": "Ich ___ (der Bus).",
+                "question": "Ich warte ___ den Bus.",
                 "is_correct": True,
                 "recall_mode": "required",
                 "attempt": 1,
@@ -498,7 +498,7 @@ def test_a_recall_answer_after_a_newer_answer_reports_no_mode_or_attempt(
             {
                 "word": "warten",
                 "topic": "government",
-                "question": "Ich ___ (der Bus).",
+                "question": "Ich warte ___ den Bus.",
                 "is_correct": False,
             },
         ),
@@ -529,7 +529,7 @@ def test_a_recall_answer_after_a_recall_for_another_exercise_reports_no_mode(
             {
                 "word": "warten",
                 "topic": "government",
-                "question": "Ich ___ (der Bus).",
+                "question": "Ich warte ___ den Bus.",
                 "is_correct": True,
             },
         ),
@@ -557,7 +557,7 @@ def test_a_recall_for_an_exercise_without_its_answer_reports_no_mode(
             {
                 "word": "warten",
                 "topic": "government",
-                "question": "Ich ___ (der Bus).",
+                "question": "Ich warte ___ den Bus.",
             },
         ),
     ]

@@ -3,6 +3,7 @@ import contextlib
 import html
 import logging
 import random
+import re
 from collections.abc import AsyncGenerator
 from typing import Final
 
@@ -77,6 +78,10 @@ _PHOTO_CAPTION_LIMIT: Final = 1024
 
 # Telegram doesn't send an empty message
 _KEYBOARD_REMOVAL_TEXT: Final = "…"
+
+# False shows the text in parentheses like the rest of the question
+EMPHASIZE_TASK_MATERIAL: Final = True
+_TASK_MATERIAL: Final = re.compile(r"\(([^()]+)\)")
 
 # A smaller lesson gives too few sentences for the wait of a generation
 _MIN_LESSON_RECALL_SIZE: Final = 3
@@ -335,8 +340,15 @@ def _make_skip_recall_button(locale: Locale) -> InlineKeyboardMarkup:
     return make_next_button(locale, locale.btn_recall_skip)
 
 
+def _render_question(question: str) -> str:
+    text = html.escape(question)
+    if EMPHASIZE_TASK_MATERIAL:
+        text = _TASK_MATERIAL.sub(r"(<b>\1</b>)", text)
+    return text
+
+
 def _recall_prompt(recall: Recall, language: Language, locale: Locale) -> str:
-    text = locale.recall_prompt.format(recall=html.escape(recall.question))
+    text = locale.recall_prompt.format(recall=_render_question(recall.question))
     hint = recall.hint.get(language) if recall.hint else None
     if hint:
         text += f"\n<i>{html.escape(hint)}</i>"
@@ -355,7 +367,7 @@ def _format_question(
     if lesson_counter is not None:
         position, size = lesson_counter
         prefix = f"{position}/{size} "
-    text = f"{prefix}❓ {html.escape(exercise.question)}"
+    text = f"{prefix}❓ {_render_question(exercise.question)}"
     if exercise.word_bank:
         # Reconstructs exactly the shape question's own hand-written
         # parenthetical hint used to have (see issue #191) — just shuffled

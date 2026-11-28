@@ -2,6 +2,7 @@ import re
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock
 
+import pytest
 from aiogram.fsm.context import FSMContext
 from aiogram.methods import SendMessage, SendPhoto
 from aiogram.types import (
@@ -13,6 +14,7 @@ from aiogram.types import (
 from tests.plugins.aiogram import FeedMessage
 from tests.plugins.curriculum import make_exercise
 from tests.plugins.student_record_book import SeedStudentRecord
+from wiederholen.bot.commands import wiederholen as wiederholen_command
 from wiederholen.bot.commands.wiederholen import STUDY_MORE, UserState
 from wiederholen.bot.l10n import RU, format_count
 from wiederholen.school import Course, CueStore, Exercise, Language, StudentID, Tutor
@@ -25,6 +27,29 @@ async def test_sends_exercise_question(
     requests = await feed_message("/wiederholen", course=Course([exercise]))
 
     assert len(requests) == 1
+    assert exercise.question in requests[0].text
+
+
+async def test_emphasizes_the_task_material_of_the_question(
+    feed_message: FeedMessage,
+) -> None:
+    exercise = make_exercise(question="Wenn ich (haben) Zeit & Lust, (kommen) ich.")
+    requests = await feed_message("/wiederholen", course=Course([exercise]))
+
+    assert (
+        "Wenn ich (<b>haben</b>) Zeit &amp; Lust, (<b>kommen</b>) ich."
+        in requests[0].text
+    )
+
+
+async def test_shows_the_task_material_plain_when_emphasis_is_off(
+    feed_message: FeedMessage,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(wiederholen_command, "EMPHASIZE_TASK_MATERIAL", False)
+    exercise = make_exercise(question="Er kommt mit dem (frisch) Brot.")
+    requests = await feed_message("/wiederholen", course=Course([exercise]))
+
     assert exercise.question in requests[0].text
 
 
