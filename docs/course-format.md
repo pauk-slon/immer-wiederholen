@@ -247,7 +247,7 @@ info:
 
 The bot applies `info` to its Telegram profile on every start. It ignores language keys other than `ru` and `en` in `info`. If the file is missing, the bot doesn't change its profile.
 
-`greeting` is the reply to `/start`, in `ru` and `en`. The bot doesn't know the subject of the course, so the greeting of the course names it. The greeting also describes how the learner practices, for example the practice after a lesson. Without `greeting`, the bot uses a short greeting of its own that doesn't name the subject. The bot doesn't start if `greeting` doesn't have exactly the `ru` and `en` keys, or if a text is empty.
+`greeting` is the reply to `/start`, in `ru` and `en`. It is plain text, so the learner sees markup characters such as `*` or `<b>` as they are. The bot doesn't know the subject of the course, so the greeting of the course names it. The greeting also describes how the learner practices, for example the practice after a lesson. Without `greeting`, the bot uses a short greeting of its own that doesn't name the subject. The bot doesn't start if `greeting` doesn't have exactly the `ru` and `en` keys, or if a text is empty.
 
 ## lesson_recall.md
 

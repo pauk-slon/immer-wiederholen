@@ -293,12 +293,14 @@ async def test_starts_polling_with_the_greeting_of_the_course(
     assert kwargs["greeting"] == greeting
 
 
+@pytest.mark.parametrize("greeting", [{"ru": "Привет!"}, "Привет!"])
 async def test_a_greeting_without_every_language_fails_the_start(
     mock_main_io: MockMainIO,
     tmp_yaml_file: TmpYamlFile,
+    greeting: object,
 ) -> None:
     with (
-        tmp_yaml_file({"greeting": {"ru": "Привет!"}}, filename="bot.yaml"),
+        tmp_yaml_file({"greeting": greeting}, filename="bot.yaml"),
         mock_main_io() as (_mock_request, mock_polling),
         pytest.raises(ValueError, match="greeting must have keys"),
     ):

@@ -120,9 +120,9 @@ def load_greeting() -> dict[Language, str] | None:
     greeting = (_load_bot_yaml() or {}).get("greeting")
     if greeting is None:
         return None
-    if set(greeting) != LANGUAGES:
+    if not isinstance(greeting, dict) or set(greeting) != LANGUAGES:
         raise ValueError(
-            f"bot.yaml greeting must have keys {LANGUAGES}, got {set(greeting)}"
+            f"bot.yaml greeting must have keys {LANGUAGES}, got {greeting!r}"
         )
     for language, text in greeting.items():
         if not isinstance(text, str) or not text.strip():
