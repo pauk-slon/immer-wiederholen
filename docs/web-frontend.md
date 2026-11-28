@@ -102,7 +102,7 @@ The page can change the widget through CSS custom properties, which pass into th
 |---|---|---|
 | `--gew-max-width` | `28rem` | the widget's maximum width |
 | `--gew-height` | `16rem` | the fixed height of every card |
-| `--gew-fg`, `--gew-muted`, `--gew-bg`, `--gew-border`, `--gew-choice-bg`, `--gew-primary`, `--gew-correct`, `--gew-wrong` | light and dark palettes | colors |
+| `--gew-fg`, `--gew-muted`, `--gew-bg`, `--gew-border`, `--gew-choice-bg`, `--gew-primary`, `--gew-correct`, `--gew-wrong`, `--gew-accent` | light and dark palettes | colors. `--gew-accent` emphasizes the material of the task |
 
 ## How the widget works
 
@@ -114,7 +114,7 @@ The widget defines all its colors and changes them for `prefers-color-scheme: da
 
 ### The material of the task
 
-`questionHtml()` escapes the question of an exercise or a recall. Then it emphasizes the text in each pair of parentheses, as the bot does (see [Course format](course-format.md#parentheses)). The question is already bold, so the emphasis is italic. Color alone would hide the emphasis from a learner who doesn't see colors well. `EMPHASIZE_TASK_MATERIAL` in `widget.js` turns the emphasis off.
+`questionHtml()` escapes the question of an exercise or a recall. Then it emphasizes the text in each pair of parentheses, as the bot does (see [Course format](course-format.md#parentheses)). The question is already bold, so the emphasis is italic and `--gew-accent`. The color makes the emphasis easy to see, and the italic shows it to a learner who doesn't see colors well. The accent isn't `--gew-primary`, because that color would make the text look like a link. `EMPHASIZE_TASK_MATERIAL` in `widget.js` turns the emphasis off.
 
 ### A deck of cards
 

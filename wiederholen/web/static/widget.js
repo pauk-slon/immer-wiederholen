@@ -31,6 +31,7 @@ const STYLES = `
     --gew-primary: #2563eb;
     --gew-correct: #16a34a;
     --gew-wrong: #dc2626;
+    --gew-accent: #b45309;
     /* Sizing, not just color, is a custom property too — a host page can
        override --gew-max-width/--gew-height (custom properties inherit
        through the Shadow DOM boundary even though ordinary properties
@@ -65,6 +66,7 @@ const STYLES = `
       --gew-primary: #3b82f6;
       --gew-correct: #4ade80;
       --gew-wrong: #f87171;
+      --gew-accent: #fbbf24;
     }
   }
   /* Empty (display: block, zero content) whenever _loginEnabled is off, so
@@ -309,7 +311,7 @@ const STYLES = `
     text-align: center;
   }
   .question { font-size: 1.1em; font-weight: 600; }
-  .task-material { font-style: italic; }
+  .task-material { font-style: italic; color: var(--gew-accent); }
   /* font-size: 1.1em matches .question — on the result card, this
      label (the ✅/❌ verdict plus, when wrong, the correct answer itself)
      plays .question's role in its own .centered-pair with .explanation
