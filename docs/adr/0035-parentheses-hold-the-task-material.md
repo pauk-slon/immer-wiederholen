@@ -1,6 +1,6 @@
 # 0035. Parentheses in a question hold the material of the task
 
-**Status:** Accepted, 2026-11-28
+**Status:** Accepted, 2026-11-28 ([#416](https://github.com/pauk-slon/immer-wiederholen/pull/416))
 
 ## Context
 
