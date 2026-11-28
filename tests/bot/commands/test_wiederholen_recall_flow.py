@@ -212,6 +212,23 @@ async def test_recall_prompt_escapes_question_and_hint(
     assert "<i>a &lt; b &amp; c</i>" in recall_message.text
 
 
+async def test_recall_prompt_emphasizes_the_task_material(
+    state: FSMContext,
+    feed_message: FeedMessage,
+    introduce_pairs: IntroducePairs,
+) -> None:
+    exercise = make_exercise(
+        recalls=[{"question": "Ich suche den Mann, (das Auto gehört ihm)."}]
+    )
+    await introduce_pairs([exercise])
+    await state.set_state(UserState.answering)
+    await state.update_data(shown_exercise=exercise.to_dict())
+
+    requests = await feed_message(exercise.distractors[0], course=Course([exercise]))
+
+    assert "Ich suche den Mann, (<b>das Auto gehört ihm</b>)." in requests[-1].text
+
+
 async def test_recall_prompt_without_hint_escapes_question(
     state: FSMContext,
     feed_message: FeedMessage,

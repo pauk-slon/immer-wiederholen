@@ -309,6 +309,7 @@ const STYLES = `
     text-align: center;
   }
   .question { font-size: 1.1em; font-weight: 600; }
+  .task-material { color: var(--gew-primary); }
   /* font-size: 1.1em matches .question — on the result card, this
      label (the ✅/❌ verdict plus, when wrong, the correct answer itself)
      plays .question's role in its own .centered-pair with .explanation
@@ -442,6 +443,15 @@ function escapeHtml(value) {
   const div = document.createElement("div");
   div.textContent = value;
   return div.innerHTML;
+}
+
+// false shows the text in parentheses like the rest of the question
+const EMPHASIZE_TASK_MATERIAL = true;
+
+function questionHtml(question) {
+  const text = escapeHtml(question);
+  if (!EMPHASIZE_TASK_MATERIAL) return text;
+  return text.replace(/\(([^()]+)\)/g, '(<span class="task-material">$1</span>)');
 }
 
 // The exercise's own content (question/description/instruction/explanation)
@@ -804,7 +814,7 @@ class GermanExerciseWidget extends HTMLElement {
       // voice, not a footnote adrift at the bottom of the card. See
       // .centered-pair's own comment for the reasoning.
       `<div class="card"><div class="body">${instruction}` +
-        `<div class="centered-pair"><p class="question">❓ ${escapeHtml(exercise.question)}</p>` +
+        `<div class="centered-pair"><p class="question">❓ ${questionHtml(exercise.question)}</p>` +
         `${description}</div></div>` +
         `<div class="toolbar">${answerArea}</div></div>`
     );
@@ -873,7 +883,7 @@ class GermanExerciseWidget extends HTMLElement {
       .join("");
     this._render(
       `<div class="card"><div class="body">${instruction}` +
-        `<p class="question">❓ ${escapeHtml(exercise.question)}</p>${description}` +
+        `<p class="question">❓ ${questionHtml(exercise.question)}</p>${description}` +
         `<div class="word-order">` +
         `<div class="word-order-assembled" data-assembled></div>` +
         `<div class="word-order-bank" data-bank>${tilesHtml}</div>` +
@@ -1021,7 +1031,7 @@ class GermanExerciseWidget extends HTMLElement {
       this._addCard(
         `<div class="card"><div class="body">` +
           `<p class="instruction">ℹ️ ${escapeHtml(this._strings.recallInstruction)}</p>` +
-          `<div class="centered-pair"><p class="question">❓ ${escapeHtml(recall.question)}</p>${hint}</div>` +
+          `<div class="centered-pair"><p class="question">❓ ${questionHtml(recall.question)}</p>${hint}</div>` +
           `</div><div class="toolbar">` +
           `<form data-recall-form><input type="text" autocomplete="off" />` +
           `<button type="submit">✓</button></form>` +

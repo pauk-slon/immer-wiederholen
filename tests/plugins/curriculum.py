@@ -33,6 +33,7 @@ class RecallKwargs(TypedDict, total=False):
 
 
 class ExerciseDataKwargs(TypedDict, total=False):
+    question: str
     word: str
     topic: Topic
     answer: str | list[str]
@@ -46,7 +47,7 @@ class ExerciseDataKwargs(TypedDict, total=False):
 
 def _make_recall_data(recall_kwargs: RecallKwargs) -> RecallData:
     recall_data = RecallData(
-        question=recall_kwargs.get("question", "Ich ___ (der Bus)."),
+        question=recall_kwargs.get("question", "Ich warte ___ den Bus."),
         answer=recall_kwargs.get("answer", ["Ich warte auf den Bus."]),
     )
     if "hint" in recall_kwargs:
@@ -57,7 +58,7 @@ def _make_recall_data(recall_kwargs: RecallKwargs) -> RecallData:
 def make_exercise_data(**kwargs: Unpack[ExerciseDataKwargs]) -> ExerciseData:
     word = kwargs.pop("word", "warten")
     exercise_data = ExerciseData(
-        question=f"Ich ___ {word}.",
+        question=kwargs.pop("question", f"Ich ___ {word}."),
         word=word,
         topic=kwargs.pop("topic", "government"),
         distractors=kwargs.pop("distractors", ["für", "an", "um"]),

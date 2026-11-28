@@ -565,6 +565,39 @@ class TestRecallValidation:
             Course.load(tmp_path)
 
 
+class TestTaskMaterialValidation:
+    @pytest.mark.parametrize(
+        ("question", "error"),
+        [
+            ("Ich warte ((der Zug)).", "must not nest"),
+            ("Ich warte (der Zug.", "must close"),
+            ("Ich warte der Zug).", "must open"),
+            ("Ich warte )der Zug(.", "must open"),
+            ("Ich warte ( ).", "empty parentheses"),
+        ],
+    )
+    def test_question_with_wrong_parentheses_raises(
+        self, question: str, error: str
+    ) -> None:
+        with pytest.raises(ValueError, match=error):
+            make_exercise(question=question)
+
+    @pytest.mark.parametrize(
+        "question",
+        [
+            "Ich warte ___ (der Zug).",
+            "Ich suche den Mann, (er hilft mir).",
+            "Wenn ich Zeit (haben), (können) ich dir helfen.",
+        ],
+    )
+    def test_question_with_one_pair_loads(self, question: str) -> None:
+        assert make_exercise(question=question).question == question
+
+    def test_recall_question_with_wrong_parentheses_raises(self) -> None:
+        with pytest.raises(ValueError, match="must close"):
+            make_exercise(recalls=[{"question": "Ich danke (mein Vater."}])
+
+
 class TestLessonRecallGuideLoading:
     def test_missing_file_gives_no_guide(
         self,

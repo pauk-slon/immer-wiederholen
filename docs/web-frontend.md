@@ -112,6 +112,10 @@ The API returns the exercise in the requested language. The widget's own texts, 
 
 The widget defines all its colors and changes them for `prefers-color-scheme: dark`. It can't read the theme of the host page through the shadow boundary. Cards, buttons and inputs get an explicit background, and controls get `color: inherit`. Without them, dark text would appear on the dark background of a dark page.
 
+### The material of the task
+
+`questionHtml()` escapes the question of an exercise or a recall, and then emphasizes the text in each pair of parentheses, as the bot does (see [Course format](course-format.md#parentheses)). The question is already bold, so the emphasis is a color, not a heavier font. `EMPHASIZE_TASK_MATERIAL` in `widget.js` turns the emphasis off.
+
 ### A deck of cards
 
 Each step of an exercise is a separate card. The steps are the question, the result, a recall and a recall's result. The cards are in a row that scrolls horizontally (`.track` inside `.deck`). CSS scroll snapping stops every swipe on a card. Two arrow buttons move between the cards. They hide at the ends, and they hide completely when there is only one card. To hide the arrows, the widget needs an explicit `.deck-nav[hidden] { display: none; }`, because their own `display: flex` overrides the `hidden` attribute.

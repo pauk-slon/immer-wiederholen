@@ -34,6 +34,27 @@ def _check_answer_type(answer: object) -> None:
         )
 
 
+def _check_task_material(question: str) -> None:
+    """Parentheses in a question hold only the material of the task (see
+    docs/course-format.md), so each pair must be plain and non-empty."""
+    opened_at = None
+    for position, character in enumerate(question):
+        if character == "(":
+            if opened_at is not None:
+                raise ValueError(f"question {question!r} must not nest parentheses")
+            opened_at = position
+        elif character == ")":
+            if opened_at is None:
+                raise ValueError(f"question {question!r} must open its parentheses")
+            if not question[opened_at + 1 : position].strip():
+                raise ValueError(
+                    f"question {question!r} must not have empty parentheses"
+                )
+            opened_at = None
+    if opened_at is not None:
+        raise ValueError(f"question {question!r} must close its parentheses")
+
+
 def _is_arrangement(text: str, chunks: Sequence[str]) -> bool:
     # Whether text is all the chunks joined with spaces, in some order. Both
     # are already folded, because a new order can move a capital letter
@@ -62,6 +83,7 @@ class Recall:
     hint: dict[Language, str] | None = None
 
     def __post_init__(self) -> None:
+        _check_task_material(self.question)
         _check_answer_type(self.answer)
         if len(self.answer) == 0:
             raise ValueError("recall.answer must not be empty")
@@ -106,6 +128,7 @@ class Exercise:
     cue: str | Literal[False] | None = None
 
     def __post_init__(self) -> None:
+        _check_task_material(self.question)
         _check_answer_type(self.answer)
         if len(self.answer) == 0:
             raise ValueError("answer must not be empty")
