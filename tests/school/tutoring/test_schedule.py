@@ -9,6 +9,10 @@ from wiederholen.school.curriculum import Course, Exercise
 from wiederholen.school.tutoring import RecallMode, StudentRecord, Tutor
 
 
+def _tomorrow() -> str:
+    return (datetime.now(UTC).date() + timedelta(days=1)).isoformat()
+
+
 def _next(tutor: Tutor) -> Exercise:
     exercise = tutor.next_exercise()
     assert exercise is not None
@@ -731,7 +735,7 @@ class TestChainedTopics:
         tutor.check_answer(case_exercise, "wrong answer")
 
         entry = state["word_schedule"]["mit"]["preposition_meaning"]
-        assert entry["due_date"] == datetime.now(UTC).date().isoformat()
+        assert entry["due_date"] == _tomorrow()
 
     def test_does_not_push_back_an_already_due_chained_topic(self) -> None:
         case_exercise = make_exercise(
@@ -766,7 +770,7 @@ class TestChainedTopics:
         entry = state["word_schedule"]["mit"]["preposition_meaning"]
         assert entry["due_date"] == overdue_date.isoformat()
 
-    def test_creates_a_due_today_entry_for_a_never_scheduled_chained_topic(
+    def test_creates_a_due_tomorrow_entry_for_a_never_scheduled_chained_topic(
         self,
     ) -> None:
         case_exercise = make_exercise(
@@ -788,7 +792,30 @@ class TestChainedTopics:
         tutor.check_answer(case_exercise, "Freund")
 
         entry = state["word_schedule"]["mit"]["preposition_meaning"]
-        assert entry["due_date"] == datetime.now(UTC).date().isoformat()
+        assert entry == {"repetition_interval": 0, "due_date": _tomorrow()}
+
+    def test_a_chained_topic_is_not_offered_on_the_day_of_the_link(self) -> None:
+        case_exercise = make_exercise(
+            word="mit", topic="preposition_case", answer="Freund"
+        )
+        meaning_exercise = make_exercise(
+            word="mit", topic="preposition_meaning", answer="mit"
+        )
+        tutor = Tutor(
+            Course(
+                [case_exercise, meaning_exercise],
+                word_chained_topics={"preposition_case": ["preposition_meaning"]},
+            ),
+            {},
+        )
+
+        # The first answer makes preposition_case due again today, and the
+        # second one moves it to tomorrow
+        tutor.check_answer(case_exercise, "Freund")
+        tutor.check_answer(case_exercise, "Freund")
+
+        assert tutor.next_exercise() is None
+        assert tutor.progress().remaining_today == 0
 
     def test_ignores_chained_topic_with_no_exercises(self) -> None:
         case_exercise = make_exercise(
@@ -902,7 +929,7 @@ class TestAnswerChainedTopics:
         assert entry["due_date"] == (today + timedelta(days=8)).isoformat()
         assert entry["repetition_interval"] == 8
 
-    def test_creates_a_due_today_entry_for_a_never_scheduled_answer_chained_topic(
+    def test_creates_a_due_tomorrow_entry_for_a_never_scheduled_answer_chained_topic(
         self,
     ) -> None:
         government_exercise = make_exercise(
@@ -924,9 +951,11 @@ class TestAnswerChainedTopics:
 
         tutor.check_answer(government_exercise, "auf")
 
-        today = datetime.now(UTC).date().isoformat()
-        assert state["word_schedule"]["auf"]["preposition_meaning"]["due_date"] == today
-        assert state["word_schedule"]["auf"]["preposition_case"]["due_date"] == today
+        tomorrow = _tomorrow()
+        assert (
+            state["word_schedule"]["auf"]["preposition_meaning"]["due_date"] == tomorrow
+        )
+        assert state["word_schedule"]["auf"]["preposition_case"]["due_date"] == tomorrow
 
     def test_chains_by_the_first_of_several_answers(self) -> None:
         government_exercise = make_exercise(
@@ -948,7 +977,7 @@ class TestAnswerChainedTopics:
         assert "preposition_meaning" in state["word_schedule"]["auf"]
         assert "an" not in state["word_schedule"]
 
-    def test_does_not_expedite_by_word_when_only_chained_by_answer(self) -> None:
+    def test_does_not_link_by_word_when_only_chained_by_answer(self) -> None:
         government_exercise = make_exercise(
             word="warten", topic="government", answer="auf"
         )
@@ -1008,15 +1037,9 @@ class TestChainedTopicGating:
         state: dict = {}
         Tutor(course, state).check_answer(case_exercise, "Freund")
 
-        # The dependent now has a real entry, due today, instead of the
-        # gated date.max fallback — this is what "unlocked" means. Whether
-        # next_exercise() shows it *this same day* is a separate concern:
-        # preposition_case is also due today (same-day first review), and
-        # topic selection prefers a word's due topic over its new one, so
-        # preposition_meaning won't win today — it'll surface once
-        # preposition_case is no longer due.
+        # A real entry, due tomorrow, is what "unlocked" means
         entry = state["word_schedule"]["mit"]["preposition_meaning"]
-        assert entry["due_date"] == datetime.now(UTC).date().isoformat()
+        assert entry["due_date"] == _tomorrow()
 
     def test_locked_topic_is_excluded_even_when_it_would_otherwise_tie_for_due(
         self,
@@ -1302,10 +1325,10 @@ class TestNewWordDailyCap:
 
         assert StudentRecord(data).get_answer_stats_today() == (0, 0)
 
-    def test_expedited_dependent_is_not_stamped_as_introduced_until_answered(
+    def test_linked_pair_is_not_stamped_as_introduced_until_answered(
         self,
     ) -> None:
-        # _expedite_dependent() creates a schedule entry to unlock/advance a chained
+        # _schedule_linked_pair() creates a schedule entry to unlock/advance a chained
         # topic, but that's not the same as the learner having seen it.
         case_exercise = make_exercise(
             word="mit", topic="preposition_case", answer="Freund"
@@ -1328,7 +1351,7 @@ class TestNewWordDailyCap:
             "introduced_at" not in state["word_schedule"]["mit"]["preposition_meaning"]
         )
 
-    def test_expedited_dependent_for_the_same_word_is_offered_despite_the_cap(
+    def test_linked_pair_for_the_same_word_is_offered_despite_the_cap(
         self,
     ) -> None:
         # The cap is per word, not per (word, topic) pair: "mit" already used its
@@ -1364,7 +1387,7 @@ class TestNewWordDailyCap:
 
         assert _next(tutor).word == "mit"
 
-    def test_expedited_dependent_for_a_different_word_still_respects_the_cap(
+    def test_linked_pair_for_a_different_word_still_respects_the_cap(
         self,
     ) -> None:
         # chains_by_answer keys the dependent by the source's *answer*, which can
@@ -1399,7 +1422,7 @@ class TestNewWordDailyCap:
         words = {_next(tutor).word for _ in range(50)}
         assert words == {"etwas"}
 
-    def test_expedited_dependent_gets_introduced_at_only_once_actually_answered(
+    def test_linked_pair_gets_introduced_at_only_once_actually_answered(
         self,
     ) -> None:
         case_exercise = make_exercise(

@@ -20,7 +20,7 @@ Spaced-repetition scheduling — `Tutor`/`StudentRecord`/`Lesson`, `SelectablePa
 
 - The schedule is per `(word, topic)` pair; the daily new-word limit is per *word*.
 - A first or wrong answer sets the interval to 0 and makes the pair due again today; don't make it 1.
-- `_expedite_dependent()` only creates entries for pairs that have none — never move an existing entry (mutual chains would loop).
+- `_schedule_linked_pair()` only creates entries for pairs that have none — never move an existing entry (mutual chains would loop). The entry is due the next day, not today (#413): a linked topic on the same day is answered from short-term memory.
 - `Tutor` never touches a raw schedule entry: read with `get_repetition_interval()`, write with `schedule_pair()`. `StudentRecord` stays course-agnostic.
 - `is_new` and the previous interval come from `record_mark()`'s return value, never a separate lookup after it.
 - `next_exercise()` takes exercises from a lesson (`LESSON_SIZE` 1 for the web app, the chat's `/lesson` choice of 5 or 7 for the bot, #325); a lesson stores `Exercise.content_key` values (a hash of every field — `question` repeats across topics and even within a pair), skips keys the course doesn't have, and expires 2 h after its last activity — start, a given exercise or an answer — not at a day boundary (ADR 0026, ADR 0028).

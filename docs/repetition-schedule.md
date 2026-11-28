@@ -82,14 +82,14 @@ The words of the candidates fall into three tiers:
 | Tier | Words | New-word limit |
 |---|---|---|
 | **free** | introduced through any topic | not counted |
-| **queued** | not introduced, but with an entry from a link | counted, taken first |
-| **fresh** | without any entry | counted, fill the rest |
+| **queued** | not introduced, but with a due entry from a link | counted, taken first |
+| **fresh** | neither introduced nor queued | counted, fill the rest |
 
-A word is free after the learner answers any of its topics. For example, if the learner is learning `warten` in one topic, the untouched other topics of `warten` appear without using the new-word limit. The same is true for a topic of such a word that a link just unlocked.
+A word is free after the learner answers any of its topics. For example, if the learner is learning `warten` in one topic, the untouched other topics of `warten` appear without using the new-word limit. The same is true for a topic of such a word that a link unlocked, from the day when it is due.
 
 `SelectablePairs.select_word()` takes as many queued words as today's remaining limit allows. It fills the rest with a random sample of fresh words. Then it picks with equal chance among the free words and the taken words. The sample of fresh words is limited *before* the pick, so a course with hundreds of untouched words doesn't lower the chance of a few due words.
 
-`select_topic()` then prefers a topic of the chosen word that is **due for review**, which means that the learner answered it before and it is due today. If there is no such topic, it picks among the new topics of the word. These include linked topics that are scheduled for today but not answered yet. A review has a deadline, and new material doesn't.
+`select_topic()` then prefers a topic of the chosen word that is **due for review**, which means that the learner answered it before and it is due today. If there is no such topic, it picks among the new topics of the word. These include the topics that a link scheduled on an earlier day and that the learner hasn't answered yet. A review has a deadline, and new material doesn't.
 
 ### Lessons
 
@@ -165,12 +165,24 @@ In both cases the bot says that the day is done and shows "Study more".
 
 ## Linked topics
 
-After every answer, right or wrong, `check_answer()` calls `_expedite_chained_topics()`. It finds these pairs:
+After every answer, right or wrong, `check_answer()` calls `_schedule_linked_topics()`. It finds these pairs:
 
 - For each topic in `chains` and `gates` of the answered topic, the pair *(same word, that topic)*.
 - For each topic in `chains_by_answer`, the pair *(the exercise's primary answer, that topic)*. The other answers don't take part in links.
 
-`_expedite_dependent()` gives such a pair an entry that is due today, with interval 0. It does this only if the pair has no entry yet and the course has an exercise for it. A pair that already has an entry keeps it. After a linked topic has its own schedule, a link doesn't change it. Otherwise topics that link to each other would reset each other's due dates forever (see [ADR 0004](adr/0004-links-only-schedule-unstarted-pairs.md)). `Tutor` reports each scheduled pair as a `TopicUnlocked` event.
+`_schedule_linked_pair()` gives such a pair an entry that is due the next day (`LINKED_PAIR_DUE_AFTER_DAYS`), with interval 0. It does this only if the pair has no entry yet and the course has an exercise for it. A pair that already has an entry keeps it. After a linked topic has its own schedule, a link doesn't change it. Otherwise topics that link to each other would reset each other's due dates forever (see [ADR 0004](adr/0004-links-only-schedule-unstarted-pairs.md)). `Tutor` reports each scheduled pair as a `TopicUnlocked` event.
+
+The pair waits a day for these reasons ([#413](https://github.com/pauk-slon/immer-wiederholen/issues/413)):
+
+- **Recall, not a copy.** On the same day, the learner answers the linked topic from short-term memory. For example, `partizip_ii_meaning` asks for the verb and its Partizip II after a scenario. A learner who wrote `gebacken` a minute ago only repeats it. On the next day, the learner must recall it.
+- **Spacing.** A gap between two topics of a word helps the learner remember both.
+- **Fewer new pairs at once.** A topic that chains to many topics, such as a hub of pronouns, gives its pairs on the next day, not on the day of the first answer.
+
+Until its due date, the pair isn't a candidate. This is true also for a chained topic that isn't gated, although without the entry its pair would be new and available. So a link also delays new material, not only brings it forward. A lesson is the exception. A lesson chooses all its exercises when it starts, so it can hold a source pair and a chained pair that isn't gated. If it does, the learner answers both pairs on the same day. A gated pair can't be in a lesson before a link unlocks it, so a gated pair always comes on a later day than its source pair.
+
+"The next day" is the next UTC day (see [The schedule](#the-schedule)). So after an answer late in the UTC day, the pair can be due a few minutes later.
+
+The web widget usually shows a restricted course to a visitor who comes once. Such a visitor doesn't see a linked topic. This is acceptable, because the widget gives a short sample of the course, and the bot continues it.
 
 The pairs of a gated topic without an entry aren't "new and available", so they can't be picked until a link gives them an entry. After that, they are due like any other pair. Locked pairs don't change `/progress`, because they have no entry to count.
 
@@ -198,7 +210,7 @@ The bot and the web app share `last_exercise`. After the bot shows a recall, the
 
 | Number | Meaning |
 |---|---|
-| `remaining_today` | pairs due today, which are reviews and linked topics scheduled for today |
+| `remaining_today` | pairs due today, which are reviews and pairs that a link scheduled on an earlier day |
 | `new_today` | words started today, counted the same way as for the daily limit |
 | `answered_today`, `correct_today` | today's answers to main exercises and the number of right ones. These count attempts, not pairs |
 | `learning` | words with any schedule entry that aren't mastered yet |
@@ -253,11 +265,11 @@ The current lesson isn't part of the record, so `/reset` doesn't change it eithe
 The [demo course](https://github.com/pauk-slon/immer-wiederholen/tree/main/demo) has these links. `partizip_ii` chains to `perfekt_wortstellung` and gates `partizip_ii_meaning`. A learner's first day goes like this:
 
 1. **Start.** Nothing is scheduled. The candidates are all new pairs that aren't gated. These are `singen` and `trinken` in `partizip_ii` and `perfekt_wortstellung`, `warten` in `verb_preposition`, and `auf` in `preposition_meaning`. `partizip_ii_meaning` is gated, so it isn't a candidate. All four words are fresh and fit the limit of 7. Suppose the engine picks `singen` in `partizip_ii`.
-2. **Wrong answer.** `singen`/`partizip_ii` gets interval 0, is due today and is introduced today. This is the first answer to the pair, so the recall is optional. The links run. `singen`/`perfekt_wortstellung` and `singen`/`partizip_ii_meaning` get entries that are due today, so the second pair is now unlocked. `singen` counts as 1 new word.
-3. **Next exercise.** The engine excludes `singen` as the last word, so another word appears, for example `warten`. The answer schedules `auf`/`preposition_meaning` for today through `chains_by_answer`.
-4. **`singen` again.** It is a free word now. Its `partizip_ii` is due for review, so the engine prefers this topic to the two newly scheduled topics. A correct answer doubles 0 to 1, so the pair is due tomorrow.
-5. **Later today.** `perfekt_wortstellung` and `partizip_ii_meaning` of `singen` appear as new topics of a free word and don't use the limit. Each gets interval 0 and is due again today after its first answer.
-6. **Tomorrow.** `singen`/`partizip_ii` is due for review, together with the pairs from yesterday that were still due at the end of the day.
+2. **Wrong answer.** `singen`/`partizip_ii` gets interval 0, is due today and is introduced today. This is the first answer to the pair, so the recall is optional. The links run. `singen`/`perfekt_wortstellung` and `singen`/`partizip_ii_meaning` get entries that are due tomorrow, so the second pair is now unlocked. `singen` counts as 1 new word.
+3. **Next exercise.** The engine excludes `singen` as the last word, so another word appears, for example `warten`. The answer schedules `auf`/`preposition_meaning` for tomorrow through `chains_by_answer`.
+4. **`singen` again.** It is a free word now. Its `partizip_ii` is due for review. Its two linked topics wait until tomorrow, so this is the only topic of `singen` today. A correct answer doubles 0 to 1, so the pair is due tomorrow.
+5. **Later today.** The other new words of the demo course appear within the limit. Their links schedule more pairs for tomorrow.
+6. **Tomorrow.** `singen`/`partizip_ii` is due for review. `perfekt_wortstellung` and `partizip_ii_meaning` of `singen` appear as new topics of a free word and don't use the limit. Each gets interval 0 and is due again that day after its first answer. `auf` is a queued word, so it is taken first within the limit.
 
 ## Conventions
 

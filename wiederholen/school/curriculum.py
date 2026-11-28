@@ -432,7 +432,7 @@ class Course:
         # are deliberately left untouched rather than filtered down too: a
         # chain/gate pointing at a topic excluded here just never finds an
         # exercise to expedite
-        # (Tutor._expedite_dependent() already treats "dependent topic has
+        # (Tutor._schedule_linked_pair() already treats "dependent topic has
         # no exercises" as a no-op, the same case a topic with genuinely no
         # exercises in the full course hits), and the rest are inert,
         # unused data for a topic that can never appear in this view's
