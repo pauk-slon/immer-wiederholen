@@ -94,6 +94,7 @@ def _get_recall_mode(last_exercise: LastExercise) -> RecallMode:
 
 class Tutor:
     MAX_REPETITION_INTERVAL_DAYS: Final = 60
+    LINKED_PAIR_DUE_AFTER_DAYS: Final = 1
     REMIND_AFTER: Final = timedelta(hours=24)
     NEW_WORDS_PER_DAY: Final = 7
     NEW_WORD_BUDGET_GRANT: Final = 3
@@ -371,12 +372,17 @@ class Tutor:
             self.MAX_REPETITION_INTERVAL_DAYS,
         )
 
-    def _expedite_dependent(self, word: str, topic: str) -> bool:
+    def _schedule_linked_pair(self, word: str, topic: str) -> bool:
         if topic not in self._exercises_by_word_topic.get(word, {}):
             return False
         if self._student_record.get_repetition_interval(word, topic) is not None:
             return False
-        self._student_record.schedule_pair(word, topic, repetition_interval=0)
+        self._student_record.schedule_pair(
+            word,
+            topic,
+            repetition_interval=0,
+            due_interval=self.LINKED_PAIR_DUE_AFTER_DAYS,
+        )
         return True
 
     def _emit_topic_unlocked(self, source_topic: str, dependent_topic: str) -> None:
@@ -391,15 +397,15 @@ class Tutor:
             )
         )
 
-    def _expedite_chained_topics(self, exercise: Exercise) -> None:
+    def _schedule_linked_topics(self, exercise: Exercise) -> None:
         for dependent_topic in self._course.word_chained_topics.get(exercise.topic, []):
-            if self._expedite_dependent(exercise.word, dependent_topic):
+            if self._schedule_linked_pair(exercise.word, dependent_topic):
                 self._emit_topic_unlocked(exercise.topic, dependent_topic)
         for dependent_topic in self._course.answer_chained_topics.get(
             exercise.topic,
             [],
         ):
-            if self._expedite_dependent(exercise.primary_answer, dependent_topic):
+            if self._schedule_linked_pair(exercise.primary_answer, dependent_topic):
                 self._emit_topic_unlocked(exercise.topic, dependent_topic)
 
     def check_answer(
@@ -457,7 +463,7 @@ class Tutor:
                 next_repetition_interval=next_repetition_interval,
             )
         )
-        self._expedite_chained_topics(exercise)
+        self._schedule_linked_topics(exercise)
         self._lesson.record_answer(is_correct=is_correct)
         if not self._lesson.finish():
             return Mark(is_correct=is_correct, recall=recall_mode)

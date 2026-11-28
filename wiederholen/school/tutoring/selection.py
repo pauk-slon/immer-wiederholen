@@ -33,11 +33,10 @@ class SelectablePairs:
         # - free: introduced via some topic already (StudentRecord.get_words_already_introduced()
         #   — a single scan of the record, not a per-word lookup) — regardless of
         #   whether that's the topic that's due/available today.
-        # - queued: never introduced, but already has a schedule entry
-        #   (expedited via a chain/gate) — prioritized over... A not-yet-
-        #   introduced entry is always due today (see _expedite_dependent()),
-        #   so "has any entry" and "has a due entry" coincide here.
-        # - fresh: no schedule entry anywhere, genuinely never touched.
+        # - queued: never introduced, but has a due schedule entry from a
+        #   chain/gate. A link schedules its entry for the next day (see
+        #   _schedule_linked_pair()), so the word is queued only from then on.
+        # - fresh: neither introduced nor queued.
         today_relevant_words = {word for word, _ in self.all_pairs}
         free_words = today_relevant_words & introduced_words
         remaining_words = today_relevant_words - free_words

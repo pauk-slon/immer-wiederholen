@@ -92,6 +92,25 @@ def test_should_remind_is_true_for_an_overdue_review_with_no_new_pairs_available
     assert Tutor(Course([exercise]), student_record).should_remind() is True
 
 
+def test_should_remind_is_true_for_a_linked_pair_due_from_yesterday() -> None:
+    exercise = make_exercise(word="mit", topic="preposition_meaning")
+    student_record = {
+        "word_schedule": {
+            "mit": {
+                "preposition_meaning": {
+                    "repetition_interval": 0,
+                    "due_date": datetime.now(UTC).date().isoformat(),
+                },
+            },
+        },
+        "last_exercise": {
+            "answered_at": (datetime.now(UTC) - timedelta(hours=25)).isoformat(),
+        },
+    }
+
+    assert Tutor(Course([exercise]), student_record).should_remind() is True
+
+
 def test_should_remind_is_false_if_already_reminded_since_last_answer() -> None:
     exercise = make_exercise()
     last_answered_at = datetime.now(UTC) - timedelta(hours=25)
