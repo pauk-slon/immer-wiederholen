@@ -48,7 +48,6 @@ The date is the day of the decision.
 | [0024](0024-primary-answer-per-topic.md) | A topic can show only the primary answer | 2026-10-29 | Accepted |
 | [0027](0027-streaks-count-finished-lessons.md) | Streaks count finished lessons, not answers | 2026-11-14 | Accepted |
 | [0028](0028-lessons-expire-after-two-idle-hours.md) | A lesson expires after two hours without activity, not at the end of a day | 2026-11-14 | Accepted |
-| [0035](0035-parentheses-hold-the-task-material.md) | Parentheses in a question hold the material of the task | 2026-11-28 | Accepted |
 
 ### Storage and identity
 

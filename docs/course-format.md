@@ -268,7 +268,6 @@ The guide refers to the topics of the course, so it changes with them. A course 
 
 - [Gates are declared explicitly](adr/0012-gates-declared-explicitly.md) (ADR 0012)
 - [Word banks are data, not text in the question](adr/0013-word-bank-as-data.md) (ADR 0013)
-- [Parentheses in a question hold the material of the task](adr/0035-parentheses-hold-the-task-material.md) (ADR 0035)
 - [Illustrations are generated ahead of time](adr/0014-cues-generated-ahead.md) (ADR 0014)
 - [Illustrations are keyed by the question's hash](adr/0017-cues-keyed-by-question-hash.md) (ADR 0017)
 - [A model writes a lesson recall and checks the translations](adr/0031-model-writes-and-checks-a-lesson-recall.md) (ADR 0031)
