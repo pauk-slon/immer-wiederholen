@@ -121,7 +121,9 @@ async def test_tick_sends_reminder_with_a_next_exercise_button(
     ]
     assert len(sent) == 1
     assert sent[0].reply_markup is not None
-    assert sent[0].reply_markup.inline_keyboard[0][0].callback_data == NEXT_EXERCISE
+    (button,) = sent[0].reply_markup.inline_keyboard[0]
+    assert button.text == RU.btn_start_lesson
+    assert button.callback_data == NEXT_EXERCISE
 
 
 async def test_tick_clears_a_stale_button_before_reminding(

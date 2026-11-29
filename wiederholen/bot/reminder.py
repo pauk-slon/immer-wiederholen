@@ -98,7 +98,7 @@ async def _remind_chat(
                 sent = await bot.send_message(
                     chat_id,
                     _format_reminder(tutor, language),
-                    reply_markup=make_next_button(locale),
+                    reply_markup=make_next_button(locale, locale.btn_start_lesson),
                 )
             except TelegramForbiddenError:
                 # Covers learners who blocked the bot before my_chat_member

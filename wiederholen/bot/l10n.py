@@ -117,6 +117,7 @@ class Locale:
     reset_cancelled: str
     reminder_text: str
     reminder_streak_text: str
+    btn_start_lesson: str
     progress_text: str
     nothing_due_text: str
     unexpected_message: str
@@ -194,8 +195,9 @@ RU: Final = Locale(
     reset_cancel_button="Отмена",
     reset_done="✅ Прогресс сброшен",
     reset_cancelled="Отменено",
-    reminder_text="🔔 Есть что повторить!",
+    reminder_text="👋 Позанимаемся? Займёт всего несколько минут",
     reminder_streak_text="🔥 Серия: {days}. Прервётся через {hours} ч",
+    btn_start_lesson="Начать урок",
     progress_text=(
         "📊 Ваш прогресс\n"
         "\n"
@@ -273,8 +275,9 @@ EN: Final = Locale(
     reset_cancel_button="Cancel",
     reset_done="✅ Progress has been reset",
     reset_cancelled="Cancelled",
-    reminder_text="🔔 Something to review!",
+    reminder_text="👋 Shall we study? It only takes a few minutes",
     reminder_streak_text="🔥 Streak: {days}. It ends in {hours} h",
+    btn_start_lesson="Start lesson",
     progress_text=(
         "📊 Your progress\n"
         "\n"
