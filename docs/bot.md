@@ -15,7 +15,7 @@ Each command has its own module under [`wiederholen/bot/commands/`](https://gith
 | `/lesson` | `lesson` | lets the learner choose the size of a lesson (see [The /lesson setting](#the-lesson-setting)) |
 | `/reminders` | `reminders` | lets the learner choose how long after the last session the bot sends a reminder (see [Reminders](#reminders)) |
 | `/language` | `language` | switches between Russian and English |
-| `/reset` | `reset` | deletes the learner's schedule and today's answer counts after a confirmation, and ends the current lesson. The streak stays |
+| `/reset` | `reset` | after a confirmation, deletes the learner's schedule and today's answer counts and ends the current lesson. The streak stays |
 
 `lesson_recall` has no command. It handles the [lesson recall](#lesson-recall) after a lesson.
 
@@ -66,7 +66,7 @@ When nothing is left for today, `/wiederholen` and "Next exercise" reply that th
 
 ### Removing the options keyboard
 
-After an answer to a multiple-choice exercise, the bot must remove the options keyboard. Only a new message can remove a reply keyboard, and such a message can't have inline buttons, not even after an edit. So `remove_reply_keyboard()` first sends a short message with `ReplyKeyboardRemove` and without a notification. Then it deletes this message at once. The keyboard stays removed, and the result comes as one message with its buttons. `/reset` removes the keyboard the same way when it ends a shown multiple-choice exercise, because a tap on an option would otherwise come after the exercise has ended.
+After an answer to a multiple-choice exercise, the bot must remove the options keyboard. Only a new message can remove a reply keyboard, and such a message can't have inline buttons, not even after an edit. So `remove_reply_keyboard()` first sends a short message with `ReplyKeyboardRemove` and without a notification. Then it deletes this message at once. The keyboard stays removed, and the result comes as one message with its buttons. `/reset` removes the keyboard the same way when it ends a shown multiple-choice exercise. Otherwise a tap on an option would go to the [fallback](#other-messages), because no exercise waits for an answer.
 
 If the Bot API refuses the deletion or the call fails, for example because of a flood limit or a network error, the bot logs a warning and continues. At this point the answer is already recorded, so the learner must get the result. The only cost is one extra short message in the chat. A test in a real chat showed that the keyboard stays removed after the deletion, on a phone and on a desktop client.
 
