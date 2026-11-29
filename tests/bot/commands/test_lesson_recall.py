@@ -23,6 +23,7 @@ from tests.plugins.curriculum import make_exercise
 from tests.plugins.student_record_book import IntroducePairs, ReadStudentRecord
 from wiederholen.bot.button_styles import RECOMMENDED
 from wiederholen.bot.commands.lesson_recall import (
+    _WAITING_SINCE_KEY,
     NEXT_SENTENCE,
     RESEND,
     SKIP,
@@ -279,7 +280,7 @@ async def test_a_second_tap_during_the_generation_asks_to_wait(
 ) -> None:
     await _finish_lesson(send, state)
     await state.set_state(LessonRecallState.generating)
-    await state.update_data(lesson_recall_waiting_since=time.time())
+    await state.update_data({_WAITING_SINCE_KEY: time.time()})
 
     requests = await send.callback(LESSON_RECALL)
 
@@ -296,7 +297,7 @@ async def test_a_tap_after_a_lost_generation_starts_again(
 ) -> None:
     await _finish_lesson(send, state)
     await state.set_state(LessonRecallState.generating)
-    await state.update_data(lesson_recall_waiting_since=time.time() - 120)
+    await state.update_data({_WAITING_SINCE_KEY: time.time() - 120})
 
     await send.callback(LESSON_RECALL)
 
@@ -795,7 +796,7 @@ async def test_a_message_while_the_model_works_gets_a_short_reply(
 ) -> None:
     await _start(send, state)
     await state.set_state(waiting)
-    await state.update_data(lesson_recall_waiting_since=time.time() - 10)
+    await state.update_data({_WAITING_SINCE_KEY: time.time() - 10})
 
     requests = await send.message("Hallo?")
 
@@ -808,7 +809,7 @@ async def test_a_lost_generation_leads_to_the_next_exercise(
 ) -> None:
     await _finish_lesson(send, state)
     await state.set_state(LessonRecallState.generating)
-    await state.update_data(lesson_recall_waiting_since=time.time() - 120)
+    await state.update_data({_WAITING_SINCE_KEY: time.time() - 120})
 
     requests = await send.message("Hallo?")
 
@@ -822,8 +823,7 @@ async def test_a_lost_check_offers_to_send_the_answer_again(
     await _start(send, state)
     await state.set_state(LessonRecallState.checking)
     await state.update_data(
-        lesson_recall_answer="Wir warten.",
-        lesson_recall_waiting_since=time.time() - 120,
+        {"lesson_recall_answer": "Wir warten.", _WAITING_SINCE_KEY: time.time() - 120}
     )
 
     requests = await send.message("Hallo?")
@@ -1010,7 +1010,7 @@ async def test_a_wait_reply_uses_the_language_of_the_start(
     generate.return_value = _lesson_recall("Sentence one.", "Two.", language="en")
     await _start(send, state)
     await state.set_state(LessonRecallState.checking)
-    await state.update_data(lesson_recall_waiting_since=time.time() - 10)
+    await state.update_data({_WAITING_SINCE_KEY: time.time() - 10})
 
     requests = await send.message("Hallo?")
 

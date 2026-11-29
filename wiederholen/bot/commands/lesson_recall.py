@@ -82,7 +82,7 @@ class LessonRecallState(StatesGroup):
 
 
 # The states after the generation, until the lesson recall ends
-_ANSWERING_STATES: Final = frozenset(
+_STARTED_STATES: Final = frozenset(
     {
         LessonRecallState.translating.state,
         LessonRecallState.checking.state,
@@ -299,6 +299,7 @@ async def _start(
     state: FSMContext,
     course: Course,
     anthropic_client: AsyncAnthropic | None,
+    lesson_recall_id: str,
 ) -> None:
     data = await state.get_data()
     finished_lesson = data.get("finished_lesson")
@@ -310,8 +311,6 @@ async def _start(
         await _report_failed_generation(message, state, locale)
         return
     client, guide = _require_setup(anthropic_client, course)
-    lesson_recall_id = uuid.uuid4().hex
-    await state.update_data({_ID_KEY: lesson_recall_id, _CORRECT_KEY: 0})
     wrong_exercise_keys = frozenset(finished_lesson.get("wrong_exercise_keys", []))
     with default_tracer.start_as_current_span(
         "lesson_recall.generate",
@@ -370,7 +369,7 @@ async def handle_start(
     if current_state == LessonRecallState.generating.state and not _wait_is_lost(data):
         await callback.answer(LOCALES[get_language(data)].lesson_recall_wait)
         return
-    if current_state in _ANSWERING_STATES:
+    if current_state in _STARTED_STATES:
         await callback.answer()
         return
     # An old button or a used-up limit can't start a lesson recall, and the
@@ -392,12 +391,16 @@ async def handle_start(
             cue_store=cue_store,
         )
         return
-    # Before any call to Telegram, so that a second tap already sees it
+    # Before any call to Telegram, so that a second tap already sees it. The
+    # id comes with the state, or a late result of an older start would pass
+    # _is_still_current()
+    lesson_recall_id = uuid.uuid4().hex
+    await state.update_data({_ID_KEY: lesson_recall_id, _CORRECT_KEY: 0})
     await _start_waiting(state, LessonRecallState.generating)
     await message.edit_reply_markup(reply_markup=None)
     await forget_buttoned_message(state)
     await callback.answer()
-    await _start(message, state, course, anthropic_client)
+    await _start(message, state, course, anthropic_client, lesson_recall_id)
 
 
 def _record_exercises(
