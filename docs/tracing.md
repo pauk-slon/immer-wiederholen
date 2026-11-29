@@ -53,6 +53,8 @@ A successful `lesson_recall.generate` has a `LessonRecallExercise` event for eac
 
 `telegram.fallback` marks the messages that only the fallback took (see [Other messages](bot.md#other-messages)). It shows how often learners write to the bot outside an exercise, and with the following spans of the chat, what they do next.
 
+A `telegram.flood_wait` event marks a wait after a flood limit of the Bot API (see [Flood limits](bot.md#flood-limits)). Its attributes are `telegram.method`, such as `sendMessage`, and `telegram.retry_after`, the wait in seconds. Count the events to see how often the bot reaches the limit. In the reminder, the event is on `reminder.check_chat`. A wait outside a span, such as one of `getUpdates` while polling, has no event.
+
 ### Events from the repetition engine
 
 `Tutor`, the repetition engine, adds span events to the current span. In the bot this is the update's span. In the web app it is the request's span.
