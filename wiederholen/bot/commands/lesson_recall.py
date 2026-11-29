@@ -81,6 +81,16 @@ class LessonRecallState(StatesGroup):
     reading = State()
 
 
+# The states after the generation, until the lesson recall ends
+_ANSWERING_STATES: Final = frozenset(
+    {
+        LessonRecallState.translating.state,
+        LessonRecallState.checking.state,
+        LessonRecallState.reading.state,
+    }
+)
+
+
 def _bot(message: Message) -> Bot:
     assert message.bot is not None
     return message.bot
@@ -116,6 +126,10 @@ def _lesson_recall_locale(data: dict) -> Locale:
 async def _start_waiting(state: FSMContext, waiting: State) -> None:
     await state.set_state(waiting)
     await state.update_data({_WAITING_SINCE_KEY: time.time()})
+
+
+def _wait_is_lost(data: dict) -> bool:
+    return time.time() - data.get(_WAITING_SINCE_KEY, 0.0) >= _LOST_WAIT_SECONDS
 
 
 async def _is_still_current(
@@ -298,7 +312,6 @@ async def _start(
     client, guide = _require_setup(anthropic_client, course)
     lesson_recall_id = uuid.uuid4().hex
     await state.update_data({_ID_KEY: lesson_recall_id, _CORRECT_KEY: 0})
-    await _start_waiting(state, LessonRecallState.generating)
     wrong_exercise_keys = frozenset(finished_lesson.get("wrong_exercise_keys", []))
     with default_tracer.start_as_current_span(
         "lesson_recall.generate",
@@ -351,9 +364,17 @@ async def handle_start(
     anthropic_client: AsyncAnthropic | None = None,
     cue_store: CueStore | None = None,
 ) -> None:
+    data = await state.get_data()
+    current_state = await state.get_state()
+    # A second tap on the same button, before the first one removed it
+    if current_state == LessonRecallState.generating.state and not _wait_is_lost(data):
+        await callback.answer(LOCALES[get_language(data)].lesson_recall_wait)
+        return
+    if current_state in _ANSWERING_STATES:
+        await callback.answer()
+        return
     # An old button or a used-up limit can't start a lesson recall, and the
     # learner still wants to go on
-    data = await state.get_data()
     message = callback.message
     if not isinstance(message, Message) or not offers_lesson_recall(
         anthropic_client,
@@ -371,6 +392,8 @@ async def handle_start(
             cue_store=cue_store,
         )
         return
+    # Before any call to Telegram, so that a second tap already sees it
+    await _start_waiting(state, LessonRecallState.generating)
     await message.edit_reply_markup(reply_markup=None)
     await forget_buttoned_message(state)
     await callback.answer()
@@ -636,7 +659,7 @@ async def handle_while_waiting(message: Message, state: FSMContext) -> None:
     locale = (
         LOCALES[get_language(data)] if is_generating else _lesson_recall_locale(data)
     )
-    if time.time() - data.get(_WAITING_SINCE_KEY, 0.0) < _LOST_WAIT_SECONDS:
+    if not _wait_is_lost(data):
         await message.answer(locale.lesson_recall_wait)
     elif is_generating:
         await _report_failed_generation(message, state, locale)

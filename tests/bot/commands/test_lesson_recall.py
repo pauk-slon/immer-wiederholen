@@ -274,6 +274,50 @@ async def test_the_start_sends_the_lesson_and_shows_the_first_sentence(
     assert await state.get_state() == LessonRecallState.translating.state
 
 
+async def test_a_second_tap_during_the_generation_asks_to_wait(
+    send: Any, state: FSMContext, generate: AsyncMock
+) -> None:
+    await _finish_lesson(send, state)
+    await state.set_state(LessonRecallState.generating)
+    await state.update_data(lesson_recall_waiting_since=time.time())
+
+    requests = await send.callback(LESSON_RECALL)
+
+    generate.assert_not_called()
+    answers = [r for r in requests if isinstance(r, AnswerCallbackQuery)]
+    assert [a.text for a in answers] == [RU.lesson_recall_wait]
+    assert _sent(requests) == []
+    assert not any(isinstance(r, EditMessageReplyMarkup) for r in requests)
+    assert STARTED_AT_KEY not in await state.get_data()
+
+
+async def test_a_tap_after_a_lost_generation_starts_again(
+    send: Any, state: FSMContext, generate: AsyncMock
+) -> None:
+    await _finish_lesson(send, state)
+    await state.set_state(LessonRecallState.generating)
+    await state.update_data(lesson_recall_waiting_since=time.time() - 120)
+
+    await send.callback(LESSON_RECALL)
+
+    generate.assert_called_once()
+    assert await state.get_state() == LessonRecallState.translating.state
+
+
+async def test_a_late_tap_keeps_the_started_lesson_recall(
+    send: Any, state: FSMContext, generate: AsyncMock
+) -> None:
+    await _start(send, state)
+    data = await state.get_data()
+
+    requests = await send.callback(LESSON_RECALL)
+
+    generate.assert_called_once()
+    assert _sent(requests) == []
+    assert await state.get_state() == LessonRecallState.translating.state
+    assert await state.get_data() == data
+
+
 async def test_continue_without_a_finished_lesson_shows_the_next_exercise(
     send: Any, state: FSMContext, generate: AsyncMock
 ) -> None:
