@@ -15,7 +15,7 @@ Each command has its own module under [`wiederholen/bot/commands/`](https://gith
 | `/lesson` | `lesson` | lets the learner choose the size of a lesson (see [The /lesson setting](#the-lesson-setting)) |
 | `/reminders` | `reminders` | lets the learner choose how long after the last session the bot sends a reminder (see [Reminders](#reminders)) |
 | `/language` | `language` | switches between Russian and English |
-| `/reset` | `reset` | deletes the learner's schedule and today's answer counts after a confirmation. The streak stays |
+| `/reset` | `reset` | deletes the learner's schedule and today's answer counts after a confirmation, and ends the current lesson. The streak stays |
 
 `lesson_recall` has no command. It handles the [lesson recall](#lesson-recall) after a lesson.
 

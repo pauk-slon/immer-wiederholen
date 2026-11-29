@@ -258,7 +258,7 @@ It keeps the rest of the record, which is today's "Study more" grants, `last_exe
 
 The reminders also count from practice before the reset, because a reset doesn't undo the practice. The usual reminder counts from the last answer in `last_exercise`, and the streak reminder from `last_lesson_finished_at` (see [When a reminder is due](bot.md#when-a-reminder-is-due)). A learner who resets and doesn't practice gets one usual reminder when the interval of `/reminders` has passed since that answer, unless reminders are off (see [#258](https://github.com/pauk-slon/immer-wiederholen/issues/258)).
 
-The current lesson isn't part of the record, so `/reset` doesn't change it either (see [Lessons](#lessons)). The learner finishes the lesson, and its pairs are answered as new pairs.
+The bot also ends the current lesson and the shown exercise. The lesson isn't part of the record (see [Lessons](#lessons)), but its exercises were chosen from the schedule before the reset, and its summary would count answers that the reset deleted. The next exercise starts a new lesson from the empty schedule. The lesson of the web app stays, because the web app has no reset.
 
 ## Example: a learner's first day
 

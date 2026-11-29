@@ -6,8 +6,9 @@ from tests.plugins.aiogram import FeedCallbackQuery, FeedMessage
 from tests.plugins.student_record_book import ReadStudentRecord, SeedStudentRecord
 from wiederholen.bot.button_styles import DESTRUCTIVE
 from wiederholen.bot.commands.reset import RESET_CANCEL, RESET_CONFIRM
-from wiederholen.bot.commands.wiederholen import NEXT_EXERCISE
+from wiederholen.bot.commands.wiederholen import NEXT_EXERCISE, UserState
 from wiederholen.bot.l10n import EN, RU
+from wiederholen.bot.lesson_recall_limit import STARTED_AT_KEY
 from wiederholen.school import Course, StudentID
 
 
@@ -78,6 +79,41 @@ async def test_confirming_reset_preserves_language(
     assert data["language"] == "en"
     student_record = await read_student_record(student_id)
     assert student_record["word_schedule"] == {}
+
+
+async def test_confirming_reset_ends_the_current_lesson(
+    state: FSMContext,
+    feed_callback_query: FeedCallbackQuery,
+) -> None:
+    await state.update_data(
+        {
+            "lesson": {"size": 5, "exercise_keys": ["a", "b"]},
+            "lesson_size": 7,
+            "topic_groups": ["prepositions"],
+            STARTED_AT_KEY: ["2026-11-29T10:00:00+00:00"],
+        }
+    )
+
+    await feed_callback_query(RESET_CONFIRM, course=Course([]))
+
+    data = await state.get_data()
+    assert "lesson" not in data
+    assert data["lesson_size"] == 7
+    assert data["topic_groups"] == ["prepositions"]
+    assert data[STARTED_AT_KEY] == ["2026-11-29T10:00:00+00:00"]
+
+
+async def test_confirming_reset_ends_the_shown_exercise(
+    state: FSMContext,
+    feed_callback_query: FeedCallbackQuery,
+) -> None:
+    await state.set_state(UserState.answering)
+    await state.update_data(shown_exercise={"question": "Ich warte ___ den Bus."})
+
+    await feed_callback_query(RESET_CONFIRM, course=Course([]))
+
+    assert await state.get_state() is None
+    assert "shown_exercise" not in await state.get_data()
 
 
 async def test_cancelling_reset_keeps_student_record(

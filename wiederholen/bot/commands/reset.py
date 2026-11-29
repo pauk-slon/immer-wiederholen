@@ -11,7 +11,7 @@ from aiogram.types import (
 )
 
 from wiederholen.bot.button_styles import DESTRUCTIVE
-from wiederholen.bot.commands.wiederholen import make_next_button
+from wiederholen.bot.commands.wiederholen import clear_exercise_state, make_next_button
 from wiederholen.bot.l10n import LOCALES, Locale, get_language
 from wiederholen.bot.pending_buttons import (
     clear_stale_buttons,
@@ -70,6 +70,9 @@ async def handle_reset_confirm(
     )
     async with student_record_book.check_out(student_id) as student_record:
         StudentRecord.reset_progress(student_record)
+    await clear_exercise_state(
+        state, {key: value for key, value in state_data.items() if key != "lesson"}
+    )
     if isinstance(callback.message, Message):
         await callback.message.edit_text(
             locale.reset_done, reply_markup=make_next_button(locale)
