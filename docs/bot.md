@@ -296,6 +296,12 @@ The Bot API can't tell whether a learner has blocked the bot. Telegram reports i
 
 The flag isn't in `_LASTING_CHAT_STATE_KEYS`, so the end of an exercise would remove it. But a learner who has blocked the bot doesn't answer exercises. If the flag is lost anyway, the worst case is one refused message, and that message sets the flag again.
 
+### Flood limits
+
+The Bot API refuses a request with `TelegramRetryAfter` when a bot sends too much too fast. The error says how many seconds to wait. aiogram doesn't send the request again by itself. A handler often records an answer before it sends the result, so a refused send can leave the learner without the result of a recorded answer.
+
+[`flood_wait.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/flood_wait.py) is a request middleware of the bot's session. `load_bot_course_and_storage()` adds it, so the bot and the reminder both have it. After a flood limit, it waits the given time and sends the request again, at most 2 times (`MAX_RETRIES`). It doesn't wait more than 10 seconds (`MAX_WAIT_SECONDS`), because the learner would wait for a reply as long. After a longer wait or the last retry, the error goes to the handler, as before. Each wait is a `telegram.flood_wait` event of the current span (see [Tracing](tracing.md#what-gets-traced)).
+
 ## Button styles
 
 An inline button can have a `style`: `primary`, `success` or `danger`. The style marks the role of the button, and the Telegram app decides how it looks. A button gets a style only if it has that role, so most buttons have none. If every button had a style, a style would say nothing. Older Telegram apps ignore the field. Use the constants of [`button_styles.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/button_styles.py).

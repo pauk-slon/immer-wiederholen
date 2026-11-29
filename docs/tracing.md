@@ -51,6 +51,8 @@ A successful `lesson_recall.generate` has a `LessonRecallExercise` event for eac
 
 `telegram.handled` is `false` when no handler matched the update. For a button press, this means that the learner got no reply. A message from the learner always has a handler, because the fallback takes it if no other handler does. Service messages and some other kinds, such as a location, still get `false`. Some updates need no reply, but they also get `false`. An edited message is one example. It gets a `telegram.message` span too, so the span name doesn't separate the two cases. A handler that raises an exception leaves the attribute unset.
 
+A `telegram.flood_wait` event marks a wait after a flood limit of the Bot API (see [Flood limits](bot.md#flood-limits)). Its attributes are `telegram.method`, such as `sendMessage`, and `telegram.retry_after`, the wait in seconds. Count the events to see how often the bot reaches the limit. In the reminder, the event is on the span of the chat.
+
 `telegram.fallback` marks the messages that only the fallback took (see [Other messages](bot.md#other-messages)). It shows how often learners write to the bot outside an exercise, and with the following spans of the chat, what they do next.
 
 ### Events from the repetition engine
