@@ -63,7 +63,7 @@ When an exercise ends, the bot clears the exercise state and keeps the lasting c
 
 The bot sets the `bot_blocked` flag when the learner blocks it. The flag isn't in this tuple, so the end of an exercise removes it like exercise state. This is safe (see [Blocked chats](bot.md#blocked-chats)).
 
-None of this data is part of the student record, because it is about one Telegram chat and not about what the learner knows. For this reason `/reset`, which deletes the record, doesn't change the chat state. The web app has its own store for the same purpose (`WebSessionStore`, see [Web frontend](web-frontend.md)).
+None of this data is part of the student record, because it is about one Telegram chat and not about what the learner knows. For this reason `/reset`, which deletes the schedule in the record, keeps the chat settings. It removes the current lesson and the exercise state, because they depend on the deleted schedule (see [Resetting](repetition-schedule.md#resetting)). The web app has its own store for the same purpose (`WebSessionStore`, see [Web frontend](web-frontend.md)).
 
 **Conversation state** is the general name for this kind of data. It is the state that each frontend keeps for itself. In the bot it is the chat state, and in the web app it is the session. The student record is shared by all frontends, but conversation state isn't. A lesson is conversation state, so the bot and the web app each have their own lesson (see [ADR 0026](adr/0026-lessons-in-conversation-state.md)).
 

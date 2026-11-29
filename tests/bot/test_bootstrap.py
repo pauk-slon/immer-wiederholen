@@ -7,9 +7,11 @@ from tests.plugins.curriculum import make_exercise
 from wiederholen.bot.bootstrap import (
     check_lesson_recall_config,
     load_anthropic_client,
+    load_bot_course_and_storage,
     load_cue_store,
     load_feature_flags,
 )
+from wiederholen.bot.flood_wait import FloodWait
 from wiederholen.school import CachedCueStore, Course
 
 
@@ -89,3 +91,14 @@ def test_an_api_key_without_a_guide_fails() -> None:
         check_lesson_recall_config(
             {}, Mock(spec=AsyncAnthropic), Course([make_exercise()])
         )
+
+
+def test_the_bot_of_both_processes_waits_out_a_flood_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("BOT_TOKEN", "42:TEST")
+    monkeypatch.setenv("COURSE_PATH", "demo")
+
+    bot, *_ = load_bot_course_and_storage()
+
+    assert any(isinstance(m, FloodWait) for m in bot.session.middleware[:])
