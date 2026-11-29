@@ -300,7 +300,7 @@ The flag isn't in `_LASTING_CHAT_STATE_KEYS`, so the end of an exercise would re
 
 The Bot API refuses a request with `TelegramRetryAfter` when a bot sends too much too fast. The error says how many seconds to wait. aiogram doesn't send the request again by itself. A handler often records an answer before it sends the result, so a refused send can leave the learner without the result of a recorded answer.
 
-[`flood_wait.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/flood_wait.py) is a request middleware of the bot's session. `load_bot_course_and_storage()` adds it, so the bot and the reminder both have it. After a flood limit, it waits the given time and sends the request again, at most 2 times (`MAX_RETRIES`). It doesn't wait more than 10 seconds (`MAX_WAIT_SECONDS`), because the learner would wait for a reply as long. After a longer wait or the last retry, the error goes to the handler, as before. Each wait is a `telegram.flood_wait` event of the current span (see [Tracing](tracing.md#what-gets-traced)).
+[`flood_wait.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/flood_wait.py) is a request middleware of the bot's session. `load_bot_course_and_storage()` adds it, so the bot and the reminder both have it. After a flood limit, it waits the given time and sends the request again, at most 2 times (`MAX_RETRIES`). All waits of one request together are at most 10 seconds (`MAX_WAIT_SECONDS`), because the learner waits for a reply as long. If the next wait would go over this limit, or after the last retry, the error goes to the handler, as before. Each wait is a `telegram.flood_wait` event of the current span (see [Tracing](tracing.md#what-gets-traced)).
 
 ## Button styles
 

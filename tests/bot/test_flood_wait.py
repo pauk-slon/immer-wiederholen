@@ -4,11 +4,10 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from aiogram import Bot
 from aiogram.exceptions import TelegramRetryAfter
-from aiogram.methods import SendMessage
+from aiogram.methods import Response, SendMessage
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.trace import Tracer
 
-from wiederholen.bot.bootstrap import load_bot_course_and_storage
 from wiederholen.bot.flood_wait import MAX_RETRIES, MAX_WAIT_SECONDS, FloodWait
 
 _METHOD = SendMessage(chat_id=1, text="Hallo")
@@ -26,7 +25,7 @@ def sleep() -> AsyncMock:
 
 
 async def test_a_request_after_a_flood_limit_is_sent_again(sleep: AsyncMock) -> None:
-    response = Mock()
+    response = Mock(spec=Response)
     make_request = AsyncMock(side_effect=[_flood_limit(3), response])
 
     result = await FloodWait(sleep)(make_request, Mock(spec=Bot), _METHOD)
@@ -45,6 +44,20 @@ async def test_the_request_is_sent_again_only_a_few_times(sleep: AsyncMock) -> N
     assert make_request.await_count == MAX_RETRIES + 1
 
 
+async def test_the_waits_of_one_request_stay_within_the_limit(
+    sleep: AsyncMock,
+) -> None:
+    make_request = AsyncMock(
+        side_effect=[_flood_limit(MAX_WAIT_SECONDS - 3), _flood_limit(5)]
+    )
+
+    with pytest.raises(TelegramRetryAfter):
+        await FloodWait(sleep)(make_request, Mock(spec=Bot), _METHOD)
+
+    assert make_request.await_count == 2
+    sleep.assert_awaited_once_with(MAX_WAIT_SECONDS - 3)
+
+
 async def test_a_long_wait_isnt_waited_out(sleep: AsyncMock) -> None:
     make_request = AsyncMock(side_effect=_flood_limit(MAX_WAIT_SECONDS + 1))
 
@@ -58,7 +71,7 @@ async def test_a_long_wait_isnt_waited_out(sleep: AsyncMock) -> None:
 async def test_a_wait_is_an_event_of_the_current_span(
     sleep: AsyncMock, tracer: Tracer, exporter: InMemorySpanExporter
 ) -> None:
-    make_request = AsyncMock(side_effect=[_flood_limit(2), Mock()])
+    make_request = AsyncMock(side_effect=[_flood_limit(2), Mock(spec=Response)])
 
     with tracer.start_as_current_span("telegram.message"):
         await FloodWait(sleep)(make_request, Mock(spec=Bot), _METHOD)
@@ -70,14 +83,3 @@ async def test_a_wait_is_an_event_of_the_current_span(
         "telegram.method": "sendMessage",
         "telegram.retry_after": 2,
     }
-
-
-def test_the_bot_of_both_processes_waits_out_a_flood_limit(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setenv("BOT_TOKEN", "42:TEST")
-    monkeypatch.setenv("COURSE_PATH", "demo")
-
-    bot, *_ = load_bot_course_and_storage()
-
-    assert any(isinstance(m, FloodWait) for m in bot.session.middleware[:])

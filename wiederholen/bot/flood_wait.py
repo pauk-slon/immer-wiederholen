@@ -16,7 +16,8 @@ from aiogram.methods.base import TelegramType
 from opentelemetry import trace
 
 MAX_RETRIES: Final = 2
-# A longer wait keeps the learner without a reply for too long
+# All waits of one request together. A longer wait keeps the learner without
+# a reply for too long
 MAX_WAIT_SECONDS: Final = 10
 
 
@@ -33,13 +34,18 @@ class FloodWait(BaseRequestMiddleware):
         method: TelegramMethod[TelegramType],
     ) -> Response[TelegramType]:
         retries = 0
+        waited = 0
         while True:
             try:
                 return await make_request(bot, method)
             except TelegramRetryAfter as error:
-                if retries == MAX_RETRIES or error.retry_after > MAX_WAIT_SECONDS:
+                if (
+                    retries == MAX_RETRIES
+                    or waited + error.retry_after > MAX_WAIT_SECONDS
+                ):
                     raise
                 retries += 1
+                waited += error.retry_after
                 trace.get_current_span().add_event(
                     "telegram.flood_wait",
                     attributes={
