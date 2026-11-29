@@ -114,6 +114,22 @@ async def clear_exercise_state(state: FSMContext, state_data: dict) -> None:
     )
 
 
+async def end_lesson(
+    state: FSMContext, state_data: dict, message: Message | None
+) -> None:
+    shown_exercise = state_data.get("shown_exercise")
+    if (
+        message is not None
+        and await state.get_state() == UserState.answering.state
+        and shown_exercise is not None
+        and Exercise.from_dict(shown_exercise).distractors
+    ):
+        await remove_reply_keyboard(message)
+    await clear_exercise_state(
+        state, {key: value for key, value in state_data.items() if key != "lesson"}
+    )
+
+
 def _make_reply_keyboard(exercise: Exercise, course: Course) -> ReplyKeyboardMarkup:
     options = [*exercise.distractors, *course.shown_answers(exercise)]
     random.shuffle(options)
@@ -272,7 +288,7 @@ async def send_result(
     return await message.answer(summary, reply_markup=reply_markup)
 
 
-async def _remove_reply_keyboard(message: Message) -> None:
+async def remove_reply_keyboard(message: Message) -> None:
     # A message with ReplyKeyboardRemove can't get inline buttons later
     assert message.bot is not None
     sent = await message.answer(
@@ -653,7 +669,7 @@ async def handle_answer(
             )
             result_html = f"{wrong_line}\n\n{explanation}"
         if shown_exercise.distractors:
-            await _remove_reply_keyboard(message)
+            await remove_reply_keyboard(message)
         summary = _format_lesson_summary(
             finished_lesson,
             language,

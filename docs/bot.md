@@ -15,7 +15,7 @@ Each command has its own module under [`wiederholen/bot/commands/`](https://gith
 | `/lesson` | `lesson` | lets the learner choose the size of a lesson (see [The /lesson setting](#the-lesson-setting)) |
 | `/reminders` | `reminders` | lets the learner choose how long after the last session the bot sends a reminder (see [Reminders](#reminders)) |
 | `/language` | `language` | switches between Russian and English |
-| `/reset` | `reset` | deletes the learner's schedule and today's answer counts after a confirmation. The streak stays |
+| `/reset` | `reset` | after a confirmation, deletes the learner's schedule and today's answer counts and ends the current lesson. The streak stays |
 
 `lesson_recall` has no command. It handles the [lesson recall](#lesson-recall) after a lesson.
 
@@ -66,9 +66,9 @@ When nothing is left for today, `/wiederholen` and "Next exercise" reply that th
 
 ### Removing the options keyboard
 
-After an answer to a multiple-choice exercise, the bot must remove the options keyboard. Only a new message can remove a reply keyboard, and such a message can't have inline buttons, not even after an edit. So `_remove_reply_keyboard()` first sends a short message with `ReplyKeyboardRemove` and without a notification. Then it deletes this message at once. The keyboard stays removed, and the result comes as one message with its buttons.
+After an answer to a multiple-choice exercise, the bot must remove the options keyboard. Only a new message can remove a reply keyboard, and such a message can't have inline buttons, not even after an edit. So `remove_reply_keyboard()` first sends a short message with `ReplyKeyboardRemove` and without a notification. Then it deletes this message at once. The keyboard stays removed, and the result comes as one message with its buttons. `/reset` removes the keyboard the same way when it ends a shown multiple-choice exercise. Otherwise a tap on an option would go to the [fallback](#other-messages), because no exercise waits for an answer.
 
-If the Bot API refuses the deletion or the call fails, for example because of a flood limit or a network error, the bot logs a warning and continues. At this point the answer is already recorded, so the learner must get the result. The only cost is one extra short message in the chat. A test in a real chat showed that the keyboard stays removed after the deletion, on a phone and on a desktop client.
+If the Bot API refuses the deletion or the call fails, for example because of a flood limit that lasts too long (see [Flood limits](#flood-limits)) or a network error, the bot logs a warning and continues. At this point the answer is already recorded, so the learner must get the result. The only cost is one extra short message in the chat. A test in a real chat showed that the keyboard stays removed after the deletion, on a phone and on a desktop client.
 
 The bot doesn't use other ways ([#393](https://github.com/pauk-slon/immer-wiederholen/pull/393)):
 
@@ -203,6 +203,12 @@ A lesson recall doesn't change the learning state, so the handlers never change 
 
 After a model call, the handler reads the FSM data again. It continues only if the same `lesson_recall_id` is there, the state is the one that it set before the call, and after a check the sentence is the same. Otherwise a command, a button or a second message moved the chat on during the call, and the bot drops the result. A button tap during a check gets a busy notice.
 
+### A second tap on the button
+
+A second fast tap on the button of the summary (`LESSON_RECALL`) can come before the first tap has removed the button. Without a check, the bot would generate the lesson recall twice, and both generations would count toward the daily limit. So the bot sets `generating` before its first call to Telegram, and a tap in this state gets a busy notice. A tap in a later state of the lesson recall gets no reply, so the current lesson recall goes on. A tap more than 60 seconds after the start of the generation starts the lesson recall again, because the bot treats the call as lost (see [Failures](#failures)).
+
+The check reads the FSM data and doesn't lock it. So two taps at almost the same time can still both start a lesson recall (see [#249](https://github.com/pauk-slon/immer-wiederholen/issues/249)).
+
 ### Failures
 
 A failed generation shows an error message with "Next exercise". The learner can't get the lesson recall now, so the bot lets them go on, with no retry loop. The lesson had no recall after its answers, so after a failed generation the learner doesn't practice the lesson's mistakes at once. The pairs with a wrong answer are still due again today, and failures are rare, so the bot doesn't offer a recall instead. After a failed check, the answer stays in `lesson_recall_answer`, and "Check again" sends it to the model again. The learner can also type a new translation or skip the sentence.
@@ -289,6 +295,12 @@ The Bot API can't tell whether a learner has blocked the bot. Telegram reports i
 [`chat_membership.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/chat_membership.py) handles the update. It stores `bot_blocked: True` in the chat's FSM data and removes it after an unblock. aiogram subscribes to `my_chat_member` updates automatically when a handler for them exists. The reminder skips chats with the flag before it opens the student record or calls Telegram. A 403 on send also sets the flag. This covers learners who blocked the bot before this handler existed, and learners whose update was lost.
 
 The flag isn't in `_LASTING_CHAT_STATE_KEYS`, so the end of an exercise would remove it. But a learner who has blocked the bot doesn't answer exercises. If the flag is lost anyway, the worst case is one refused message, and that message sets the flag again.
+
+## Flood limits
+
+The Bot API refuses a request with `TelegramRetryAfter` when a bot sends too much too fast. The error says how many seconds to wait. aiogram doesn't send the request again by itself. When the bot sends the result of an answer, the answer is already recorded, so a refused send can leave the learner without the result.
+
+[`flood_wait.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/flood_wait.py) is a request middleware of the bot's session. `load_bot_course_and_storage()` adds it, so the bot and the reminder both have it. After a flood limit, it waits the given time and sends the request again, at most 2 times (`MAX_RETRIES`). All waits of one request together are at most 10 seconds (`MAX_WAIT_SECONDS`), because the learner waits as long for the reply. After the last retry, or if the next wait would go over this limit, the request fails with the error, as without the middleware. Each wait is a `telegram.flood_wait` event of the current span (see [Tracing](tracing.md#what-gets-traced)).
 
 ## Button styles
 
