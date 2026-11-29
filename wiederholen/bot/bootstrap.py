@@ -21,6 +21,7 @@ from wiederholen.school import (
 )
 
 from .feature_flags import LESSON_RECALL_UNLIMITED_FLAG, parse_feature_flags
+from .flood_wait import FloodWait
 
 
 @dataclass(frozen=True)
@@ -141,6 +142,7 @@ def load_bot_course_and_storage() -> tuple[
     token = os.environ["BOT_TOKEN"]
     course = Course.load(Path(os.environ.get("COURSE_PATH", "data")))
     bot = Bot(token=token)
+    bot.session.middleware(FloodWait())
     storage_url = os.environ["BOT_FSM_STORAGE_URL"]
     return (
         bot,
