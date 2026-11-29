@@ -1,8 +1,14 @@
 from aiogram.fsm.context import FSMContext
-from aiogram.methods import EditMessageReplyMarkup
-from aiogram.types import InlineKeyboardMarkup
+from aiogram.methods import (
+    DeleteMessage,
+    EditMessageReplyMarkup,
+    EditMessageText,
+    SendMessage,
+)
+from aiogram.types import InlineKeyboardMarkup, ReplyKeyboardRemove
 
 from tests.plugins.aiogram import FeedCallbackQuery, FeedMessage
+from tests.plugins.curriculum import make_exercise
 from tests.plugins.student_record_book import ReadStudentRecord, SeedStudentRecord
 from wiederholen.bot.button_styles import DESTRUCTIVE
 from wiederholen.bot.commands.reset import RESET_CANCEL, RESET_CONFIRM
@@ -107,13 +113,33 @@ async def test_confirming_reset_ends_the_shown_exercise(
     state: FSMContext,
     feed_callback_query: FeedCallbackQuery,
 ) -> None:
+    exercise = make_exercise(distractors=[])
     await state.set_state(UserState.answering)
-    await state.update_data(shown_exercise={"question": "Ich warte ___ den Bus."})
+    await state.update_data(shown_exercise=exercise.to_dict())
 
-    await feed_callback_query(RESET_CONFIRM, course=Course([]))
+    requests = await feed_callback_query(RESET_CONFIRM, course=Course([exercise]))
 
     assert await state.get_state() is None
     assert "shown_exercise" not in await state.get_data()
+    assert not any(isinstance(r, SendMessage) for r in requests)
+
+
+async def test_confirming_reset_removes_the_options_of_the_shown_exercise(
+    state: FSMContext,
+    feed_callback_query: FeedCallbackQuery,
+) -> None:
+    exercise = make_exercise()
+    await state.set_state(UserState.answering)
+    await state.update_data(shown_exercise=exercise.to_dict())
+
+    requests = await feed_callback_query(RESET_CONFIRM, course=Course([exercise]))
+
+    removal, deletion, done, _ = requests
+    assert isinstance(removal, SendMessage)
+    assert isinstance(removal.reply_markup, ReplyKeyboardRemove)
+    assert isinstance(deletion, DeleteMessage)
+    assert isinstance(done, EditMessageText)
+    assert done.text == RU.reset_done
 
 
 async def test_cancelling_reset_keeps_student_record(
