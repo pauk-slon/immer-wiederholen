@@ -117,6 +117,7 @@ class Locale:
     reset_cancelled: str
     reminder_text: str
     reminder_streak_text: str
+    # In a reminder, the text of the "Next exercise" button
     btn_start_lesson: str
     progress_text: str
     nothing_due_text: str
