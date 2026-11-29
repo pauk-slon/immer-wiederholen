@@ -203,7 +203,11 @@ A lesson recall doesn't change the learning state, so the handlers never change 
 
 After a model call, the handler reads the FSM data again. It continues only if the same `lesson_recall_id` is there, the state is the one that it set before the call, and after a check the sentence is the same. Otherwise a command, a button or a second message moved the chat on during the call, and the bot drops the result. A button tap during a check gets a busy notice.
 
-The start button can't start a second lesson recall. A second fast tap on it arrives before the first tap removed the button. So the bot sets `generating` before its first call to Telegram, and a tap in `generating` gets a busy notice, unless the call is lost (see [Failures](#failures)). Without this, the bot would generate twice, and both generations would count toward the daily limit. A tap after the generation, until the lesson recall ends, gets no reply, so the current lesson recall goes on. The check reads the FSM data and doesn't lock it, so two taps at almost the same time can still both start (see [#249](https://github.com/pauk-slon/immer-wiederholen/issues/249)).
+### A second tap on the button
+
+A second fast tap on the button of the summary (`LESSON_RECALL`) can come before the first tap has removed the button. Without a check, the bot would generate the lesson recall twice, and both generations would count toward the daily limit. So the bot sets `generating` before its first call to Telegram, and a tap in this state gets a busy notice. A tap in a later state of the lesson recall gets no reply, so the current lesson recall goes on. A tap more than 60 seconds after the start of the generation starts the lesson recall again, because the bot treats the call as lost (see [Failures](#failures)).
+
+The check reads the FSM data and doesn't lock it. So two taps at almost the same time can still both start a lesson recall (see [#249](https://github.com/pauk-slon/immer-wiederholen/issues/249)).
 
 ### Failures
 
