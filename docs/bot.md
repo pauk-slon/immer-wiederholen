@@ -43,7 +43,7 @@ If the topic has illustrations, the exercise doesn't have `cue: false` and the q
 
 ### Showing a waiting exercise again
 
-If the learner sends `/wiederholen` while the bot waits for an answer, the bot shows the same exercise again. The "Next exercise" and "Study more" buttons do the same. Otherwise, with lessons of several exercises, a learner could skip all exercises of a lesson and get a streak day without answers (see [#325](https://github.com/pauk-slon/immer-wiederholen/issues/325)). Such a button can come while the bot waits for an answer, for example in a reminder.
+If the learner sends `/wiederholen` while the bot waits for an answer, the bot shows the same exercise again. The "Next exercise" and "Study more" buttons do the same. Otherwise, with lessons of several exercises, a learner could skip all exercises of a lesson and get a streak day without answers (see [#325](https://github.com/pauk-slon/immer-wiederholen/issues/325)). Such a button can come while the bot waits for an answer, for example in a reminder. In a reminder, the button has a different label, but it does the same.
 
 The bot shows the next exercise instead in these cases:
 
