@@ -389,6 +389,7 @@ async def handle_start(
             student_record_book,
             student_identity_store,
             cue_store=cue_store,
+            feature_flags=feature_flags,
         )
         return
     # Before any call to Telegram, so that a second tap already sees it. The

@@ -22,8 +22,11 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
 
 
-async def remember_buttoned_message(state: FSMContext, message: Message) -> None:
-    await state.update_data(last_buttoned_message_id=message.message_id)
+async def remember_buttoned_message(state: FSMContext, message: Message | int) -> None:
+    # An int is the id of a message that the bot edited, such as a word-order
+    # card that got its buttons after the answer
+    message_id = message if isinstance(message, int) else message.message_id
+    await state.update_data(last_buttoned_message_id=message_id)
 
 
 async def forget_buttoned_message(state: FSMContext) -> None:

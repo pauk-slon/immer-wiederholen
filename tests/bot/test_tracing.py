@@ -17,6 +17,8 @@ from aiogram.types import (
     PollAnswer,
     Update,
     User,
+    WidgetQuery,
+    WidgetQueryTypeData,
 )
 from opentelemetry.sdk.trace import ReadableSpan
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
@@ -274,3 +276,32 @@ async def test_handler_exception_propagates_and_is_recorded(
 
     span = exporter.get_finished_spans()[0]
     assert span.status.status_code.name == "ERROR"
+
+
+async def test_widget_query_span_carries_the_chat_but_not_the_data(
+    middleware: TracingMiddleware,
+    exporter: InMemorySpanExporter,
+) -> None:
+    event = Update(
+        update_id=1,
+        widget_query=WidgetQuery(
+            id="1",
+            from_user=User(id=1, is_bot=False, first_name="Test"),
+            chat_instance="x",
+            type=WidgetQueryTypeData(),
+            data="2,0,1",
+            chat=Chat(id=42, type="private"),
+            message_id=7,
+        ),
+    )
+
+    async def handler(event, data):
+        return None
+
+    await middleware(handler, event, {})
+
+    span = exporter.get_finished_spans()[0]
+    assert span.name == "telegram.widget_query"
+    attributes = _attributes(span)
+    assert attributes["telegram.chat_id"] == 42
+    assert "2,0,1" not in attributes.values()

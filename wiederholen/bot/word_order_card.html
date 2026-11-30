@@ -1,0 +1,132 @@
+<style>
+body{margin:0;color:var(--tg-theme-text-color);font:var(--tg-text-font-size,15px)/var(--tg-text-line-height,1.35) system-ui,sans-serif}
+#r{padding:var(--tg-text-padding,8px 12px);padding-bottom:calc(env(safe-area-inset-bottom) + 8px);display:flex;flex-direction:column;gap:10px}
+.row{display:flex;flex-wrap:wrap;gap:6px;min-height:34px}
+.line{border-bottom:1px dashed var(--tg-theme-hint-color);padding-bottom:8px}
+.tile{font:inherit;color:inherit;background:var(--tg-theme-secondary-bg-color);border:1px solid var(--tg-theme-section-separator-color);border-radius:8px;padding:5px 10px}
+.line .tile{background:var(--tg-theme-button-color);color:var(--tg-theme-button-text-color);border-color:transparent}
+.row .ok{background:#2e9d4f;color:#fff;border-color:transparent}
+.row .bad{background:var(--tg-theme-destructive-text-color);color:#fff;border-color:transparent}
+.off{opacity:.5}
+.e{color:var(--tg-theme-subtitle-text-color);white-space:pre-wrap}
+</style>
+<div id="r"></div>
+<script>
+const W = window.TelegramWidget;
+const root = document.getElementById("r");
+let card = null;
+let line = [];
+let busy = false;
+
+function load() {
+  try {
+    card = JSON.parse(W.chatData);
+  } catch (e) {
+    card = null;
+  }
+  line = [];
+  busy = false;
+}
+
+function tile(text, cls, onTap) {
+  const el = document.createElement("button");
+  el.className = "tile " + (cls || "");
+  el.textContent = text;
+  if (onTap) el.addEventListener("click", onTap);
+  return el;
+}
+
+function row(cls, tiles) {
+  const el = document.createElement("div");
+  el.className = "row " + cls;
+  tiles.forEach((t) => el.appendChild(t));
+  return el;
+}
+
+function text(cls, value) {
+  const el = document.createElement("div");
+  el.className = cls;
+  el.textContent = value;
+  return el;
+}
+
+function retry() {
+  // The learner can move a tile back and try again
+  line.pop();
+  busy = false;
+  if (W.HapticFeedback) W.HapticFeedback.notificationOccurred("error");
+  render();
+}
+
+function send() {
+  busy = true;
+  let pending;
+  try {
+    pending = W.request(line.join(","));
+  } catch (e) {
+    retry();
+    return;
+  }
+  pending.then(
+    (answer) => {
+      try {
+        const result = answer.result ? JSON.parse(answer.result) : { x: 1 };
+        if (result.x) card.x = 1;
+        else card = result;
+      } catch (e) {
+        card.x = 1;
+      }
+      busy = false;
+      render();
+    },
+    retry
+  );
+}
+
+function renderQuestion() {
+  const done = busy || card.x;
+  const assembled = line.map((index, position) =>
+    tile(card.t[index], done ? "off" : "", done ? null : () => {
+      line.splice(position, 1);
+      render();
+    })
+  );
+  const bank = [];
+  card.t.forEach((chunk, index) => {
+    if (line.includes(index)) return;
+    bank.push(tile(chunk, done ? "off" : "", done ? null : () => {
+      line.push(index);
+      // Synchronously in the tap, because a request needs a tap
+      if (line.length === card.t.length) send();
+      render();
+    }));
+  });
+  root.appendChild(row("line", assembled));
+  root.appendChild(row("", bank));
+}
+
+function renderAnswer() {
+  const wrong = card.w || [];
+  root.appendChild(
+    row("", card.a.map((chunk, i) => tile(chunk, card.c && wrong.includes(i) ? "bad" : card.c ? "" : "ok")))
+  );
+  root.appendChild(text("", card.v));
+  if (card.c) root.appendChild(row("", card.c.map((chunk) => tile(chunk, "ok"))));
+  if (card.e) root.appendChild(text("e", card.e));
+}
+
+function render() {
+  root.textContent = "";
+  if (!card) return;
+  if (card.a) renderAnswer();
+  else renderQuestion();
+}
+
+W.onEvent("chatDataChanged", () => {
+  load();
+  render();
+});
+load();
+render();
+if (W.ready) W.ready();
+</script>

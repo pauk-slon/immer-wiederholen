@@ -10,6 +10,7 @@ from aiogram.types import (
     Message,
     TelegramObject,
     Update,
+    WidgetQuery,
 )
 from opentelemetry import trace
 from opentelemetry.trace import Tracer
@@ -34,6 +35,12 @@ def _describe(update: Update) -> tuple[str, dict[str, Any]]:
         if event.data is not None:
             attributes["telegram.callback_data"] = event.data
         return "telegram.callback_query", attributes
+    if isinstance(event, WidgetQuery):
+        # The data holds the learner's answer, so it isn't recorded
+        attributes = {}
+        if event.chat is not None:
+            attributes["telegram.chat_id"] = event.chat.id
+        return "telegram.widget_query", attributes
     if isinstance(event, ChatMemberUpdated):
         return "telegram.my_chat_member", {
             "telegram.chat_id": event.chat.id,

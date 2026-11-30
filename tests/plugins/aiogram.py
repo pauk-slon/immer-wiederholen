@@ -11,18 +11,19 @@ from aiogram import Bot, Dispatcher
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.storage.base import StorageKey
 from aiogram.fsm.storage.redis import RedisStorage
-from aiogram.methods import SendMessage, TelegramMethod
+from aiogram.methods import SendMessage, SendWidget, TelegramMethod
 from aiogram.types import Chat, InlineKeyboardMarkup, Message
 from opentelemetry.trace import Tracer
 
 from wiederholen.bot import dispatcher as _dp
 from wiederholen.bot.tracing import TracingMiddleware
 
-from .telegram import CallbackQueryFactory, MessageFactory
+from .telegram import CallbackQueryFactory, MessageFactory, WidgetQueryFactory
 
 type FeedRawUpdate = Callable[..., Awaitable[list[Any]]]
 type FeedCallbackQuery = Callable[..., Awaitable[list[Any]]]
 type FeedMessage = Callable[..., Awaitable[list[Any]]]
+type FeedWidgetQuery = Callable[..., Awaitable[list[Any]]]
 
 
 def button_styles(request: Any) -> list[str | None]:
@@ -84,7 +85,7 @@ def feed_raw_update(bot: Bot, dispatcher: Dispatcher) -> FeedRawUpdate:
     sent_message_ids = itertools.count(1000)
 
     def make_fake_response(method: TelegramMethod) -> Any:
-        if isinstance(method, SendMessage):
+        if isinstance(method, SendMessage | SendWidget):
             assert isinstance(method.chat_id, int)
             return Message(
                 message_id=next(sent_message_ids),
@@ -125,6 +126,18 @@ def feed_message(
         text: str, *, reply_to_message_id: int | None = None, **kwargs
     ) -> list[Any]:
         raw_update = message_factory(text, reply_to_message_id=reply_to_message_id)
+        return await feed_raw_update(raw_update, **kwargs)
+
+    return factory
+
+
+@pytest.fixture
+def feed_widget_query(
+    feed_raw_update: FeedRawUpdate,
+    widget_query_factory: WidgetQueryFactory,
+) -> FeedWidgetQuery:
+    async def factory(data: str, *, message_id: int, **kwargs) -> list[Any]:
+        raw_update = widget_query_factory(data, message_id=message_id)
         return await feed_raw_update(raw_update, **kwargs)
 
     return factory

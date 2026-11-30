@@ -4,11 +4,12 @@ import html
 import logging
 import random
 import re
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Awaitable, Callable
+from dataclasses import dataclass
 from typing import Final
 
 from aiogram import Bot, F, Router
-from aiogram.exceptions import TelegramAPIError
+from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
@@ -20,11 +21,13 @@ from aiogram.types import (
     Message,
     ReplyKeyboardMarkup,
     ReplyKeyboardRemove,
+    WidgetQuery,
 )
 from anthropic import AsyncAnthropic
 from opentelemetry import trace
 
-from wiederholen.bot import answer_diff
+from wiederholen.bot import answer_diff, word_order_card
+from wiederholen.bot.feature_flags import WORD_ORDER_CARDS_FLAG, has_feature
 from wiederholen.bot.l10n import (
     LOCALES,
     Locale,
@@ -114,16 +117,20 @@ async def clear_exercise_state(state: FSMContext, state_data: dict) -> None:
     )
 
 
+async def has_open_reply_keyboard(state: FSMContext, state_data: dict) -> bool:
+    # The answer options stay open until the learner answers
+    shown_exercise = state_data.get("shown_exercise")
+    return (
+        shown_exercise is not None
+        and bool(Exercise.from_dict(shown_exercise).distractors)
+        and await state.get_state() == UserState.answering.state
+    )
+
+
 async def end_lesson(
     state: FSMContext, state_data: dict, message: Message | None
 ) -> None:
-    shown_exercise = state_data.get("shown_exercise")
-    if (
-        message is not None
-        and await state.get_state() == UserState.answering.state
-        and shown_exercise is not None
-        and Exercise.from_dict(shown_exercise).distractors
-    ):
+    if message is not None and await has_open_reply_keyboard(state, state_data):
         await remove_reply_keyboard(message)
     await clear_exercise_state(
         state, {key: value for key, value in state_data.items() if key != "lesson"}
@@ -317,7 +324,8 @@ async def _start_recall(
     student_record: dict,
     shown_exercise_dict: dict,
     shown_exercise: Exercise,
-    message: Message,
+    bot: Bot,
+    chat_id: int,
     course: Course,
     *,
     skip_markup: InlineKeyboardMarkup | None = None,
@@ -333,17 +341,19 @@ async def _start_recall(
         shown_recall=recall.to_dict(),
         recall_is_skippable=skip_markup is not None,
     )
-    await _send_recall_prompt(message, state, recall, language, skip_markup)
+    await _send_recall_prompt(bot, chat_id, state, recall, language, skip_markup)
 
 
 async def _send_recall_prompt(
-    message: Message,
+    bot: Bot,
+    chat_id: int,
     state: FSMContext,
     recall: Recall,
     language: Language,
     skip_markup: InlineKeyboardMarkup | None,
 ) -> None:
-    sent = await message.answer(
+    sent = await bot.send_message(
+        chat_id,
         _recall_prompt(recall, language, LOCALES[language]),
         reply_markup=skip_markup,
         parse_mode="HTML",
@@ -378,13 +388,14 @@ def _format_question(
     *,
     hint_word: str | None = None,
     lesson_counter: list[int] | None = None,
+    with_word_bank: bool = True,
 ) -> str:
     prefix = ""
     if lesson_counter is not None:
         position, size = lesson_counter
         prefix = f"{position}/{size} "
     text = f"{prefix}❓ {_render_question(exercise.question)}"
-    if exercise.word_bank:
+    if exercise.word_bank and with_word_bank:
         # Reconstructs exactly the shape question's own hand-written
         # parenthetical hint used to have (see issue #191) — just shuffled
         # fresh on every render instead of frozen once at authoring time,
@@ -469,8 +480,54 @@ async def _answer_with_optional_cue(
         await target.answer(text, **kwargs)
 
 
+def _uses_cards(feature_flags: dict[str, frozenset[int]] | None, chat_id: int) -> bool:
+    return has_feature(feature_flags or {}, WORD_ORDER_CARDS_FLAG, chat_id)
+
+
+def _card_verdict(locale: Locale, *, is_correct: bool) -> str:
+    if is_correct:
+        return f"{locale.correct_mark} {locale.correct}"
+    return f"{locale.wrong_mark} {locale.wrong_order}"
+
+
+async def _send_word_order_card(
+    target: Message,
+    exercise: Exercise,
+    caption: str,
+    locale: Locale,
+    *,
+    reply_keyboard_open: bool,
+) -> dict | None:
+    # None if the card can't hold the exercise, so the bot sends text
+    assert exercise.word_bank is not None and target.bot is not None
+    tiles = shuffle_word_bank(exercise.word_bank, exercise.answer)
+    longest_verdict = max(
+        _card_verdict(locale, is_correct=True),
+        _card_verdict(locale, is_correct=False),
+        key=lambda verdict: len(verdict.encode()),
+    )
+    if len(caption) > _PHOTO_CAPTION_LIMIT or not word_order_card.fits(
+        tiles, longest_verdict
+    ):
+        return None
+    if reply_keyboard_open:
+        # A tap on an answer option would be a typed answer to the card
+        await remove_reply_keyboard(target)
+    sent = await target.bot.send_widget(
+        chat_id=target.chat.id,
+        html=word_order_card.CARD_HTML,
+        chat_data=word_order_card.question_data(tiles),
+        caption=caption,
+        parse_mode="HTML",
+        show_caption_above_media=True,
+        allow_queries=True,
+    )
+    return {"message_id": sent.message_id, "tiles": tiles}
+
+
 async def _send_question(
     target: Message,
+    state: FSMContext,
     exercise: Exercise,
     language: Language,
     course: Course,
@@ -478,7 +535,37 @@ async def _send_question(
     *,
     hint_word: str | None,
     lesson_counter: list[int] | None,
+    feature_flags: dict[str, frozenset[int]] | None,
+    card_was_shown: bool,
+    reply_keyboard_open: bool = False,
 ) -> None:
+    # card_was_shown: the FSM data still holds a card, which must not take an
+    # answer to this exercise
+    shown_card = None
+    # An illustration would need a message of its own above the card
+    if (
+        exercise.word_bank
+        and exercise.topic not in course.cue_generatable_topics
+        and _uses_cards(feature_flags, target.chat.id)
+    ):
+        shown_card = await _send_word_order_card(
+            target,
+            exercise,
+            _format_question(
+                exercise,
+                language,
+                course,
+                hint_word=hint_word,
+                lesson_counter=lesson_counter,
+                with_word_bank=False,
+            ),
+            LOCALES[language],
+            reply_keyboard_open=reply_keyboard_open,
+        )
+    if shown_card is not None or card_was_shown:
+        await state.update_data(shown_card=shown_card)
+    if shown_card is not None:
+        return
     question_text = _format_question(
         exercise,
         language,
@@ -514,20 +601,25 @@ async def _get_pending_exercise(
 
 async def _send_pending_question(
     target: Message,
+    state: FSMContext,
     exercise: Exercise,
     data: dict,
     language: Language,
     course: Course,
     cue_store: CueStore | None,
+    feature_flags: dict[str, frozenset[int]] | None,
 ) -> None:
     await _send_question(
         target,
+        state,
         exercise,
         language,
         course,
         cue_store,
         hint_word=data.get("shown_hint_word"),
         lesson_counter=data.get("shown_lesson_counter"),
+        feature_flags=feature_flags,
+        card_was_shown=data.get("shown_card") is not None,
     )
 
 
@@ -562,6 +654,7 @@ async def command_wiederholen(
     student_record_book: StudentRecordBook,
     student_identity_store: StudentIdentityStore,
     cue_store: CueStore | None = None,
+    feature_flags: dict[str, frozenset[int]] | None = None,
 ) -> None:
     await clear_stale_buttons(message.bot, message.chat.id, state)
     data = await state.get_data()
@@ -571,7 +664,14 @@ async def command_wiederholen(
     pending_exercise = await _get_pending_exercise(state, data, course)
     if pending_exercise is not None:
         await _send_pending_question(
-            message, pending_exercise, data, language, course, cue_store
+            message,
+            state,
+            pending_exercise,
+            data,
+            language,
+            course,
+            cue_store,
+            feature_flags,
         )
         return
     student_id = await student_identity_store.resolve_or_create_student_id(
@@ -595,6 +695,7 @@ async def command_wiederholen(
             return
         hint_word = tutor.get_hint(exercise)
         lesson_counter = _get_lesson_counter(tutor)
+        reply_keyboard_open = await has_open_reply_keyboard(state, data)
         await state.set_state(UserState.answering)
         await state.update_data(
             shown_exercise=exercise.to_dict(),
@@ -604,45 +705,65 @@ async def command_wiederholen(
         )
         await _send_question(
             message,
+            state,
             exercise,
             language,
             course,
             cue_store,
             hint_word=hint_word,
             lesson_counter=lesson_counter,
+            feature_flags=feature_flags,
+            card_was_shown=data.get("shown_card") is not None,
+            reply_keyboard_open=reply_keyboard_open,
         )
 
 
-@router.message(UserState.answering, F.text, ~F.text.startswith("/"))
-async def handle_answer(
-    message: Message,
+@dataclass(frozen=True)
+class _AnswerReply:
+    is_correct: bool
+    result_html: str
+    summary: str | None
+    # None before a required recall, which comes right after the result
+    reply_markup: InlineKeyboardMarkup | None
+
+
+# Sends the result and returns the message that got the buttons
+type _DeliverReply = Callable[[_AnswerReply], Awaitable[Message | int | None]]
+
+
+async def _check_answer(
+    bot: Bot,
+    *,
+    chat_id: int,
+    telegram_id: str,
+    answer_text: str,
     state: FSMContext,
+    state_data: dict,
     course: Course,
     student_record_book: StudentRecordBook,
     student_identity_store: StudentIdentityStore,
-    feature_flags: dict[str, frozenset[int]] | None = None,
-    anthropic_client: AsyncAnthropic | None = None,
+    feature_flags: dict[str, frozenset[int]] | None,
+    anthropic_client: AsyncAnthropic | None,
+    deliver: _DeliverReply,
 ) -> None:
-    assert message.text is not None
-    state_data = await state.get_data()
     await clear_exercise_state(state, state_data)
     language = get_language(state_data)
     shown_exercise = Exercise.from_dict(state_data["shown_exercise"])
     locale = LOCALES[language]
     explanation = html.escape(shown_exercise.explanation[language])
     student_id = await student_identity_store.resolve_or_create_student_id(
-        "telegram", str(message.chat.id)
+        "telegram", telegram_id
     )
     lesson = dict(state_data.get("lesson") or {})
     async with student_record_book.check_out(student_id) as student_record:
         tutor = Tutor(course, student_record, lesson=lesson)
-        mark = tutor.check_answer(shown_exercise, message.text)
+        mark = tutor.check_answer(shown_exercise, answer_text)
         finished_lesson = _get_finished_lesson(tutor, mark)
         await state.update_data(lesson=lesson, finished_lesson=finished_lesson)
         next_label = _get_next_label(finished_lesson, language)
         lesson_counter = state_data.get("shown_lesson_counter")
         seconds_until_practice = seconds_until_lesson_recall(
-            feature_flags, message.chat.id, state_data
+            feature_flags, chat_id, state_data
         )
         lesson_recall_left = seconds_until_practice is None
         has_lesson_recall = lesson_recall_left and _lesson_recall_is_on(
@@ -664,12 +785,10 @@ async def handle_answer(
             wrong_line = _format_wrong(
                 locale,
                 locale.wrong,
-                message.text,
+                answer_text,
                 course.shown_answers(shown_exercise),
             )
             result_html = f"{wrong_line}\n\n{explanation}"
-        if shown_exercise.distractors:
-            await remove_reply_keyboard(message)
         summary = _format_lesson_summary(
             finished_lesson,
             language,
@@ -678,23 +797,22 @@ async def handle_answer(
         if recall_mode == RecallMode.required:
             # The summary counts the answers of the lesson, so it comes before
             # the recall, without buttons. The recall result doesn't repeat it
-            await message.answer(result_html, parse_mode="HTML")
-            if summary is not None:
-                await message.answer(summary)
+            await deliver(_AnswerReply(mark.is_correct, result_html, summary, None))
             await _start_recall(
                 state,
                 language,
                 student_record,
                 state_data["shown_exercise"],
                 shown_exercise,
-                message,
+                bot,
+                chat_id,
                 course,
             )
             return
         if offers_lesson_recall(
             anthropic_client,
             feature_flags,
-            message.chat.id,
+            chat_id,
             finished_lesson,
             state_data,
         ):
@@ -704,9 +822,162 @@ async def handle_answer(
             reply_markup = _make_recall_buttons(locale, locale.btn_recall, next_label)
         else:
             reply_markup = make_next_button(locale, next_label)
-        sent = await send_result(message, result_html, summary, reply_markup)
+        sent = await deliver(
+            _AnswerReply(mark.is_correct, result_html, summary, reply_markup)
+        )
         await state.update_data(shown_exercise=state_data["shown_exercise"])
-        await remember_buttoned_message(state, sent)
+        if sent is not None:
+            await remember_buttoned_message(state, sent)
+
+
+@router.message(UserState.answering, F.text, ~F.text.startswith("/"))
+async def handle_answer(
+    message: Message,
+    state: FSMContext,
+    course: Course,
+    student_record_book: StudentRecordBook,
+    student_identity_store: StudentIdentityStore,
+    feature_flags: dict[str, frozenset[int]] | None = None,
+    anthropic_client: AsyncAnthropic | None = None,
+) -> None:
+    assert message.text is not None and message.bot is not None
+    state_data = await state.get_data()
+    has_options = bool(Exercise.from_dict(state_data["shown_exercise"]).distractors)
+
+    async def deliver(reply: _AnswerReply) -> Message | None:
+        if has_options:
+            await remove_reply_keyboard(message)
+        if reply.reply_markup is None:
+            await message.answer(reply.result_html, parse_mode="HTML")
+            if reply.summary is not None:
+                await message.answer(reply.summary)
+            return None
+        return await send_result(
+            message, reply.result_html, reply.summary, reply.reply_markup
+        )
+
+    await _check_answer(
+        message.bot,
+        chat_id=message.chat.id,
+        telegram_id=str(message.chat.id),
+        answer_text=message.text,
+        state=state,
+        state_data=state_data,
+        course=course,
+        student_record_book=student_record_book,
+        student_identity_store=student_identity_store,
+        feature_flags=feature_flags,
+        anthropic_client=anthropic_client,
+        deliver=deliver,
+    )
+
+
+@router.widget_query()
+async def handle_word_order_card(
+    widget_query: WidgetQuery,
+    state: FSMContext,
+    course: Course,
+    student_record_book: StudentRecordBook,
+    student_identity_store: StudentIdentityStore,
+    feature_flags: dict[str, frozenset[int]] | None = None,
+    anthropic_client: AsyncAnthropic | None = None,
+) -> None:
+    # check_answer() isn't idempotent, so only the card of the shown
+    # exercise takes an answer, and only once
+    state_data = await state.get_data()
+    card = state_data.get("shown_card")
+    chat = widget_query.chat
+    order = (
+        word_order_card.parse_order(widget_query.data, len(card["tiles"]))
+        if card is not None
+        else None
+    )
+    if (
+        chat is None
+        or card is None
+        or order is None
+        or card["message_id"] != widget_query.message_id
+        or await state.get_state() != UserState.answering
+    ):
+        await widget_query.answer(word_order_card.INACTIVE)
+        return
+    assert widget_query.bot is not None
+    bot = widget_query.bot
+    language = get_language(state_data)
+    locale = LOCALES[language]
+    shown_exercise = Exercise.from_dict(state_data["shown_exercise"])
+    word_bank = shown_exercise.word_bank
+    assert word_bank is not None
+    answer_tiles = [card["tiles"][index] for index in order]
+    answer_text = " ".join(answer_tiles)
+
+    async def deliver(reply: _AnswerReply) -> Message | int | None:
+        verdict = _card_verdict(locale, is_correct=reply.is_correct)
+        if reply.is_correct:
+            correct_tiles = None
+        else:
+            correct_tiles = word_order_card.correct_tiles(
+                answer_tiles,
+                course.shown_answers(shown_exercise),
+                word_bank,
+            )
+        answered = word_order_card.answered_data(
+            answer_tiles,
+            correct_tiles,
+            verdict,
+            shown_exercise.explanation[language],
+        )
+        await widget_query.answer(answered.data)
+        await bot.edit_message_widget_data(
+            chat_id=chat.id, message_id=card["message_id"], chat_data=answered.data
+        )
+        # The buttons go on the last message of the result
+        # Plain text, without parse_mode, so nothing to escape
+        texts = []
+        if not answered.explanation_fits:
+            texts.append(shown_exercise.explanation[language])
+        if reply.summary is not None:
+            texts.append(reply.summary)
+        for text in texts[:-1]:
+            await bot.send_message(chat.id, text)
+        if texts:
+            sent = await bot.send_message(
+                chat.id, texts[-1], reply_markup=reply.reply_markup
+            )
+            return sent if reply.reply_markup is not None else None
+        if reply.reply_markup is None:
+            return None
+        try:
+            await bot.edit_message_reply_markup(
+                chat_id=chat.id,
+                message_id=card["message_id"],
+                reply_markup=reply.reply_markup,
+            )
+        except TelegramBadRequest:
+            # Not verified that a widget message takes inline buttons
+            logger.warning("Failed to add buttons to a word-order card", exc_info=True)
+            return await bot.send_message(
+                chat.id,
+                reply.result_html,
+                reply_markup=reply.reply_markup,
+                parse_mode="HTML",
+            )
+        return card["message_id"]
+
+    await _check_answer(
+        bot,
+        chat_id=chat.id,
+        telegram_id=str(widget_query.from_user.id),
+        answer_text=answer_text,
+        state=state,
+        state_data=state_data,
+        course=course,
+        student_record_book=student_record_book,
+        student_identity_store=student_identity_store,
+        feature_flags=feature_flags,
+        anthropic_client=anthropic_client,
+        deliver=deliver,
+    )
 
 
 @router.message(UserState.recalling, F.text, ~F.text.startswith("/"))
@@ -777,8 +1048,10 @@ async def show_the_recall_again(
         if state_data.get("recall_is_skippable")
         else None
     )
+    assert message.bot is not None
     await _send_recall_prompt(
-        message,
+        message.bot,
+        message.chat.id,
         state,
         Recall.from_dict(state_data["shown_recall"]),
         language,
@@ -794,8 +1067,10 @@ async def _respond_with_next_exercise(
     lesson: dict,
     language: Language,
     locale: Locale,
+    state_data: dict,
     *,
     cue_store: CueStore | None,
+    feature_flags: dict[str, frozenset[int]] | None,
 ) -> None:
     # tutor already wraps the student_record its caller opened via
     # student_record_book.check_out() — this function only ever mutates through
@@ -813,6 +1088,7 @@ async def _respond_with_next_exercise(
         return
     hint_word = tutor.get_hint(exercise)
     lesson_counter = _get_lesson_counter(tutor)
+    reply_keyboard_open = await has_open_reply_keyboard(state, state_data)
     await state.set_state(UserState.answering)
     await state.update_data(
         shown_exercise=exercise.to_dict(),
@@ -825,12 +1101,16 @@ async def _respond_with_next_exercise(
         await forget_buttoned_message(state)
         await _send_question(
             callback.message,
+            state,
             exercise,
             language,
             course,
             cue_store,
             hint_word=hint_word,
             lesson_counter=lesson_counter,
+            feature_flags=feature_flags,
+            card_was_shown=state_data.get("shown_card") is not None,
+            reply_keyboard_open=reply_keyboard_open,
         )
     await callback.answer()
 
@@ -842,6 +1122,7 @@ async def _respond_with_pending_exercise(
     course: Course,
     language: Language,
     cue_store: CueStore | None,
+    feature_flags: dict[str, frozenset[int]] | None,
 ) -> bool:
     # A "Next" button that comes while an exercise waits for an answer, such
     # as the reminder's, shows that exercise again, as /wiederholen does
@@ -852,7 +1133,14 @@ async def _respond_with_pending_exercise(
         await callback.message.edit_reply_markup(reply_markup=None)
         await forget_buttoned_message(state)
         await _send_pending_question(
-            callback.message, pending_exercise, state_data, language, course, cue_store
+            callback.message,
+            state,
+            pending_exercise,
+            state_data,
+            language,
+            course,
+            cue_store,
+            feature_flags,
         )
     await callback.answer()
     return True
@@ -866,6 +1154,7 @@ async def handle_next_exercise(
     student_record_book: StudentRecordBook,
     student_identity_store: StudentIdentityStore,
     cue_store: CueStore | None = None,
+    feature_flags: dict[str, frozenset[int]] | None = None,
 ) -> None:
     state_data = await state.get_data()
     language = get_language(state_data)
@@ -878,7 +1167,7 @@ async def handle_next_exercise(
         # The learner skipped the recall
         await state.set_state(None)
     if await _respond_with_pending_exercise(
-        callback, state, state_data, course, language, cue_store
+        callback, state, state_data, course, language, cue_store, feature_flags
     ):
         return
     lesson = dict(state_data.get("lesson") or {})
@@ -897,7 +1186,9 @@ async def handle_next_exercise(
             lesson,
             language,
             locale,
+            state_data,
             cue_store=cue_store,
+            feature_flags=feature_flags,
         )
 
 
@@ -909,6 +1200,7 @@ async def handle_study_more(
     student_record_book: StudentRecordBook,
     student_identity_store: StudentIdentityStore,
     cue_store: CueStore | None = None,
+    feature_flags: dict[str, frozenset[int]] | None = None,
 ) -> None:
     state_data = await state.get_data()
     language = get_language(state_data)
@@ -918,7 +1210,7 @@ async def handle_study_more(
     )
     course = restrict_to_selected_groups(course, state_data)
     if await _respond_with_pending_exercise(
-        callback, state, state_data, course, language, cue_store
+        callback, state, state_data, course, language, cue_store, feature_flags
     ):
         return
     lesson = dict(state_data.get("lesson") or {})
@@ -938,7 +1230,9 @@ async def handle_study_more(
             lesson,
             language,
             locale,
+            state_data,
             cue_store=cue_store,
+            feature_flags=feature_flags,
         )
 
 
@@ -957,6 +1251,7 @@ async def handle_recall_request(
     if isinstance(callback.message, Message):
         # The learner asked for this recall, after an optional offer or after
         # a wrong attempt, which already offered to go on
+        assert callback.bot is not None
         skip_markup = _make_skip_recall_button(locale)
         await callback.message.edit_reply_markup(reply_markup=None)
         await forget_buttoned_message(state)
@@ -970,7 +1265,8 @@ async def handle_recall_request(
                 student_record,
                 state_data["shown_exercise"],
                 shown_exercise,
-                callback.message,
+                callback.bot,
+                callback.message.chat.id,
                 course,
                 skip_markup=skip_markup,
             )

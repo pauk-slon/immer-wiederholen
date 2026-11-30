@@ -6,6 +6,7 @@ import pytest
 type MessageFactory = Callable[..., dict]
 type CallbackQueryFactory = Callable[..., dict]
 type MyChatMemberFactory = Callable[..., dict]
+type WidgetQueryFactory = Callable[..., dict]
 
 
 @pytest.fixture
@@ -63,6 +64,25 @@ def callback_query_factory(telegram_user_id: int, chat_id: int) -> CallbackQuery
                 },
                 "chat_instance": "test",
                 "data": data,
+            },
+        }
+
+    return factory
+
+
+@pytest.fixture
+def widget_query_factory(telegram_user_id: int, chat_id: int) -> WidgetQueryFactory:
+    def factory(data: str, *, message_id: int) -> dict:
+        return {
+            "update_id": 3,
+            "widget_query": {
+                "id": "test_widget_query_id",
+                "from": {"id": telegram_user_id, "is_bot": False, "first_name": "Test"},
+                "chat_instance": "test",
+                "type": {"type": "data"},
+                "data": data,
+                "chat": {"id": chat_id, "type": "private"},
+                "message_id": message_id,
             },
         }
 
