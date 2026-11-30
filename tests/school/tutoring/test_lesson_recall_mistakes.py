@@ -103,3 +103,21 @@ def test_a_lesson_recall_introduces_a_limited_number_of_pairs() -> None:
     )
 
     assert sorted(record["word_schedule"]) == ["Baum", "Film", "Tisch"]
+
+
+def test_a_new_pair_from_a_mistake_follows_no_link_by_answer() -> None:
+    # The exercises of a pair can have different answers, and the learner
+    # answered none of them
+    warten = make_exercise(word="warten", topic="verb_preposition", answer="auf")
+    auf = make_exercise(word="auf", topic="preposition_meaning", answer="auf")
+    course = Course(
+        [warten, auf],
+        answer_chained_topics={"verb_preposition": ["preposition_meaning"]},
+    )
+    record: dict = {}
+
+    Tutor(course, record).record_lesson_recall_mistakes(
+        [Pair(word="warten", topic="verb_preposition")]
+    )
+
+    assert "auf" not in record["word_schedule"]

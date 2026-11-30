@@ -35,6 +35,7 @@ from wiederholen.bot.pending_buttons import (
     forget_buttoned_message,
     remember_buttoned_message,
 )
+from wiederholen.bot.topic_selection import restrict_to_selected_groups
 from wiederholen.school import (
     AIGenerationError,
     Course,
@@ -493,7 +494,9 @@ async def _check(
             await _record_mistakes(
                 span,
                 check,
-                course,
+                # A mistake doesn't bring back a topic that the learner
+                # deselected in /topics
+                restrict_to_selected_groups(course, data),
                 student_record_book,
                 student_identity_store,
                 message.chat.id,

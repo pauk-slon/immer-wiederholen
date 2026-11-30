@@ -72,12 +72,12 @@ A `telegram.flood_wait` event marks a wait after a flood limit of the Bot API (s
 | `LessonFinished` | the answer to the last exercise of a lesson | `size`, the number of exercises in the lesson, and `correct`, the number of correct answers in it. `size` is smaller than in `LessonStarted` if the lesson skipped exercises that the course no longer has |
 | `RecallRequested` | `request_recall()` picks a recall, also after "Try again" (see [Course format](course-format.md#recalls)) | `word`, `topic`, `question` (the text of the recall), `recall_mode` (the mode of the answer's `ExerciseAnswered`), `attempt` (1 for the first recall after an answer, 2 or more after "Try again"). `recall_mode` and `attempt` are not set if the learner answered another exercise in the other frontend after the recall (see [Repetition schedule](repetition-schedule.md#recalls)) |
 | `RecallAnswered` | every `check_recall()` | `word`, `topic`, `question`, `is_correct`, `recall_mode`, `attempt`. `recall_mode` and `attempt` are not set in the same case |
-| `LessonRecallMistake` | `record_lesson_recall_mistakes()`, once for each mistake that the check of a lesson recall translation listed | `in_course` (the course has an exercise of the pair), `introduced` (the learner had answered the pair before), `introduces` (the mistake introduced the pair), `word` (only if the course has the word) and `topic` (only if the course has the topic) |
+| `LessonRecallMistake` | `record_lesson_recall_mistakes()`, once for each mistake that the check of a lesson recall translation listed | `in_course` (the learner's selected topics have an exercise of the pair), `introduced` (the learner had answered the pair before), `introduces` (the mistake introduced the pair), `word` (only if the course has the word) and `topic` (only if the course has the topic) |
 
-A word or a topic of a `LessonRecallMistake` that the course doesn't have can come from the learner's translation, so the event leaves it out. An event with `in_course` false has one of these sets of attributes:
+A word or a topic of a `LessonRecallMistake` that the course doesn't have can come from the learner's translation, so the event leaves it out. Here the course is restricted to the learner's `/topics` selection. An event with `in_course` false has one of these sets of attributes:
 
 - `word` and `topic`. The course has the word and the topic, but not as a pair.
-- Only `word`. The course has no such topic. The guide probably names the topic differently from `exercises.yaml`.
+- Only `word`. The course has no such topic, or the learner deselected it. Otherwise the guide probably names the topic differently from `exercises.yaml`.
 - Only `topic`. The model wrote the word in a form other than that of the exercises, for example a Partizip instead of the infinitive. Or the course doesn't have the word, for example a verb that the learner used on their own. The traces can't tell these two causes apart, so check them by hand before you change the guide.
 - Neither. The course has neither the word nor the topic.
 

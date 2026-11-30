@@ -400,15 +400,18 @@ class Tutor:
         )
 
     def _schedule_linked_topics(self, exercise: Exercise) -> None:
-        for dependent_topic in self._course.word_chained_topics.get(exercise.topic, []):
-            if self._schedule_linked_pair(exercise.word, dependent_topic):
-                self._emit_topic_unlocked(exercise.topic, dependent_topic)
+        self._schedule_word_linked_topics(exercise.word, exercise.topic)
         for dependent_topic in self._course.answer_chained_topics.get(
             exercise.topic,
             [],
         ):
             if self._schedule_linked_pair(exercise.primary_answer, dependent_topic):
                 self._emit_topic_unlocked(exercise.topic, dependent_topic)
+
+    def _schedule_word_linked_topics(self, word: str, topic: str) -> None:
+        for dependent_topic in self._course.word_chained_topics.get(topic, []):
+            if self._schedule_linked_pair(word, dependent_topic):
+                self._emit_topic_unlocked(topic, dependent_topic)
 
     def check_answer(
         self,
@@ -550,7 +553,9 @@ class Tutor:
         self._student_record.schedule_pair(
             word, topic, repetition_interval=0, due_interval=0
         )
-        self._schedule_linked_topics(self._exercises_by_word_topic[word][topic][0])
+        # Not the links by answer: the learner answered no exercise, and the
+        # exercises of a pair can have different answers
+        self._schedule_word_linked_topics(word, topic)
 
     def request_recall(self, exercise: Exercise) -> Recall:
         last_exercise = self._get_last_exercise_of(exercise)
