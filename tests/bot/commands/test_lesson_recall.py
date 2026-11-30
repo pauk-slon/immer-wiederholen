@@ -1164,6 +1164,30 @@ async def test_the_check_records_the_mistakes_and_introduces_new_pairs(
     }
 
 
+async def test_a_correct_translation_introduces_the_pairs_of_its_mistakes(
+    send: Any,
+    state: FSMContext,
+    generate: AsyncMock,
+    check: AsyncMock,
+    read_student_record: ReadStudentRecord,
+    student_id: StudentID,
+) -> None:
+    await _start(send, state)
+    check.return_value = TranslationCheck(
+        is_correct=True,
+        explanation=None,
+        correction=None,
+        mistakes=(Pair(word="hoffen", topic="government"),),
+    )
+
+    await send.message("Wir hoffen.")
+
+    schedule = (await read_student_record(student_id))["word_schedule"]
+    assert schedule["hoffen"]["government"]["due_date"] == (
+        datetime.now(UTC).date().isoformat()
+    )
+
+
 async def test_a_failure_to_record_the_mistakes_keeps_the_verdict(
     send: Any,
     state: FSMContext,

@@ -206,7 +206,7 @@ The bot and the web app share `last_exercise`. After the bot shows a recall, the
 
 ## Mistakes in a lesson recall
 
-The check of a lesson recall translation can list mistakes as pairs of a word and a topic (see [AI-generated content](authoring.md#lesson-recalls)). `record_lesson_recall_mistakes()` introduces a listed pair if the course has an exercise of the pair and the pair has no `introduced_at` ([ADR 0035](adr/0035-lesson-recall-mistake-introduces-a-new-pair.md)). It changes the schedule as a wrong first answer does. The pair gets `introduced_at` and the interval 0, it is due today, and its linked topics are scheduled. `last_exercise`, the answers of the day, the lesson and the streak stay the same, because the learner didn't answer an exercise.
+The check of a lesson recall translation can list mistakes as pairs of a word and a topic (see [AI-generated content](authoring.md#lesson-recalls)). The verdict doesn't matter, so a correct translation can introduce a pair too. `record_lesson_recall_mistakes()` introduces a listed pair if the course has an exercise of the pair and the pair has no `introduced_at` ([ADR 0035](adr/0035-lesson-recall-mistake-introduces-a-new-pair.md)). It changes the schedule as a wrong first answer does. The pair gets `introduced_at` and the interval 0, it is due today, and its linked topics are scheduled. `last_exercise`, the answers of the day, the lesson and the streak stay the same, because the learner didn't answer an exercise.
 
 A mistake in a pair with `introduced_at` changes nothing. The model's verdict can be wrong, and a reset would cost the learner a pair that they know.
 
