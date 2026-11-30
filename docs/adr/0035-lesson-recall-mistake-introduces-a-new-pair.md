@@ -1,6 +1,6 @@
 # 0035. A mistake in a lesson recall introduces a new pair
 
-**Status:** Accepted, 2026-11-30 ([#411](https://github.com/pauk-slon/immer-wiederholen/issues/411)).
+**Status:** Accepted, 2026-11-30 ([#429](https://github.com/pauk-slon/immer-wiederholen/pull/429)).
 
 ## Context
 
