@@ -15,6 +15,7 @@ from wiederholen.school.curriculum import (
     Pair,
     Recall,
     Topic,
+    fold_case,
     shuffle_word_bank,
 )
 from wiederholen.school.i18n import LANGUAGES, Language
@@ -72,6 +73,7 @@ __all__ = [
     "Tutor",
     "build_cue_prompt",
     "check_translation",
+    "fold_case",
     "generate_exercise_cue",
     "generate_lesson_recall",
     "shuffle_word_bank",
