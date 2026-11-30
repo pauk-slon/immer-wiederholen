@@ -199,7 +199,7 @@ All keys except `lesson_recall_started_at` are exercise state (see [Chat state](
 | `lesson_recall_waiting_since` | the start of the current model call |
 | `lesson_recall_started_at` | the start times of the lesson recalls of the last 24 hours, for the daily limit |
 
-The handlers change the student record only through the mistakes of a check. Only a check that lists mistakes, and only for a result that the bot shows, opens `check_out()`. So a dropped result changes nothing. In this block, `Tutor.record_lesson_recall_mistakes()` introduces the new pairs of the mistakes (see [Repetition schedule](repetition-schedule.md#mistakes-in-a-lesson-recall)). The mistakes don't change the verdict. So if the block raises an error, the bot records it on the span and still sends the verdict.
+The handlers change the student record only through the mistakes of a check. Only a check that lists mistakes, and only for a result that the bot shows, opens `check_out()`. So a dropped result changes nothing. Inside `check_out()`, `Tutor.record_lesson_recall_mistakes()` introduces the new pairs of the mistakes (see [Repetition schedule](repetition-schedule.md#mistakes-in-a-lesson-recall)). The mistakes don't change the verdict. So if this step raises an error, the bot records it on the span and still sends the verdict.
 
 ### Late results
 

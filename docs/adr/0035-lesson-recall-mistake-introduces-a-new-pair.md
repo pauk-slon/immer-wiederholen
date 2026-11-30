@@ -8,15 +8,15 @@ The check of a lesson recall translation lists mistakes as pairs of a word and a
 
 A free translation shows mistakes that the exercises can't show. For example, the exercises of `verb_preposition_case` keep the gender in their options, but in a translation the learner chooses the article. The course's guide now lists only mistakes in the gender and in the plural of a noun.
 
-Such a mistake is often in a pair that the learner hasn't answered yet. The daily limit gives a few new words a day, chosen at random from all new words of the course. So a given pair can come weeks later. In the traces of the first weeks, 10 of the 15 listed mistakes had an exercise in the course, and 4 of these 10 were in pairs that the learner hadn't answered.
+Such a mistake is often in a pair that the learner hasn't answered yet. The daily limit gives a few new words a day, chosen at random from all new words of the course. So a given pair can come weeks later. In the first week, before the guide listed only these mistakes, 10 of the 15 listed mistakes had an exercise in the course. 4 of these 10 were in pairs that the learner hadn't answered.
 
-A pair that the learner has answered is already in the schedule. A wrong answer in an exercise resets its interval, but a model's mistake shouldn't do this. The verdict of the model can be wrong, and a learner can write a prompt injection into a translation.
+A pair that the learner has answered is already in the schedule. A wrong answer in an exercise resets its interval, but a model's mistake shouldn't do this. The list of mistakes can be wrong, and a learner can write a prompt injection into a translation.
 
 ## Decision
 
-`Tutor.record_lesson_recall_mistakes()` introduces each listed pair that has an exercise in the learner's selected topics and that has no `introduced_at`. It does what a wrong first answer does to the schedule. It sets `introduced_at` to today, the interval to 0 and the due date to today, and it schedules the topics that `chains` and `gates` link to the same word. It doesn't follow `chains_by_answer`, because the learner answered no exercise, and the exercises of a pair can have different answers. It doesn't change `last_exercise`, the answers of the day, the lesson or the streak, because the learner didn't answer an exercise.
+`Tutor.record_lesson_recall_mistakes()` introduces each listed pair that has no `introduced_at` and has an exercise in the topic groups that the learner selected in `/topics`. The learner answered no exercise, so only the schedule changes as after a wrong first answer. The pair gets `introduced_at` today, the interval 0 and the due date today. The topics that `chains` and `gates` link to the same word are scheduled. `chains_by_answer` isn't followed, because the exercises of a pair can have different answers. `last_exercise`, the answers of the day, the lesson and the streak stay the same.
 
-A mistake in a pair with `introduced_at` changes nothing. A mistake in a topic that the learner deselected in `/topics` changes nothing too, because the learner chose not to practice this topic.
+A mistake in a pair with `introduced_at` changes nothing. A mistake in a topic whose group the learner deselected in `/topics` changes nothing too, because the learner chose not to practice this group.
 
 One check introduces at most 3 pairs (`LESSON_RECALL_PAIRS_TO_INTRODUCE`).
 
