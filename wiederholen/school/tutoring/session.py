@@ -97,6 +97,8 @@ class Tutor:
     LINKED_PAIR_DUE_AFTER_DAYS: Final = 1
     REMIND_AFTER: Final = timedelta(hours=24)
     NEW_WORDS_PER_DAY: Final = 7
+    # A wrong list of mistakes can't fill the schedule with new pairs
+    LESSON_RECALL_PAIRS_TO_INTRODUCE: Final = 3
     NEW_WORD_BUDGET_GRANT: Final = 3
     STREAK_BREAKS_AFTER: Final = timedelta(hours=36)
     STREAK_DAY_AFTER: Final = timedelta(hours=18)
@@ -514,14 +516,23 @@ class Tutor:
         )
         return is_correct
 
-    def report_lesson_recall_mistakes(self, mistakes: Iterable[Pair]) -> None:
+    def record_lesson_recall_mistakes(self, mistakes: Iterable[Pair]) -> None:
+        # A mistake introduces a new pair as a wrong first answer does. It
+        # doesn't change a pair that the learner has answered (ADR 0035)
+        introduced_count = 0
         for mistake in mistakes:
+            in_course = (mistake.word, mistake.topic) in self._course_pairs
+            introduced = self._student_record.is_introduced(mistake.word, mistake.topic)
+            introduces = (
+                in_course
+                and not introduced
+                and introduced_count < self.LESSON_RECALL_PAIRS_TO_INTRODUCE
+            )
             emit(
                 LessonRecallMistake(
-                    in_course=(mistake.word, mistake.topic) in self._course_pairs,
-                    introduced=self._student_record.is_introduced(
-                        mistake.word, mistake.topic
-                    ),
+                    in_course=in_course,
+                    introduced=introduced,
+                    introduces=introduces,
                     word=mistake.word
                     if mistake.word in self._exercises_by_word_topic
                     else None,
@@ -530,6 +541,16 @@ class Tutor:
                     else None,
                 )
             )
+            if introduces:
+                self._introduce_pair(mistake.word, mistake.topic)
+                introduced_count += 1
+
+    def _introduce_pair(self, word: str, topic: str) -> None:
+        self._student_record.introduce_pair(word, topic)
+        self._student_record.schedule_pair(
+            word, topic, repetition_interval=0, due_interval=0
+        )
+        self._schedule_linked_topics(self._exercises_by_word_topic[word][topic][0])
 
     def request_recall(self, exercise: Exercise) -> Recall:
         last_exercise = self._get_last_exercise_of(exercise)

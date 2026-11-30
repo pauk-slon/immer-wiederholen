@@ -573,7 +573,7 @@ def test_lesson_recall_mistakes_report_only_the_words_and_topics_of_the_course(
     tutor.check_answer(warten, "auf")
 
     with tracer.start_as_current_span("test-span"):
-        tutor.report_lesson_recall_mistakes(
+        tutor.record_lesson_recall_mistakes(
             [
                 Pair(word="warten", topic="government"),
                 Pair(word="hoffen", topic="government"),
@@ -590,6 +590,7 @@ def test_lesson_recall_mistakes_report_only_the_words_and_topics_of_the_course(
             {
                 "in_course": True,
                 "introduced": True,
+                "introduces": False,
                 "word": "warten",
                 "topic": "government",
             },
@@ -599,17 +600,31 @@ def test_lesson_recall_mistakes_report_only_the_words_and_topics_of_the_course(
             {
                 "in_course": True,
                 "introduced": False,
+                "introduces": True,
                 "word": "hoffen",
                 "topic": "government",
             },
         ),
         (
             "LessonRecallMistake",
-            {"in_course": False, "introduced": False, "word": "warten"},
+            {
+                "in_course": False,
+                "introduced": False,
+                "introduces": False,
+                "word": "warten",
+            },
         ),
         (
             "LessonRecallMistake",
-            {"in_course": False, "introduced": False, "topic": "government"},
+            {
+                "in_course": False,
+                "introduced": False,
+                "introduces": False,
+                "topic": "government",
+            },
         ),
-        ("LessonRecallMistake", {"in_course": False, "introduced": False}),
+        (
+            "LessonRecallMistake",
+            {"in_course": False, "introduced": False, "introduces": False},
+        ),
     ]

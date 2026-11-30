@@ -88,11 +88,16 @@ class StudentRecord:
         # never been scheduled at all) behind the same 0 an entry that
         # already existed (e.g. queued via a chain) would report.
         prev_repetition_interval = self.get_repetition_interval(word, topic)
-        schedule_entry = self._get_or_create_schedule_entry(word, topic)
-        is_new = "introduced_at" not in schedule_entry
-        if is_new:
-            schedule_entry["introduced_at"] = self._today.isoformat()
+        is_new = self.introduce_pair(word, topic)
         return is_new, prev_repetition_interval
+
+    def introduce_pair(self, word: str, topic: str) -> bool:
+        # False if the pair was introduced before
+        schedule_entry = self._get_or_create_schedule_entry(word, topic)
+        if "introduced_at" in schedule_entry:
+            return False
+        schedule_entry["introduced_at"] = self._today.isoformat()
+        return True
 
     @property
     def last_reminded_at(self) -> datetime | None:

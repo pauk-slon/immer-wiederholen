@@ -1098,7 +1098,7 @@ async def test_the_spans_record_the_generation_and_the_check(
     }
 
 
-async def test_the_check_span_records_the_mistakes(
+async def test_the_check_records_the_mistakes_and_introduces_new_pairs(
     send: Any,
     state: FSMContext,
     generate: AsyncMock,
@@ -1111,13 +1111,14 @@ async def test_the_check_span_records_the_mistakes(
 ) -> None:
     await _start(send, state)
     await introduce_pairs([WARTEN])
-    student_record = await read_student_record(student_id)
+    warten_entry = (await read_student_record(student_id))["word_schedule"]["warten"]
     check.return_value = TranslationCheck(
         is_correct=False,
         explanation=None,
         correction=None,
         mistakes=(
             Pair(word="warten", topic="government"),
+            Pair(word="hoffen", topic="government"),
             Pair(word="Kino", topic="genus"),
         ),
     )
@@ -1126,20 +1127,41 @@ async def test_the_check_span_records_the_mistakes(
         await send.message("Wir warten.")
 
     (span,) = exporter.get_finished_spans()
-    assert (span.attributes or {})["lesson_recall.mistakes"] == 2
+    assert (span.attributes or {})["lesson_recall.mistakes"] == 3
     assert [(event.name, dict(event.attributes or {})) for event in span.events] == [
         (
             "LessonRecallMistake",
             {
                 "in_course": True,
                 "introduced": True,
+                "introduces": False,
                 "word": "warten",
                 "topic": "government",
             },
         ),
-        ("LessonRecallMistake", {"in_course": False, "introduced": False}),
+        (
+            "LessonRecallMistake",
+            {
+                "in_course": True,
+                "introduced": False,
+                "introduces": True,
+                "word": "hoffen",
+                "topic": "government",
+            },
+        ),
+        (
+            "LessonRecallMistake",
+            {"in_course": False, "introduced": False, "introduces": False},
+        ),
     ]
-    assert await read_student_record(student_id) == student_record
+    schedule = (await read_student_record(student_id))["word_schedule"]
+    assert schedule["warten"] == warten_entry
+    today = datetime.now(UTC).date().isoformat()
+    assert schedule["hoffen"]["government"] == {
+        "introduced_at": today,
+        "repetition_interval": 0,
+        "due_date": today,
+    }
 
 
 async def test_a_failure_to_record_the_mistakes_keeps_the_verdict(

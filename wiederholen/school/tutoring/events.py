@@ -100,8 +100,10 @@ class RecallAnswered:
 class LessonRecallMistake:
     # The course has an exercise of the pair
     in_course: bool
-    # The learner has answered the pair
+    # The learner had answered the pair before the lesson recall
     introduced: bool
+    # The mistake introduced the pair, due today
+    introduces: bool
     # Only a word or a topic that the course has. The model can take others
     # from the learner's translation, which never goes to traces
     word: str | None

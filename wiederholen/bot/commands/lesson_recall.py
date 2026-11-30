@@ -436,7 +436,7 @@ async def _record_mistakes(
             "telegram", str(chat_id)
         )
         async with student_record_book.check_out(student_id) as student_record:
-            Tutor(course, student_record).report_lesson_recall_mistakes(check.mistakes)
+            Tutor(course, student_record).record_lesson_recall_mistakes(check.mistakes)
     except Exception as error:
         span.record_exception(error)
         logger.warning("Failed to record lesson recall mistakes", exc_info=True)
