@@ -35,6 +35,7 @@ from wiederholen.bot.pending_buttons import (
     forget_buttoned_message,
     remember_buttoned_message,
 )
+from wiederholen.bot.topic_selection import restrict_to_selected_groups
 from wiederholen.school import (
     AIGenerationError,
     Course,
@@ -436,7 +437,7 @@ async def _record_mistakes(
             "telegram", str(chat_id)
         )
         async with student_record_book.check_out(student_id) as student_record:
-            Tutor(course, student_record).report_lesson_recall_mistakes(check.mistakes)
+            Tutor(course, student_record).record_lesson_recall_mistakes(check.mistakes)
     except Exception as error:
         span.record_exception(error)
         logger.warning("Failed to record lesson recall mistakes", exc_info=True)
@@ -493,7 +494,9 @@ async def _check(
             await _record_mistakes(
                 span,
                 check,
-                course,
+                # A mistake doesn't bring back a topic that the learner
+                # deselected in /topics
+                restrict_to_selected_groups(course, data),
                 student_record_book,
                 student_identity_store,
                 message.chat.id,

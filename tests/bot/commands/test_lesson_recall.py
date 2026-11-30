@@ -43,6 +43,7 @@ from wiederholen.school import (
     StudentRecordBook,
     TranslationCheck,
 )
+from wiederholen.school.curriculum import TopicGroup
 
 GUIDE = "Write two sentences."
 WARTEN = make_exercise(word="warten", answer="auf")
@@ -1098,7 +1099,7 @@ async def test_the_spans_record_the_generation_and_the_check(
     }
 
 
-async def test_the_check_span_records_the_mistakes(
+async def test_the_check_records_the_mistakes_and_introduces_new_pairs(
     send: Any,
     state: FSMContext,
     generate: AsyncMock,
@@ -1111,13 +1112,14 @@ async def test_the_check_span_records_the_mistakes(
 ) -> None:
     await _start(send, state)
     await introduce_pairs([WARTEN])
-    student_record = await read_student_record(student_id)
+    warten_entry = (await read_student_record(student_id))["word_schedule"]["warten"]
     check.return_value = TranslationCheck(
         is_correct=False,
         explanation=None,
         correction=None,
         mistakes=(
             Pair(word="warten", topic="government"),
+            Pair(word="hoffen", topic="government"),
             Pair(word="Kino", topic="genus"),
         ),
     )
@@ -1126,20 +1128,103 @@ async def test_the_check_span_records_the_mistakes(
         await send.message("Wir warten.")
 
     (span,) = exporter.get_finished_spans()
-    assert (span.attributes or {})["lesson_recall.mistakes"] == 2
+    assert (span.attributes or {})["lesson_recall.mistakes"] == 3
     assert [(event.name, dict(event.attributes or {})) for event in span.events] == [
         (
             "LessonRecallMistake",
             {
                 "in_course": True,
                 "introduced": True,
+                "introduces": False,
                 "word": "warten",
                 "topic": "government",
             },
         ),
-        ("LessonRecallMistake", {"in_course": False, "introduced": False}),
+        (
+            "LessonRecallMistake",
+            {
+                "in_course": True,
+                "introduced": False,
+                "introduces": True,
+                "word": "hoffen",
+                "topic": "government",
+            },
+        ),
+        (
+            "LessonRecallMistake",
+            {"in_course": False, "introduced": False, "introduces": False},
+        ),
     ]
-    assert await read_student_record(student_id) == student_record
+    schedule = (await read_student_record(student_id))["word_schedule"]
+    assert schedule["warten"] == warten_entry
+    today = datetime.now(UTC).date().isoformat()
+    assert schedule["hoffen"]["government"] == {
+        "introduced_at": today,
+        "repetition_interval": 0,
+        "due_date": today,
+    }
+
+
+async def test_a_correct_translation_introduces_the_pairs_of_its_mistakes(
+    send: Any,
+    state: FSMContext,
+    generate: AsyncMock,
+    check: AsyncMock,
+    read_student_record: ReadStudentRecord,
+    student_id: StudentID,
+) -> None:
+    await _start(send, state)
+    check.return_value = TranslationCheck(
+        is_correct=True,
+        explanation=None,
+        correction=None,
+        mistakes=(Pair(word="hoffen", topic="government"),),
+    )
+
+    await send.message("Wir hoffen.")
+
+    schedule = (await read_student_record(student_id))["word_schedule"]
+    assert schedule["hoffen"]["government"]["due_date"] == (
+        datetime.now(UTC).date().isoformat()
+    )
+
+
+async def test_a_mistake_doesnt_introduce_a_pair_of_a_deselected_topic(
+    send: Any,
+    state: FSMContext,
+    generate: AsyncMock,
+    check: AsyncMock,
+    read_student_record: ReadStudentRecord,
+    student_id: StudentID,
+) -> None:
+    film = make_exercise(word="Film", topic="genus", answer="der")
+    course = Course(
+        [*COURSE.exercises, film],
+        lesson_recall_guide=GUIDE,
+        topic_groups={
+            "verbs": TopicGroup(
+                title={"ru": "Глаголы", "en": "Verbs"},
+                topics=frozenset({"government"}),
+            ),
+            "nouns": TopicGroup(
+                title={"ru": "Существительные", "en": "Nouns"},
+                topics=frozenset({"genus"}),
+            ),
+        },
+    )
+    await _start(send, state)
+    await state.update_data(topic_groups=["verbs"])
+    check.return_value = TranslationCheck(
+        is_correct=False,
+        explanation=None,
+        correction=None,
+        mistakes=(Pair(word="Film", topic="genus"),),
+    )
+
+    await send.message("Wir warten auf die Film.", course=course)
+
+    schedule = (await read_student_record(student_id)).get("word_schedule", {})
+    assert "Film" not in schedule
 
 
 async def test_a_failure_to_record_the_mistakes_keeps_the_verdict(

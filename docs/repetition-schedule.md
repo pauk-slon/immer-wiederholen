@@ -4,7 +4,7 @@ This page describes how `wiederholen.school.tutoring` decides what a learner pra
 
 The repetition engine consists of three classes in [`tutoring/`](https://github.com/pauk-slon/immer-wiederholen/tree/main/wiederholen/school/tutoring):
 
-- **`Tutor`** (`session.py`) makes the decisions with `next_exercise()`, `check_answer()`, `request_recall()`, `check_recall()`, `should_remind()`, `progress()`, `streak()` and `get_hint()`. The frontend creates it for each request as `Tutor(course, student_record, lesson=lesson)`. One more method, `report_lesson_recall_mistakes()`, decides nothing. It only reports the mistakes of a lesson recall translation as span events (see [Tracing](tracing.md#events-from-the-repetition-engine)).
+- **`Tutor`** (`session.py`) makes the decisions with `next_exercise()`, `check_answer()`, `request_recall()`, `check_recall()`, `should_remind()`, `progress()`, `streak()` and `get_hint()`. The frontend creates it for each request as `Tutor(course, student_record, lesson=lesson)`. One more method, `record_lesson_recall_mistakes()`, introduces the new pairs of a lesson recall's mistakes (see [Mistakes in a lesson recall](#mistakes-in-a-lesson-recall)).
 - **`StudentRecord`** (`student_record.py`) reads and writes the learner's record. The record is a plain dict that the frontend loaded from storage (see [Storage and identity](storage.md#student-records)). `StudentRecord` knows nothing about the course.
 - **`Lesson`** (`lesson.py`) reads and writes the learner's current lesson. The lesson is also a plain dict, but it is the frontend's conversation state, not part of the record (see [Lessons](#lessons)).
 
@@ -204,6 +204,16 @@ The bot and the web app share `last_exercise`. After the bot shows a recall, the
 
 `check_recall()` only compares the answer. Recall answers don't change the schedule and don't count as activity for reminders.
 
+## Mistakes in a lesson recall
+
+The check of a lesson recall translation can list mistakes as pairs of a word and a topic (see [AI-generated content](authoring.md#lesson-recalls)). A mistake counts with any verdict. `record_lesson_recall_mistakes()` introduces a listed pair if the course has an exercise of the pair and the pair has no `introduced_at` ([ADR 0035](adr/0035-lesson-recall-mistake-introduces-a-new-pair.md)). The bot gives `Tutor` the course restricted to the topic groups that the learner selected in `/topics`, so a deselected group gets no pair.
+
+The learner answered no exercise, so only the schedule changes as after a wrong first answer. The pair gets `introduced_at` and the interval 0, and it is due today. The topics that `chains` and `gates` link to the same word are scheduled. `chains_by_answer` isn't followed, because the exercises of a pair can have different answers. `last_exercise`, the answers of the day, the lesson and the streak stay the same.
+
+A mistake in a pair with `introduced_at` changes nothing. The list of mistakes can be wrong, and a reset would cost the learner a pair that they know.
+
+The pair makes its word new today, so it counts in the [daily limit on new words](#the-daily-limit-on-new-words). One check introduces at most 3 pairs (`LESSON_RECALL_PAIRS_TO_INTRODUCE`). So a wrong list or a prompt injection can't fill the schedule.
+
 ## Progress
 
 `progress()` reports six numbers for `/progress` and changes nothing:
@@ -275,7 +285,7 @@ The [demo course](https://github.com/pauk-slon/immer-wiederholen/tree/main/demo)
 
 - **"Today" is set once.** `Tutor.__init__` sets it in UTC and passes it to `StudentRecord`. Every date comparison uses it, so there is one place to change if days ever follow the learner's time zone. Times, such as the time of an answer or the reminder's inactivity window, use the current time directly.
 - **`Tutor` never handles a raw schedule entry.** It reads with `StudentRecord.get_repetition_interval(word, topic)` and writes with `StudentRecord.schedule_pair(word, topic, *, repetition_interval, due_interval=None)`. `due_interval` is a number of days from today and defaults to the interval. `Tutor` passes it only for "due again today". `schedule_pair()` changes the two fields in place, so an `introduced_at` that was set just before stays.
-- **`record_mark()` records an answer in one call.** It replaces `last_exercise`, updates `today_answers` and sets `introduced_at` on a new pair. It returns whether the pair was new and its previous interval. It reads the previous interval before it creates the entry, so the value is `None` for a pair without an entry and `0` for a pair with an unanswered entry. `check_answer()` takes `is_new` from this return value. A separate check afterwards would be wrong, because the answer is already recorded then.
+- **`record_mark()` records an answer in one call.** It replaces `last_exercise`, updates `today_answers` and sets `introduced_at` on a new pair. It returns whether the pair was new and its previous interval. It reads the previous interval before it creates the entry, so the value is `None` for a pair without an entry and `0` for a pair with an unanswered entry. `check_answer()` takes `is_new` from this return value. A separate check afterwards would be wrong, because the answer is already recorded then. `introduce_pair()` sets only `introduced_at`, for a pair that a lesson recall introduces.
 - **`StudentRecord` doesn't know the course.** A record can have words and topics that the course no longer has, so `Tutor` filters the results of `StudentRecord` against the pairs of the course.
 - **Malformed entries are ignored.** pydantic validates the entries, and an entry that doesn't fit is treated as absent.
 - **`SelectablePairs` doesn't use the record.** It splits the candidates into `due_introduced`, `due_not_introduced` and `not_scheduled`. `select_word()` and `select_topic()` get the few values that they need as parameters, such as the introduced words, today's remaining limit and the last pair.
@@ -289,3 +299,4 @@ The [demo course](https://github.com/pauk-slon/immer-wiederholen/tree/main/demo)
 - [Streaks count finished lessons, not answers](adr/0027-streaks-count-finished-lessons.md) (ADR 0027)
 - [A lesson expires after two hours without activity, not at the end of a day](adr/0028-lessons-expire-after-two-idle-hours.md) (ADR 0028)
 - [Lessons are conversation state and refer to exercises by a content hash](adr/0026-lessons-in-conversation-state.md) (ADR 0026)
+- [A mistake in a lesson recall introduces a new pair](adr/0035-lesson-recall-mistake-introduces-a-new-pair.md) (ADR 0035)

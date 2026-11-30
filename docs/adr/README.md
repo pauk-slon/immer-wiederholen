@@ -85,7 +85,8 @@ The date is the day of the decision.
 | [0014](0014-cues-generated-ahead.md) | Illustrations are generated ahead of time | 2026-10-17 | Accepted |
 | [0017](0017-cues-keyed-by-question-hash.md) | Illustrations are keyed by the question's hash | 2026-10-17 | Amended by [0030](0030-cue-field-sets-the-scene-or-turns-it-off.md) |
 | [0030](0030-cue-field-sets-the-scene-or-turns-it-off.md) | An exercise's `cue` field sets the scene of its illustration or turns it off | 2026-11-15 | Accepted |
-| [0031](0031-model-writes-and-checks-a-lesson-recall.md) | A model writes a lesson recall and checks the translations | 2026-11-22 | Amended by [0033](0033-lesson-recall-for-every-chat-with-a-daily-limit.md) |
+| [0031](0031-model-writes-and-checks-a-lesson-recall.md) | A model writes a lesson recall and checks the translations | 2026-11-22 | Amended by [0033](0033-lesson-recall-for-every-chat-with-a-daily-limit.md) and [0035](0035-lesson-recall-mistake-introduces-a-new-pair.md) |
 | [0032](0032-ai-mode-removed.md) | The /ai mode is removed | 2026-11-23 | Accepted |
 | [0033](0033-lesson-recall-for-every-chat-with-a-daily-limit.md) | Every chat gets lesson recalls, with a daily limit | 2026-11-23 | Accepted |
 | [0034](0034-no-required-recall-on-a-new-pair.md) | A wrong first answer to a pair doesn't require a recall | 2026-11-23 | Accepted |
+| [0035](0035-lesson-recall-mistake-introduces-a-new-pair.md) | A mistake in a lesson recall introduces a new pair | 2026-11-30 | Accepted |
