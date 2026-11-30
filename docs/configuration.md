@@ -78,7 +78,7 @@ You enable each integration with its variables. Without the variables, the featu
 
 If `ANTHROPIC_API_KEY` is set, the bot doesn't start without the course's `lesson_recall.md` (see [Course format](course-format.md#lesson_recallmd)), because the key has no other use. So the guide goes to the course before the key goes to the bot.
 
-`BOT_FEATURE_FLAGS` holds flags separated by `;`, each with its chat ids, such as `lesson_recall_unlimited:123,456`. `lesson_recall_unlimited` removes the daily limit of lesson recalls for its chats. `word_order_cards` shows word-order exercises as cards with tiles in its chats (see [Feature flags](bot.md#feature-flags)). The bot doesn't start if this flag has a chat but `ANTHROPIC_API_KEY` is missing, because the flag would have no effect.
+`BOT_FEATURE_FLAGS` holds flags separated by `;`, each with its chat ids, such as `lesson_recall_unlimited:123,456`. `lesson_recall_unlimited` removes the daily limit of lesson recalls for its chats. The bot doesn't start if this flag has a chat but `ANTHROPIC_API_KEY` is missing, because the flag would have no effect. `word_order_cards` shows exercises with a `word_bank` as cards with tiles in its chats (see [Showing an exercise](bot.md#showing-an-exercise)).
 
 The reminder worker and the web app don't make these checks. The lesson recall sets its own timeouts (see [AI-generated content](authoring.md#lesson-recalls)). The bot ignores a flag that it doesn't know.
 

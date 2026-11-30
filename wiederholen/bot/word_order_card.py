@@ -117,8 +117,8 @@ def _misplaced(answer_tiles: Sequence[str], correct_tiles: Sequence[str]) -> lis
 @dataclass(frozen=True)
 class AnsweredCard:
     data: str
-    # The explanation didn't fit into the chat data, so the bot sends it as
-    # a message of its own
+    # False if the explanation doesn't fit into the chat data. The bot then
+    # sends it as a message of its own
     explanation_fits: bool
 
 

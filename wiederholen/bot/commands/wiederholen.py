@@ -539,8 +539,8 @@ async def _send_question(
     card_was_shown: bool,
     reply_keyboard_open: bool = False,
 ) -> None:
-    # card_was_shown: the FSM data still holds a card, which must not take an
-    # answer to this exercise
+    # A card that the FSM data still holds must not take an answer to this
+    # exercise, so card_was_shown makes the bot drop it
     shown_card = None
     # An illustration would need a message of its own above the card
     if (
@@ -954,7 +954,7 @@ async def handle_word_order_card(
                 reply_markup=reply.reply_markup,
             )
         except TelegramBadRequest:
-            # Not verified that a widget message takes inline buttons
+            # It isn't known yet whether a widget message takes inline buttons
             logger.warning("Failed to add buttons to a word-order card", exc_info=True)
             return await bot.send_message(
                 chat.id,
