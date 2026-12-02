@@ -1,7 +1,10 @@
 import math
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Final, Literal
+
+from aiogram.types import User
 
 from wiederholen.school import LANGUAGES, Language, Streak
 
@@ -341,6 +344,14 @@ def append_streak_line(
     )
     days = format_count(streak.days, "days", language)
     return f"{text}\n\n{line.format(days=days, hours=hours)}"
+
+
+def get_app_language(user: User | None) -> str | None:
+    # The language of the learner's Telegram app without the region, "pt" for
+    # "pt-br". Telegram doesn't always send it, and a client can send any text
+    code = user.language_code if user is not None else None
+    primary = (code or "").split("-")[0].lower()
+    return primary if re.fullmatch(r"[a-z]{2,3}", primary) else None
 
 
 def get_language(state: dict[str, Any]) -> Language:

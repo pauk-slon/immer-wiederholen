@@ -305,3 +305,77 @@ async def test_widget_query_span_carries_the_chat_but_not_the_data(
     attributes = _attributes(span)
     assert attributes["telegram.chat_id"] == 42
     assert "2,0,1" not in attributes.values()
+
+
+@pytest.mark.parametrize(
+    "language_code,recorded",
+    [("de", "de"), ("de-AT", "de"), ("pt-br", "pt"), ("<b>", None), (None, None)],
+)
+async def test_span_carries_the_app_language_of_the_sender(
+    middleware: TracingMiddleware,
+    exporter: InMemorySpanExporter,
+    language_code: str | None,
+    recorded: str | None,
+) -> None:
+    message = _make_message("/start").model_copy(
+        update={
+            "from_user": User(
+                id=1, is_bot=False, first_name="Test", language_code=language_code
+            )
+        }
+    )
+
+    async def handler(event, data):
+        return None
+
+    await middleware(handler, Update(update_id=1, message=message), {})
+
+    attributes = _attributes(exporter.get_finished_spans()[0])
+    assert attributes.get("telegram.app_language") == recorded
+
+
+async def test_my_chat_member_span_carries_the_app_language(
+    middleware: TracingMiddleware,
+    exporter: InMemorySpanExporter,
+) -> None:
+    # A block is the event that the app language must explain
+    bot_user = User(id=123, is_bot=True, first_name="Bot")
+    event = Update(
+        update_id=1,
+        my_chat_member=ChatMemberUpdated(
+            chat=Chat(id=42, type="private"),
+            from_user=User(id=42, is_bot=False, first_name="Test", language_code="uk"),
+            date=datetime.now(UTC),
+            old_chat_member=ChatMemberMember(user=bot_user),
+            new_chat_member=ChatMemberBanned(
+                user=bot_user, until_date=datetime.fromtimestamp(0, UTC)
+            ),
+        ),
+    )
+
+    async def handler(event, data):
+        return None
+
+    await middleware(handler, event, {})
+
+    attributes = _attributes(exporter.get_finished_spans()[0])
+    assert attributes["telegram.app_language"] == "uk"
+
+
+async def test_callback_query_span_carries_the_app_language(
+    middleware: TracingMiddleware,
+    exporter: InMemorySpanExporter,
+) -> None:
+    callback_query = _make_callback_query("__next__", message=None).model_copy(
+        update={
+            "from_user": User(id=1, is_bot=False, first_name="Test", language_code="en")
+        }
+    )
+
+    async def handler(event, data):
+        return None
+
+    await middleware(handler, Update(update_id=1, callback_query=callback_query), {})
+
+    attributes = _attributes(exporter.get_finished_spans()[0])
+    assert attributes["telegram.app_language"] == "en"
