@@ -15,14 +15,14 @@ Each unit of work has one root span. Redis calls inside it become child spans, a
 | `telegram.widget_query` | bot | `telegram.chat_id`, `telegram.handled`. The data of the query isn't recorded, because it holds the learner's answer. `lesson_recall.limit_reached` as for `telegram.message` |
 | `telegram.my_chat_member` | bot | `telegram.chat_id`, `telegram.handled`, `telegram.language`, `telegram.chat_member.status` (`kicked` when the learner blocks the bot, `member` when they unblock it) |
 | `telegram.update` | bot | `telegram.handled` only (any other kind of update) |
-
-The four spans above `telegram.update` also have `telegram.user.language_code` if Telegram sent the `language_code` of the sender (see below).
 | `lesson_recall.generate` | bot (child of `telegram.callback_query`) | `lesson_recall.exercises`, `lesson_recall.wrong_exercises`, and `lesson_recall.sentences` with a `LessonRecallExercise` event for each exercise of the lesson (see below), or `lesson_recall.failure`. Also the tokens of the model call |
 | `lesson_recall.check` | bot (child of `telegram.message`, or of `telegram.callback_query` for "Check again") | `lesson_recall.sentence_topics` (the topics of the exercises that the sentence uses, one or more), and `lesson_recall.verdict` (`correct` or `wrong`) or `lesson_recall.failure`. For a wrong translation, `lesson_recall.corrected` is `true` if the bot showed the correction and `false` if it showed the reference. After a verdict that the learner sees, also `lesson_recall.mistakes` (see below). Also the tokens of the model call |
 | `reminder.tick` | reminder | none (one sweep over all chats) |
 | `reminder.check_chat` | reminder (child of `reminder.tick`) | `telegram.chat_id`, `reminder.sent` (the reminder went out), `reminder.bot_blocked` (the learner had blocked the bot, or Telegram refused the message for that reason) |
 | an HTTP server span per request | web | the standard HTTP attributes from Litestar's OpenTelemetry plugin, and `client.error.step` and `client.error.status` for `POST /api/client-error` |
 | a span per Redis command | all three | from `opentelemetry-instrumentation-redis` |
+
+`telegram.message`, `telegram.callback_query`, `telegram.widget_query` and `telegram.my_chat_member` also have `telegram.user.language_code` if Telegram sent the `language_code` of the sender (see below).
 
 The web widget reports its own failures to `POST /api/client-error`. It sends the step that failed and the HTTP status, if there was a response, so you can query browser-side errors next to the server's traces.
 

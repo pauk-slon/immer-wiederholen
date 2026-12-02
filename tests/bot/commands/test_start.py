@@ -30,7 +30,14 @@ def _course() -> Course:
 
 @pytest.mark.parametrize(
     "language_code,language",
-    [("ru", "ru"), ("en", "en"), ("en-GB", "en"), ("de", "en"), (None, "en")],
+    [
+        ("ru", "ru"),
+        ("ru-RU-u-nu-latn", "ru"),
+        ("en", "en"),
+        ("en-GB", "en"),
+        ("de", "en"),
+        (None, "en"),
+    ],
 )
 async def test_new_chat_gets_the_language_of_the_telegram_app(
     state: FSMContext,

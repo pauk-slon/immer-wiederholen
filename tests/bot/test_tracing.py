@@ -386,3 +386,29 @@ async def test_callback_query_span_carries_the_language_code(
 
     attributes = _attributes(exporter.get_finished_spans()[0])
     assert attributes["telegram.user.language_code"] == "en"
+
+
+async def test_widget_query_span_carries_the_language_code(
+    middleware: TracingMiddleware,
+    exporter: InMemorySpanExporter,
+) -> None:
+    event = Update(
+        update_id=1,
+        widget_query=WidgetQuery(
+            id="1",
+            from_user=User(id=1, is_bot=False, first_name="Test", language_code="de"),
+            chat_instance="x",
+            type=WidgetQueryTypeData(),
+            data="2,0,1",
+            chat=Chat(id=42, type="private"),
+            message_id=7,
+        ),
+    )
+
+    async def handler(event, data):
+        return None
+
+    await middleware(handler, event, {})
+
+    attributes = _attributes(exporter.get_finished_spans()[0])
+    assert attributes["telegram.user.language_code"] == "de"
