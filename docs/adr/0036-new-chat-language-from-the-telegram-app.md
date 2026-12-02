@@ -1,6 +1,6 @@
 # 0036. A new chat gets the language of the learner's Telegram app
 
-**Status:** Accepted, 2026-12-02 ([#PR](https://github.com/pauk-slon/immer-wiederholen/pull/PR)).
+**Status:** Accepted, 2026-12-02 ([#430](https://github.com/pauk-slon/immer-wiederholen/pull/430)).
 
 ## Context
 
