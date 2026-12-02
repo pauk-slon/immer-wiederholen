@@ -6,7 +6,7 @@ The course format (`exercises.yaml`, `topics.yaml`, `bot.yaml`, `lesson_recall.m
 
 Every environment variable, the processes, and the optional integrations (Anthropic, R2/Workers AI, OpenTelemetry, feature flags) are documented for operators in `docs/configuration.md` — update it along with any new or renamed env var.
 
-Why significant decisions were made is in `docs/adr/` (index: `docs/adr/README.md`) — check it before reversing a design choice. A new decision with real alternatives gets its own ADR in the same pull request; ADRs are never rewritten, only superseded, except that the ADR of a minor decision that changed can be deleted.
+Why significant decisions were made is in `docs/adr/` (index: `docs/adr/README.md`) — check it before reversing a design choice. A new decision with real alternatives gets its own ADR in the same pull request; ADRs are never rewritten, only superseded, except that the ADR of a decision that turned out to be cheap to reverse is deleted when the decision changes.
 
 `docs/` is also built into a site with Zensical (`zensical.toml`, see the Documentation section of `CONTRIBUTING.md`): a new page needs a `nav` entry there, links leaving `docs/` must be GitHub URLs, and `zensical build --strict` must pass.
 
