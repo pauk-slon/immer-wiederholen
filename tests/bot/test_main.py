@@ -233,7 +233,11 @@ async def test_sets_name_for_all_languages(
         for call in mock_request.call_args_list
         if isinstance(call.args[1], SetMyName)
     }
-    assert name_calls == {lc: p["name"] for lc, p in bot_info_data.items()}
+    # None is the default, for an app in any other language
+    assert name_calls == {
+        **{lc: p["name"] for lc, p in bot_info_data.items()},
+        None: bot_info_data["en"]["name"],
+    }
 
 
 async def test_sets_description_for_all_languages(
@@ -253,7 +257,8 @@ async def test_sets_description_for_all_languages(
         if isinstance(call.args[1], SetMyDescription)
     }
     assert description_calls == {
-        lc: p["description"] for lc, p in bot_info_data.items()
+        **{lc: p["description"] for lc, p in bot_info_data.items()},
+        None: bot_info_data["en"]["description"],
     }
 
 
@@ -274,7 +279,8 @@ async def test_sets_short_description_for_all_languages(
         if isinstance(call.args[1], SetMyShortDescription)
     }
     assert short_description_calls == {
-        lc: p["short_description"] for lc, p in bot_info_data.items()
+        **{lc: p["short_description"] for lc, p in bot_info_data.items()},
+        None: bot_info_data["en"]["short_description"],
     }
 
 
@@ -341,12 +347,13 @@ async def test_sets_commands_for_all_languages(mock_main_io: MockMainIO) -> None
     with mock_main_io() as (mock_request, _mock_polling):
         await main()
 
-    language_codes = {
-        call.args[1].language_code
+    commands = {
+        call.args[1].language_code: call.args[1].commands
         for call in mock_request.call_args_list
         if isinstance(call.args[1], SetMyCommands)
     }
-    assert language_codes == {"ru", "en"}
+    assert commands.keys() == {"ru", "en", None}
+    assert commands[None] == commands["en"]
 
 
 @pytest.mark.parametrize(

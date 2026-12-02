@@ -6,7 +6,7 @@ The course format (`exercises.yaml`, `topics.yaml`, `bot.yaml`, `lesson_recall.m
 
 Every environment variable, the processes, and the optional integrations (Anthropic, R2/Workers AI, OpenTelemetry, feature flags) are documented for operators in `docs/configuration.md` — update it along with any new or renamed env var.
 
-Why significant decisions were made is in `docs/adr/` (index: `docs/adr/README.md`) — check it before reversing a design choice. A new decision with real alternatives gets its own ADR in the same pull request; ADRs are never rewritten, only superseded.
+Why significant decisions were made is in `docs/adr/` (index: `docs/adr/README.md`) — check it before reversing a design choice. A new decision with real alternatives gets its own ADR in the same pull request; when a decision changes, its ADR is deleted (git keeps it) unless the old decision was a serious mistake worth remembering, which gets `Superseded by`.
 
 `docs/` is also built into a site with Zensical (`zensical.toml`, see the Documentation section of `CONTRIBUTING.md`): a new page needs a `nav` entry there, links leaving `docs/` must be GitHub URLs, and `zensical build --strict` must pass.
 
@@ -58,7 +58,7 @@ Commands, how a question is rendered, chat settings (`/topics`, `/reminders`, `/
 - The reminder decision stays in `Tutor.should_remind()` (pure); `record_reminder_sent()` only after Telegram accepted the message.
 - `/wiederholen` and the "Next exercise"/"Study more" buttons during `answering` show the shown exercise again (unless `/topics` deselected its topic), never the next one: otherwise a lesson can be finished without answers.
 - The bot gives `Tutor` the chat's `lesson_size` (`/lesson`, 5 or 7, default 5); the counter and the summary appear only for lessons of 2 or more, so the web app (size 1) shows neither.
-- A `/start` payload (`ru-verb_government-prepositions`: language, then topic groups) applies only to a new chat, one with no FSM data (ADR 0019, ADR 0029); record only group ids the course has, never the payload.
+- A `/start` payload (`ru-verb_government-prepositions`: language, then topic groups) applies only to a new chat, one with no FSM data (ADR 0029); without a payload, a new chat gets the Telegram app's language if the bot has it, else English, while `DEFAULT_LANGUAGE` stays `ru` for older chats that never stored one; record only group ids the course has, never the payload.
 - Topic selection narrows what's *shown* (`/wiederholen`, next/study-more buttons, reminders), never `/progress` or answer checking.
 - `bot_blocked` is set from both `my_chat_member` and a 403 on send; the reminder skips such chats before touching the record.
 - Feature flags stay in the bot layer; `wiederholen.school` never sees a chat id or flag name.

@@ -16,7 +16,7 @@ from .bootstrap import (
     load_feature_flags,
     load_greeting,
 )
-from .l10n import LOCALES
+from .l10n import LOCALES, NEW_CHAT_LANGUAGE
 
 logger = logging.getLogger(__name__)
 
@@ -34,10 +34,14 @@ async def main() -> None:
     greeting = load_greeting()
     cue_store = load_cue_store()
     dispatcher.fsm.storage = storage
-    for language_code, locale in LOCALES.items():
+    # None is the default for an app in any other language. It is the language
+    # that /start gives such a learner
+    targets = [(code, code) for code in LOCALES] + [(None, NEW_CHAT_LANGUAGE)]
+    for language_code, language in targets:
+        locale = LOCALES[language]
         try:
             if bot_info_by_language and (
-                bot_info := bot_info_by_language.get(language_code)
+                bot_info := bot_info_by_language.get(language)
             ):
                 await bot.set_my_name(bot_info.name, language_code=language_code)
                 await bot.set_my_description(
