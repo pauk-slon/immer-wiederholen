@@ -8,7 +8,7 @@ Each command has its own module under [`wiederholen/bot/commands/`](https://gith
 
 | Command | Module | What it does |
 |---|---|---|
-| `/start` | `start` | greets the learner with the `greeting` of the course's `bot.yaml`, or with a greeting of its own (see [Course format](course-format.md#botyaml)). A deep link can set the language and the topic groups of a new chat, a chat that has no FSM data yet. See [ADR 0019](adr/0019-start-payload-sets-only-a-new-language.md) for the language (`t.me/<bot>?start=en`) and [Topic groups from a link](#topic-groups-from-a-link) for the groups |
+| `/start` | `start` | greets the learner with the `greeting` of the course's `bot.yaml`, or with a greeting of its own (see [Course format](course-format.md#botyaml)). A deep link can set the language and the topic groups of a new chat, a chat that has no FSM data yet. See [ADR 0019](adr/0019-start-payload-sets-only-a-new-language.md) for the language (`t.me/<bot>?start=en`) and [Topic groups from a link](#topic-groups-from-a-link) for the groups. A new chat without a link gets the language of the learner's Telegram app, `ru` or `en`, and English for any other app language (see [ADR 0036](adr/0036-new-chat-language-from-the-telegram-app.md)). A chat that never stored a language uses Russian |
 | `/wiederholen` | `wiederholen` | shows the next exercise, or the current one again if it has no answer yet. The same module handles answers, recalls and the "next" and "study more" buttons |
 | `/progress` | `progress` | shows today's counts (due, new, answered), how many words the learner is learning or has mastered and, if there is one, the streak (see [Repetition schedule](repetition-schedule.md)) |
 | `/topics` | `topics` | lets the learner choose the topic groups to practice (see [Topic selection](#topic-selection)) |
@@ -221,7 +221,7 @@ A restart of the bot during a model call loses the call, and the chat stays in `
 
 | Setting | FSM key | Set by | Used by |
 |---|---|---|---|
-| language | `language` | `/language`, a `/start` deep link in a new chat | every reply, the reminder |
+| language | `language` | `/language`, `/start` in a new chat (from the link or the Telegram app) | every reply, the reminder |
 | topic groups | `topic_groups` | `/topics`, a `/start` deep link in a new chat | the choice of what to show, the reminder (see below) |
 | lesson size | `lesson_size` | `/lesson` | the choice of a new lesson (see [The /lesson setting](#the-lesson-setting)) |
 | reminder interval | `remind_after_hours` | `/reminders` | the reminder (see [The /reminders setting](#the-reminders-setting)) |

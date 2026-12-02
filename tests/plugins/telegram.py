@@ -26,12 +26,20 @@ def chat_id() -> int:
 
 @pytest.fixture
 def message_factory(telegram_user_id: int, chat_id: int) -> MessageFactory:
-    def factory(text: str, *, reply_to_message_id: int | None = None):
+    def factory(
+        text: str,
+        *,
+        reply_to_message_id: int | None = None,
+        language_code: str | None = None,
+    ):
+        sender: dict = {"id": telegram_user_id, "is_bot": False, "first_name": "Test"}
+        if language_code is not None:
+            sender["language_code"] = language_code
         message: dict = {
             "message_id": 1,
             "date": datetime.datetime.now(tz=datetime.UTC),
             "chat": {"id": chat_id, "type": "private"},
-            "from": {"id": telegram_user_id, "is_bot": False, "first_name": "Test"},
+            "from": sender,
             "text": text,
         }
         if reply_to_message_id is not None:

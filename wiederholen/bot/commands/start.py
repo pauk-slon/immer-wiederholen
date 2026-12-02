@@ -6,7 +6,7 @@ from opentelemetry import trace
 
 from wiederholen.bot.commands.topics import describe_selected_groups
 from wiederholen.bot.commands.wiederholen import make_next_button
-from wiederholen.bot.l10n import LOCALES, get_language
+from wiederholen.bot.l10n import LOCALES, NEW_CHAT_LANGUAGE, get_language
 from wiederholen.bot.pending_buttons import (
     clear_stale_buttons,
     remember_buttoned_message,
@@ -32,6 +32,14 @@ def _parse_payload(
     ]
 
 
+def _client_language(message: Message) -> Language:
+    # The language of the learner's Telegram app, such as "ru" or "pt-br",
+    # if the bot has it. Telegram doesn't always send it
+    code = message.from_user.language_code if message.from_user else None
+    primary = (code or "").split("-")[0].lower()
+    return primary if primary in LANGUAGES else NEW_CHAT_LANGUAGE
+
+
 @router.message(Command("start"))
 async def command_start(
     message: Message,
@@ -49,13 +57,17 @@ async def command_start(
     # bot, because links in the docs or the README carry a payload too
     # (#282, ADR 0019, ADR 0029). A missing "language" key isn't enough to
     # tell: a learner who never ran /language uses the default without
-    # storing it.
+    # storing it. A new chat without a link gets the language of the
+    # learner's Telegram app (ADR 0036).
     data = await state.get_data()
     span = trace.get_current_span()
     span.set_attribute("telegram.start.new_chat", not data)
     parsed = None if data else _parse_payload(command.args, course)
-    if parsed is None:
+    if data:
         language, groups = get_language(data), []
+    elif parsed is None:
+        language, groups = _client_language(message), []
+        await state.update_data(language=language)
     else:
         language, groups = parsed
         span.set_attribute("telegram.start.language", language)

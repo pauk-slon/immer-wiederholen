@@ -321,7 +321,11 @@ EN: Final = Locale(
 )
 
 LOCALES: Final[dict[Language, Locale]] = {"ru": RU, "en": EN}
+# For a chat that never stored a language. A new chat always stores one, so
+# this keeps the language of learners who came before ADR 0036
 DEFAULT_LANGUAGE: Final[Language] = "ru"
+# For a new chat whose Telegram app has neither "ru" nor "en" (ADR 0036)
+NEW_CHAT_LANGUAGE: Final[Language] = "en"
 
 
 def append_streak_line(
