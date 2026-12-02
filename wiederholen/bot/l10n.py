@@ -346,12 +346,11 @@ def append_streak_line(
     return f"{text}\n\n{line.format(days=days, hours=hours)}"
 
 
-def get_app_language(user: User | None) -> str | None:
-    # The language of the learner's Telegram app without the region, "pt" for
-    # "pt-br". Telegram doesn't always send it, and a client can send any text
-    code = user.language_code if user is not None else None
-    primary = (code or "").split("-")[0].lower()
-    return primary if re.fullmatch(r"[a-z]{2,3}", primary) else None
+def get_language_code(user: User | None) -> str | None:
+    # The IETF tag of the user's Telegram app, such as "de-at", in lower case.
+    # Telegram doesn't always send it, and a client can send any text
+    code = (user.language_code or "").lower() if user is not None else ""
+    return code if re.fullmatch(r"[a-z]{2,3}(-[a-z0-9]{1,8}){0,3}", code) else None
 
 
 def get_language(state: dict[str, Any]) -> Language:

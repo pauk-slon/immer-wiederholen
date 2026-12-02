@@ -19,7 +19,7 @@ from redis.exceptions import RedisError
 
 from wiederholen.tracing import default_tracer
 
-from .l10n import get_app_language, get_language
+from .l10n import get_language, get_language_code
 
 
 def _describe(update: Update) -> tuple[str, dict[str, Any]]:
@@ -69,8 +69,8 @@ class TracingMiddleware(BaseMiddleware):
     ) -> Any:
         assert isinstance(event, Update)
         span_name, attributes = _describe(event)
-        if (app_language := get_app_language(_sender(event))) is not None:
-            attributes["telegram.app_language"] = app_language
+        if (language_code := get_language_code(_sender(event))) is not None:
+            attributes["telegram.user.language_code"] = language_code
         with self._tracer.start_as_current_span(
             span_name,
             kind=trace.SpanKind.SERVER,

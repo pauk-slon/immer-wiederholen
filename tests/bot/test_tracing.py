@@ -309,9 +309,16 @@ async def test_widget_query_span_carries_the_chat_but_not_the_data(
 
 @pytest.mark.parametrize(
     "language_code,recorded",
-    [("de", "de"), ("de-AT", "de"), ("pt-br", "pt"), ("<b>", None), (None, None)],
+    [
+        ("de", "de"),
+        ("de-AT", "de-at"),
+        ("pt-br", "pt-br"),
+        ("<b>", None),
+        ("de-" + "x" * 20, None),
+        (None, None),
+    ],
 )
-async def test_span_carries_the_app_language_of_the_sender(
+async def test_span_carries_the_language_code_of_the_sender(
     middleware: TracingMiddleware,
     exporter: InMemorySpanExporter,
     language_code: str | None,
@@ -331,14 +338,14 @@ async def test_span_carries_the_app_language_of_the_sender(
     await middleware(handler, Update(update_id=1, message=message), {})
 
     attributes = _attributes(exporter.get_finished_spans()[0])
-    assert attributes.get("telegram.app_language") == recorded
+    assert attributes.get("telegram.user.language_code") == recorded
 
 
-async def test_my_chat_member_span_carries_the_app_language(
+async def test_my_chat_member_span_carries_the_language_code(
     middleware: TracingMiddleware,
     exporter: InMemorySpanExporter,
 ) -> None:
-    # A block is the event that the app language must explain
+    # A block is the event that the language code must explain
     bot_user = User(id=123, is_bot=True, first_name="Bot")
     event = Update(
         update_id=1,
@@ -359,10 +366,10 @@ async def test_my_chat_member_span_carries_the_app_language(
     await middleware(handler, event, {})
 
     attributes = _attributes(exporter.get_finished_spans()[0])
-    assert attributes["telegram.app_language"] == "uk"
+    assert attributes["telegram.user.language_code"] == "uk"
 
 
-async def test_callback_query_span_carries_the_app_language(
+async def test_callback_query_span_carries_the_language_code(
     middleware: TracingMiddleware,
     exporter: InMemorySpanExporter,
 ) -> None:
@@ -378,4 +385,4 @@ async def test_callback_query_span_carries_the_app_language(
     await middleware(handler, Update(update_id=1, callback_query=callback_query), {})
 
     attributes = _attributes(exporter.get_finished_spans()[0])
-    assert attributes["telegram.app_language"] == "en"
+    assert attributes["telegram.user.language_code"] == "en"

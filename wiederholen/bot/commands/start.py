@@ -9,8 +9,8 @@ from wiederholen.bot.commands.wiederholen import make_next_button
 from wiederholen.bot.l10n import (
     LOCALES,
     NEW_CHAT_LANGUAGE,
-    get_app_language,
     get_language,
+    get_language_code,
 )
 from wiederholen.bot.pending_buttons import (
     clear_stale_buttons,
@@ -37,8 +37,10 @@ def _parse_payload(
     ]
 
 
-def _new_chat_language(app_language: str | None) -> Language:
-    return app_language if app_language in LANGUAGES else NEW_CHAT_LANGUAGE
+def _new_chat_language(language_code: str | None) -> Language:
+    # The tag without the region: "pt" for "pt-br"
+    primary = language_code.split("-")[0] if language_code else None
+    return primary if primary in LANGUAGES else NEW_CHAT_LANGUAGE
 
 
 @router.message(Command("start"))
@@ -67,7 +69,7 @@ async def command_start(
     if data:
         language, groups = get_language(data), []
     elif parsed is None:
-        language, groups = _new_chat_language(get_app_language(message.from_user)), []
+        language, groups = _new_chat_language(get_language_code(message.from_user)), []
         await state.update_data(language=language)
     else:
         language, groups = parsed
