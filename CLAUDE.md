@@ -58,7 +58,8 @@ Commands, how a question is rendered, chat settings (`/topics`, `/reminders`, `/
 - The reminder decision stays in `Tutor.should_remind()` (pure); `record_reminder_sent()` only after Telegram accepted the message.
 - `/wiederholen` and the "Next exercise"/"Study more" buttons during `answering` show the shown exercise again (unless `/topics` deselected its topic), never the next one: otherwise a lesson can be finished without answers.
 - The bot gives `Tutor` the chat's `lesson_size` (`/lesson`, 5 or 7, default 5); the counter and the summary appear only for lessons of 2 or more, so the web app (size 1) shows neither.
-- A `/start` payload (`ru-verb_government-prepositions`: language, then topic groups) applies only to a new chat, one with no FSM data (ADR 0029); without a payload, a new chat gets the Telegram app's language if the bot has it, else English, while `DEFAULT_LANGUAGE` stays `ru` for older chats that never stored one; record only group ids the course has, never the payload.
+- A `/start` payload (`ru-verb_government-prepositions`: language, then topic groups) applies only to a new chat, one with no FSM data (ADR 0029); record only group ids the course has, never the payload.
+- Without a payload, `/start` gives a new chat the Telegram app's language if the bot has it, else `NEW_CHAT_LANGUAGE` (English), and stores it. `DEFAULT_LANGUAGE` stays `ru` for older chats that never stored a language.
 - Topic selection narrows what's *shown* (`/wiederholen`, next/study-more buttons, reminders), never `/progress` or answer checking.
 - `bot_blocked` is set from both `my_chat_member` and a 403 on send; the reminder skips such chats before touching the record.
 - Feature flags stay in the bot layer; `wiederholen.school` never sees a chat id or flag name.

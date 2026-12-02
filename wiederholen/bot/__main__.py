@@ -34,8 +34,8 @@ async def main() -> None:
     greeting = load_greeting()
     cue_store = load_cue_store()
     dispatcher.fsm.storage = storage
-    # None is the default for an app in any other language. It is the language
-    # that /start gives such a learner
+    # language_code=None sets the default for every other app language. It
+    # uses English, as /start does
     targets = [(code, code) for code in LOCALES] + [(None, NEW_CHAT_LANGUAGE)]
     for language_code, language in targets:
         locale = LOCALES[language]

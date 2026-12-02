@@ -4,7 +4,7 @@
 
 ## Context
 
-The landing site is a German grammar reference. A page explains a topic, shows a web widget with exercises on the topics of the page, and then links to the bot with "Continue in @ImmerWiederholenBot". The link carries a language as the payload, the text after `?start=`. The bot applies it only to a new chat, a chat that has no FSM data yet (see [The language of a new chat](../bot.md#the-language-of-a-new-chat)).
+The landing site is a German grammar reference. A page explains a topic, shows a web widget with exercises on the topics of the page, and then links to the bot with "Continue in @ImmerWiederholenBot". The link carries a language as the payload, the text after `?start=`. The bot applies it only to a new chat (see [The language of a new chat](../bot.md#the-language-of-a-new-chat)).
 
 A new learner then gets exercises from all topics. For example, a learner comes for the table of verbs with prepositions, practices them in the widget, and the bot asks for Partizip II and articles. The link says "continue", but the bot doesn't continue the topic.
 
