@@ -8,7 +8,7 @@ Each command has its own module under [`wiederholen/bot/commands/`](https://gith
 
 | Command | Module | What it does |
 |---|---|---|
-| `/start` | `start` | greets the learner with the `greeting` of the course's `bot.yaml`, or with a greeting of its own (see [Course format](course-format.md#botyaml)). A deep link can set the language and the topic groups of a new chat, a chat that has no FSM data yet. See [ADR 0019](adr/0019-start-payload-sets-only-a-new-language.md) for the language (`t.me/<bot>?start=en`) and [Topic groups from a link](#topic-groups-from-a-link) for the groups |
+| `/start` | `start` | greets the learner with the `greeting` of the course's `bot.yaml`, or with a greeting of its own (see [Course format](course-format.md#botyaml)). In a new chat, it also sets the language (see [The language of a new chat](#the-language-of-a-new-chat)) and the topic groups of a link (see [Topic groups from a link](#topic-groups-from-a-link)) |
 | `/wiederholen` | `wiederholen` | shows the next exercise, or the current one again if it has no answer yet. The same module handles answers, recalls and the "next" and "study more" buttons |
 | `/progress` | `progress` | shows today's counts (due, new, answered), how many words the learner is learning or has mastered and, if there is one, the streak (see [Repetition schedule](repetition-schedule.md)) |
 | `/topics` | `topics` | lets the learner choose the topic groups to practice (see [Topic selection](#topic-selection)) |
@@ -221,12 +221,25 @@ A restart of the bot during a model call loses the call, and the chat stays in `
 
 | Setting | FSM key | Set by | Used by |
 |---|---|---|---|
-| language | `language` | `/language`, a `/start` deep link in a new chat | every reply, the reminder |
+| language | `language` | `/language`, `/start` in a new chat (from the link or the app language) | every reply, the reminder |
 | topic groups | `topic_groups` | `/topics`, a `/start` deep link in a new chat | the choice of what to show, the reminder (see below) |
 | lesson size | `lesson_size` | `/lesson` | the choice of a new lesson (see [The /lesson setting](#the-lesson-setting)) |
 | reminder interval | `remind_after_hours` | `/reminders` | the reminder (see [The /reminders setting](#the-reminders-setting)) |
 
 The settings are lasting chat state (see [Storage and identity](storage.md#chat-state)). `_LASTING_CHAT_STATE_KEYS` in `commands/wiederholen.py` lists all four settings, the current lesson and the start times of the lesson recalls (see [The daily limit](#the-daily-limit)). When an exercise ends, the bot clears the exercise state but keeps the keys in this tuple. **Add a new setting to this tuple**, or the setting is lost after every exercise. Before the tuple, the code restored a setting by hand after each exercise. One of four call sites missed it, and the setting silently switched off after one exercise. `/reset` doesn't change settings (see [Storage and identity](storage.md#chat-state)).
+
+### The language of a new chat
+
+A new chat is a chat that has no FSM data yet. `/start` sets the language only in a new chat:
+
+- **A link with a language,** such as `t.me/<bot>?start=en`, sets this language.
+- **Without such a link,** the chat gets the app language, the language of the learner's Telegram app (`language_code` of the sender), if the bot has it. Otherwise it gets `NEW_CHAT_LANGUAGE`, English.
+
+The bot stores the language at once. `/start` never changes the language of a chat that the learner already uses. Only `/language` does. The links in the docs and in the README carry `?start=en` too. A Russian-speaking learner who taps one must not get English without a warning.
+
+A missing `language` key isn't enough to find a new chat. An older chat can have no stored language. Such a chat uses `DEFAULT_LANGUAGE`, Russian.
+
+A learner who doesn't read Russian can't understand a Russian greeting and has no reason to stay. So a new chat gets English for an app language that the bot doesn't have, and the bot sets its English menu and descriptions as the default for these app languages (see [Configuration](configuration.md#what-the-bot-changes-in-its-telegram-profile)). `telegram.start.app_language` records the app language of each new chat (see [Tracing](tracing.md)).
 
 ### Topic selection
 
@@ -245,7 +258,7 @@ The daily limit on new words counts all topics, selected or not.
 
 The landing site links to the bot from each grammar page, so that the learner continues with the topics of the page (see [#345](https://github.com/pauk-slon/immer-wiederholen/issues/345) and [ADR 0029](adr/0029-start-payload-selects-topic-groups.md)). The payload of the link is the language, then group ids, separated by `-`. For example, `t.me/<bot>?start=ru-verb_government-prepositions` selects two groups.
 
-`/start` applies the payload only to a new chat, as with the language. It saves the groups as `topic_groups`, so `/topics` shows them and the learner can change them. The bot skips a group id that the course doesn't have. If the course has none of the groups, the learner gets a usual start in the language of the link. A payload without a known language at the start gives a usual start.
+`/start` applies the payload only to a new chat, as with the language (see [The language of a new chat](#the-language-of-a-new-chat)). It saves the groups as `topic_groups`, so `/topics` shows them and the learner can change them. The bot skips a group id that the course doesn't have. If the course has none of the groups, the learner gets a usual start in the language of the link. A payload without a known language at the start gives a usual start.
 
 After groups from a link, the greeting also shows the selected groups and points to `/topics`. Without these lines, a learner could think that the bot has no other exercises.
 

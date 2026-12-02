@@ -7,8 +7,8 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 from tests.plugins.aiogram import FeedCallbackQuery, FeedMessage
 from tests.plugins.curriculum import make_exercise
 from wiederholen.bot.commands.wiederholen import NEXT_EXERCISE
-from wiederholen.bot.l10n import EN, RU
-from wiederholen.school import Course
+from wiederholen.bot.l10n import EN, LOCALES, RU
+from wiederholen.school import Course, Language
 from wiederholen.school.curriculum import TopicGroup
 
 
@@ -28,13 +28,44 @@ def _course() -> Course:
     )
 
 
-async def test_defaults_to_ru(
+@pytest.mark.parametrize(
+    "language_code,language",
+    [("ru", "ru"), ("en", "en"), ("en-GB", "en"), ("de", "en"), (None, "en")],
+)
+async def test_new_chat_gets_the_language_of_the_telegram_app(
+    state: FSMContext,
     feed_message: FeedMessage,
+    language_code: str | None,
+    language: Language,
 ) -> None:
-    requests = await feed_message("/start", course=_course())
+    requests = await feed_message(
+        "/start", course=_course(), language_code=language_code
+    )
 
     assert len(requests) == 1
+    assert requests[0].text == LOCALES[language].start
+    assert (await state.get_data())["language"] == language
+
+
+async def test_existing_chat_without_a_stored_language_keeps_ru(
+    state: FSMContext,
+    feed_message: FeedMessage,
+) -> None:
+    await state.update_data(last_buttoned_message_id=None)
+    requests = await feed_message("/start", course=_course(), language_code="en")
+
     assert requests[0].text == RU.start
+    assert "language" not in await state.get_data()
+
+
+async def test_link_language_wins_over_the_telegram_app(
+    state: FSMContext,
+    feed_message: FeedMessage,
+) -> None:
+    requests = await feed_message("/start ru", course=_course(), language_code="en")
+
+    assert requests[0].text == RU.start
+    assert (await state.get_data())["language"] == "ru"
 
 
 @pytest.mark.parametrize("language", ["ru", "en"])
@@ -162,14 +193,13 @@ async def test_deep_link_payload_after_start_keeps_language(
     state: FSMContext,
     feed_message: FeedMessage,
 ) -> None:
-    # The greeting's button is stored in the FSM data, so after /start the
-    # chat isn't new anymore (ADR 0019)
-    await feed_message("/start", course=_course())
+    # After /start the chat isn't new anymore
+    await feed_message("/start", course=_course(), language_code="ru")
 
     requests = await feed_message("/start en", course=_course())
 
     assert requests[-1].text == RU.start
-    assert "language" not in await state.get_data()
+    assert (await state.get_data())["language"] == "ru"
 
 
 @pytest.mark.parametrize(
@@ -227,11 +257,11 @@ async def test_deep_link_payload_without_language_gives_usual_start(
     state: FSMContext,
     feed_message: FeedMessage,
 ) -> None:
-    requests = await feed_message("/start cases", course=_course())
+    requests = await feed_message("/start cases", course=_course(), language_code="ru")
 
     assert requests[0].text == RU.start
     data = await state.get_data()
-    assert "language" not in data
+    assert data["language"] == "ru"
     assert "topic_groups" not in data
 
 
@@ -308,3 +338,44 @@ async def test_records_an_existing_chat_in_the_span(
     assert attributes["telegram.start.new_chat"] is False
     assert "telegram.start.language" not in attributes
     assert "telegram.start.topic_groups" not in attributes
+
+
+async def test_link_without_a_known_language_gets_the_language_of_the_app(
+    state: FSMContext,
+    feed_message: FeedMessage,
+) -> None:
+    requests = await feed_message("/start cases", course=_course(), language_code="en")
+
+    assert requests[0].text == EN.start
+    assert (await state.get_data())["language"] == "en"
+
+
+@pytest.mark.usefixtures("traced_dispatcher")
+@pytest.mark.parametrize(
+    "language_code,recorded", [("de-AT", "de"), ("pt-br", "pt"), ("<b>", None)]
+)
+async def test_records_the_language_of_the_app_of_a_new_chat(
+    exporter: InMemorySpanExporter,
+    feed_message: FeedMessage,
+    language_code: str,
+    recorded: str | None,
+) -> None:
+    await feed_message("/start", course=_course(), language_code=language_code)
+
+    attributes = dict(exporter.get_finished_spans()[0].attributes or {})
+    assert attributes.get("telegram.start.app_language") == recorded
+    assert attributes["telegram.language"] == "en"
+
+
+@pytest.mark.usefixtures("traced_dispatcher")
+async def test_doesnt_record_the_language_of_the_app_of_an_existing_chat(
+    state: FSMContext,
+    exporter: InMemorySpanExporter,
+    feed_message: FeedMessage,
+) -> None:
+    await state.update_data(language="ru")
+
+    await feed_message("/start", course=_course(), language_code="de")
+
+    attributes = dict(exporter.get_finished_spans()[0].attributes or {})
+    assert "telegram.start.app_language" not in attributes

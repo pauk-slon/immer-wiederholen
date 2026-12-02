@@ -58,8 +58,8 @@ The "Log in with Telegram" button of the web app works only on the domain that y
 
 On every start, the bot overwrites parts of its own profile in Telegram. The changes stay after the bot stops:
 
-- **Command menu.** The bot always sets it for Russian and English users. Users with Telegram in other languages see the default menu from BotFather, if there is one.
-- **Name, description and short description.** The bot sets them for Russian and English users if the course has a `bot.yaml` (see [Course format](course-format.md#botyaml)). Users with Telegram in other languages still see the values from BotFather.
+- **Command menu.** The bot always sets it for Russian and English users. It also always sets the English menu as the default, for every other app language, so the default menu from BotFather doesn't stay. `/start` gives these users English too (see [The language of a new chat](bot.md#the-language-of-a-new-chat)).
+- **Name, description and short description.** The bot sets them for Russian and English users if the course has a `bot.yaml` (see [Course format](course-format.md#botyaml)). It also sets the English values as the default, for every other app language.
 
 For this reason, give the project its own bot. Don't reuse a bot that you made for another purpose. To keep the name and descriptions from BotFather, omit `bot.yaml` from the course.
 

@@ -123,9 +123,15 @@ def feed_message(
     message_factory: MessageFactory,
 ) -> FeedMessage:
     async def factory(
-        text: str, *, reply_to_message_id: int | None = None, **kwargs
+        text: str,
+        *,
+        reply_to_message_id: int | None = None,
+        language_code: str | None = None,
+        **kwargs,
     ) -> list[Any]:
-        raw_update = message_factory(text, reply_to_message_id=reply_to_message_id)
+        raw_update = message_factory(
+            text, reply_to_message_id=reply_to_message_id, language_code=language_code
+        )
         return await feed_raw_update(raw_update, **kwargs)
 
     return factory

@@ -18,7 +18,7 @@ Each file is named `NNNN-short-title.md`. The numbers follow the order of writin
 - **Alternatives considered.** The other options and the reasons why they weren't chosen.
 - **Consequences.** The results of the decision, good and bad.
 
-Don't rewrite an accepted ADR, because it records the reasons at the time of the decision. When a decision changes, write a new ADR and mark the old one `Superseded by NNNN`. When a new ADR changes only part of a decision, mark the old one `Amended by NNNN`.
+Don't rewrite an accepted ADR, because it records the reasons at the time of the decision. When a decision changes, write a new ADR and mark the old one `Superseded by NNNN`. When a new ADR changes only part of a decision, mark the old one `Amended by NNNN`. An ADR about a decision that turned out to be cheap to reverse is an exception. When such a decision changes, delete its ADR, its line in the index and the links to it. Move the reasons that still apply to the reference page.
 
 The decisions from before the project had ADRs are recorded afterwards. Each such ADR is based on the pull requests and issues of that time and has the date of the decision.
 
@@ -65,7 +65,6 @@ The date is the day of the decision.
 |---|---|---|---|
 | [0010](0010-reminders-as-a-separate-process.md) | Reminders run as a separate process | 2026-07-19 | Accepted |
 | [0011](0011-remind-after-the-last-session.md) | Reminders count from the last session | 2026-10-15 | Amended by [0025](0025-second-reminder-for-a-streak.md) |
-| [0019](0019-start-payload-sets-only-a-new-language.md) | A /start language payload sets only a new chat's language | 2026-10-24 | Amended by [0029](0029-start-payload-selects-topic-groups.md) |
 | [0025](0025-second-reminder-for-a-streak.md) | A streak of 2 days or more gets a second reminder | 2026-10-31 | Amended by [0027](0027-streaks-count-finished-lessons.md) |
 | [0029](0029-start-payload-selects-topic-groups.md) | A /start payload can also select the topic groups of a new chat | 2026-11-15 | Accepted |
 
