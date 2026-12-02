@@ -18,9 +18,7 @@ Each file is named `NNNN-short-title.md`. The numbers follow the order of writin
 - **Alternatives considered.** The other options and the reasons why they weren't chosen.
 - **Consequences.** The results of the decision, good and bad.
 
-Don't rewrite an accepted ADR, because it records the reasons at the time of the decision. When a decision changes, write a new ADR and mark the old one `Superseded by NNNN`. When a new ADR changes only part of a decision, mark the old one `Amended by NNNN`.
-
-These rules are a recommendation. Follow them as strictly as the importance of the decision requires. When a minor decision changes, you can delete its ADR instead. Git keeps the old text. Move the reasons that still apply to the reference page or to the ADR that refers to them.
+Don't rewrite an accepted ADR, because it records the reasons at the time of the decision. When a decision changes, write a new ADR and mark the old one `Superseded by NNNN`. When a new ADR changes only part of a decision, mark the old one `Amended by NNNN`. An ADR about a minor decision is an exception. When such a decision changes, you can delete its ADR and move the reasons that still apply to the reference page.
 
 The decisions from before the project had ADRs are recorded afterwards. Each such ADR is based on the pull requests and issues of that time and has the date of the decision.
 
