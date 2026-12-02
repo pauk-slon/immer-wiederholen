@@ -1,7 +1,10 @@
 import math
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Final, Literal
+
+from aiogram.types import User
 
 from wiederholen.school import LANGUAGES, Language, Streak
 
@@ -341,6 +344,13 @@ def append_streak_line(
     )
     days = format_count(streak.days, "days", language)
     return f"{text}\n\n{line.format(days=days, hours=hours)}"
+
+
+def get_language_code(user: User | None) -> str | None:
+    # The IETF tag of the user's Telegram app, such as "de-at", in lower case.
+    # Telegram doesn't always send it, and a client can send any text
+    code = (user.language_code or "").lower() if user is not None else ""
+    return code if re.fullmatch(r"[a-z]{2,3}(-[a-z0-9]{1,8}){0,3}", code) else None
 
 
 def get_language(state: dict[str, Any]) -> Language:

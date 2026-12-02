@@ -30,7 +30,14 @@ def _course() -> Course:
 
 @pytest.mark.parametrize(
     "language_code,language",
-    [("ru", "ru"), ("en", "en"), ("en-GB", "en"), ("de", "en"), (None, "en")],
+    [
+        ("ru", "ru"),
+        ("ru-RU-u-nu-latn", "ru"),
+        ("en", "en"),
+        ("en-GB", "en"),
+        ("de", "en"),
+        (None, "en"),
+    ],
 )
 async def test_new_chat_gets_the_language_of_the_telegram_app(
     state: FSMContext,
@@ -348,34 +355,3 @@ async def test_link_without_a_known_language_gets_the_language_of_the_app(
 
     assert requests[0].text == EN.start
     assert (await state.get_data())["language"] == "en"
-
-
-@pytest.mark.usefixtures("traced_dispatcher")
-@pytest.mark.parametrize(
-    "language_code,recorded", [("de-AT", "de"), ("pt-br", "pt"), ("<b>", None)]
-)
-async def test_records_the_language_of_the_app_of_a_new_chat(
-    exporter: InMemorySpanExporter,
-    feed_message: FeedMessage,
-    language_code: str,
-    recorded: str | None,
-) -> None:
-    await feed_message("/start", course=_course(), language_code=language_code)
-
-    attributes = dict(exporter.get_finished_spans()[0].attributes or {})
-    assert attributes.get("telegram.start.app_language") == recorded
-    assert attributes["telegram.language"] == "en"
-
-
-@pytest.mark.usefixtures("traced_dispatcher")
-async def test_doesnt_record_the_language_of_the_app_of_an_existing_chat(
-    state: FSMContext,
-    exporter: InMemorySpanExporter,
-    feed_message: FeedMessage,
-) -> None:
-    await state.update_data(language="ru")
-
-    await feed_message("/start", course=_course(), language_code="de")
-
-    attributes = dict(exporter.get_finished_spans()[0].attributes or {})
-    assert "telegram.start.app_language" not in attributes

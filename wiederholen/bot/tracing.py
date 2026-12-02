@@ -10,6 +10,7 @@ from aiogram.types import (
     Message,
     TelegramObject,
     Update,
+    User,
     WidgetQuery,
 )
 from opentelemetry import trace
@@ -18,7 +19,7 @@ from redis.exceptions import RedisError
 
 from wiederholen.tracing import default_tracer
 
-from .l10n import get_language
+from .l10n import get_language, get_language_code
 
 
 def _describe(update: Update) -> tuple[str, dict[str, Any]]:
@@ -49,6 +50,13 @@ def _describe(update: Update) -> tuple[str, dict[str, Any]]:
     return "telegram.update", {}
 
 
+def _sender(update: Update) -> User | None:
+    event = update.event
+    if isinstance(event, Message | CallbackQuery | WidgetQuery | ChatMemberUpdated):
+        return event.from_user
+    return None
+
+
 class TracingMiddleware(BaseMiddleware):
     def __init__(self, tracer: Tracer = default_tracer) -> None:
         self._tracer = tracer
@@ -61,6 +69,8 @@ class TracingMiddleware(BaseMiddleware):
     ) -> Any:
         assert isinstance(event, Update)
         span_name, attributes = _describe(event)
+        if (language_code := get_language_code(_sender(event))) is not None:
+            attributes["telegram.user.language_code"] = language_code
         with self._tracer.start_as_current_span(
             span_name,
             kind=trace.SpanKind.SERVER,

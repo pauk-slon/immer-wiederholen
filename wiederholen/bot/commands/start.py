@@ -1,14 +1,16 @@
-import re
-
 from aiogram import Router
 from aiogram.filters import Command, CommandObject
 from aiogram.fsm.context import FSMContext
-from aiogram.types import Message
+from aiogram.types import Message, User
 from opentelemetry import trace
 
 from wiederholen.bot.commands.topics import describe_selected_groups
 from wiederholen.bot.commands.wiederholen import make_next_button
-from wiederholen.bot.l10n import LOCALES, NEW_CHAT_LANGUAGE, get_language
+from wiederholen.bot.l10n import (
+    LOCALES,
+    NEW_CHAT_LANGUAGE,
+    get_language,
+)
 from wiederholen.bot.pending_buttons import (
     clear_stale_buttons,
     remember_buttoned_message,
@@ -34,16 +36,12 @@ def _parse_payload(
     ]
 
 
-def _app_language(message: Message) -> str | None:
-    # The language of the learner's Telegram app without the region, "pt" for
-    # "pt-br". Telegram doesn't always send it, and a client can send any text
-    code = message.from_user.language_code if message.from_user else None
+def _new_chat_language(user: User | None) -> Language:
+    # Only the part before the first "-", so that the rest of the tag, such as
+    # "-br" in "pt-br", can't turn a known language into an unknown one
+    code = user.language_code if user is not None else None
     primary = (code or "").split("-")[0].lower()
-    return primary if re.fullmatch(r"[a-z]{2,3}", primary) else None
-
-
-def _new_chat_language(app_language: str | None) -> Language:
-    return app_language if app_language in LANGUAGES else NEW_CHAT_LANGUAGE
+    return primary if primary in LANGUAGES else NEW_CHAT_LANGUAGE
 
 
 @router.message(Command("start"))
@@ -68,14 +66,11 @@ async def command_start(
     data = await state.get_data()
     span = trace.get_current_span()
     span.set_attribute("telegram.start.new_chat", not data)
-    app_language = _app_language(message)
-    if not data and app_language is not None:
-        span.set_attribute("telegram.start.app_language", app_language)
     parsed = None if data else _parse_payload(command.args, course)
     if data:
         language, groups = get_language(data), []
     elif parsed is None:
-        language, groups = _new_chat_language(app_language), []
+        language, groups = _new_chat_language(message.from_user), []
         await state.update_data(language=language)
     else:
         language, groups = parsed
