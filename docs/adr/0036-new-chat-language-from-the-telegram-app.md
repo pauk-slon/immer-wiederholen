@@ -6,7 +6,7 @@
 
 A `/start` link from the landing site sets the language of a new chat (see [ADR 0019](0019-start-payload-sets-only-a-new-language.md)). A `/start` without such a link gave the default language, Russian. Most new chats come without a link. In the 30 days before this decision, 10 of 12 new chats had no link.
 
-In the same 30 days, 5 of the 12 learners blocked the bot, 4 of them right after the greeting. One learner blocked the bot 6 seconds after `/start`. The traces show no errors. A learner who doesn't read Russian can't understand the greeting and has no reason to stay.
+In the same 30 days, 5 of the 12 learners blocked the bot, 4 of them after three actions or fewer. One learner blocked the bot 6 seconds after `/start`. The traces show no errors. A probable reason is a learner who doesn't read Russian and can't understand the greeting. The traces don't show the language of the learner's app, so this isn't confirmed.
 
 Telegram sends the language of the learner's Telegram app with every message, as `language_code` of the sender. The value is an IETF tag, such as `ru`, `en` or `pt-br`. Telegram doesn't always send it.
 
