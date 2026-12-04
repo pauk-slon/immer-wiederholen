@@ -7,7 +7,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.storage.base import StorageKey
 from aiogram.fsm.storage.redis import RedisStorage
 
-from wiederholen.bot.commands.wiederholen import make_next_button
+from wiederholen.bot.commands.wiederholen import make_continue_button
 from wiederholen.school import (
     Course,
     Language,
@@ -98,7 +98,7 @@ async def _remind_chat(
                 sent = await bot.send_message(
                     chat_id,
                     _format_reminder(tutor, language),
-                    reply_markup=make_next_button(locale, locale.btn_start_lesson),
+                    reply_markup=make_continue_button(locale),
                 )
             except TelegramForbiddenError:
                 # Covers learners who blocked the bot before my_chat_member

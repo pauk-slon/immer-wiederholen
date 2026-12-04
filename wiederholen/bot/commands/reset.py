@@ -11,11 +11,10 @@ from aiogram.types import (
 )
 
 from wiederholen.bot.button_styles import DESTRUCTIVE
-from wiederholen.bot.commands.wiederholen import end_lesson, make_next_button
+from wiederholen.bot.commands.wiederholen import end_lesson, make_continue_button
 from wiederholen.bot.l10n import LOCALES, Locale, get_language
 from wiederholen.bot.pending_buttons import (
     clear_stale_buttons,
-    forget_buttoned_message,
     remember_buttoned_message,
 )
 from wiederholen.school import StudentIdentityStore, StudentRecord, StudentRecordBook
@@ -74,7 +73,7 @@ async def handle_reset_confirm(
     await end_lesson(state, state_data, message)
     if message is not None:
         await message.edit_text(
-            locale.reset_done, reply_markup=make_next_button(locale)
+            locale.reset_done, reply_markup=make_continue_button(locale)
         )
         await remember_buttoned_message(state, message)
     await callback.answer()
@@ -85,6 +84,8 @@ async def handle_reset_cancel(callback: CallbackQuery, state: FSMContext) -> Non
     language = get_language(await state.get_data())
     locale = LOCALES[language]
     if isinstance(callback.message, Message):
-        await callback.message.edit_text(locale.reset_cancelled, reply_markup=None)
-        await forget_buttoned_message(state)
+        await callback.message.edit_text(
+            locale.reset_cancelled, reply_markup=make_continue_button(locale)
+        )
+        await remember_buttoned_message(state, callback.message)
     await callback.answer()

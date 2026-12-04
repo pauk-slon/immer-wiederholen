@@ -10,7 +10,7 @@ from aiogram.types import (
     Message,
 )
 
-from wiederholen.bot.commands.wiederholen import make_next_button
+from wiederholen.bot.commands.wiederholen import make_continue_button
 from wiederholen.bot.l10n import LOCALES, Locale, format_count, get_language
 from wiederholen.bot.lesson_settings import LESSON_SIZE_OPTIONS, get_lesson_size
 from wiederholen.bot.pending_buttons import (
@@ -63,6 +63,8 @@ async def handle_set_lesson_size(callback: CallbackQuery, state: FSMContext) -> 
         count=format_count(get_lesson_size(data), "exercises", language)
     )
     if isinstance(callback.message, Message):
-        await callback.message.edit_text(summary, reply_markup=make_next_button(locale))
+        await callback.message.edit_text(
+            summary, reply_markup=make_continue_button(locale)
+        )
         await remember_buttoned_message(state, callback.message)
     await callback.answer()

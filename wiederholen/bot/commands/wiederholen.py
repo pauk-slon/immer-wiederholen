@@ -160,6 +160,10 @@ def make_next_button(locale: Locale, label: str | None = None) -> InlineKeyboard
     )
 
 
+def make_continue_button(locale: Locale) -> InlineKeyboardMarkup:
+    return make_next_button(locale, locale.btn_continue)
+
+
 def _make_study_more_button(locale: Locale) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
@@ -183,15 +187,16 @@ def _format_nothing_due(tutor: Tutor, language: Language) -> str:
 def _make_recall_buttons(
     locale: Locale, label: str, next_label: str | None = None
 ) -> InlineKeyboardMarkup:
+    # A row each: two long labels side by side get cut off on a narrow phone
     return InlineKeyboardMarkup(
         inline_keyboard=[
+            [InlineKeyboardButton(text=label, callback_data=RECALL)],
             [
-                InlineKeyboardButton(text=label, callback_data=RECALL),
                 InlineKeyboardButton(
                     text=next_label or locale.cmd_wiederholen,
                     callback_data=NEXT_EXERCISE,
-                ),
-            ]
+                )
+            ],
         ]
     )
 

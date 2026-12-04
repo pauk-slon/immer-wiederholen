@@ -140,10 +140,10 @@ async def test_done_summarizes_selected_groups_in_course_order(
     assert len(edits) == 1
     assert edits[0].text == RU.topics_selected.format(topics="Формы глаголов, Падежи")
     assert [
-        button.callback_data
+        (button.text, button.callback_data)
         for row in edits[0].reply_markup.inline_keyboard
         for button in row
-    ] == [NEXT_EXERCISE]
+    ] == [(RU.btn_continue, NEXT_EXERCISE)]
     assert (await state.get_data())["last_buttoned_message_id"] is not None
 
 

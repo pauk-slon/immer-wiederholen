@@ -45,7 +45,7 @@ If the topic has illustrations, the exercise doesn't have `cue: false` and the q
 
 ### Showing a waiting exercise again
 
-If the learner sends `/wiederholen` while the bot waits for an answer, the bot shows the same exercise again. The "Next exercise" and "Study more" buttons do the same. Otherwise, with lessons of several exercises, a learner could skip all exercises of a lesson and get a streak day without answers (see [#325](https://github.com/pauk-slon/immer-wiederholen/issues/325)). Such a button can come while the bot waits for an answer, for example in a reminder. In a reminder, the button has a different label, but it does the same.
+If the learner sends `/wiederholen` while the bot waits for an answer, the bot shows the same exercise again. The "Next exercise" and "Study more" buttons do the same. Otherwise, with lessons of several exercises, a learner could skip all exercises of a lesson and get a streak day without answers (see [#325](https://github.com/pauk-slon/immer-wiederholen/issues/325)). Such a button can come while the bot waits for an answer, for example in a reminder. So a button that can come at such a time has a different label, but it does the same (see [Button labels and layout](#button-labels-and-layout)).
 
 The bot shows the next exercise instead in these cases:
 
@@ -316,6 +316,14 @@ The flag isn't in `_LASTING_CHAT_STATE_KEYS`, so the end of an exercise would re
 The Bot API refuses a request with `TelegramRetryAfter` when a bot sends too much too fast. The error says how many seconds to wait. aiogram doesn't send the request again by itself. When the bot sends the result of an answer, the answer is already recorded, so a refused send can leave the learner without the result.
 
 [`flood_wait.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/flood_wait.py) is a request middleware of the bot's session. `load_bot_course_and_storage()` adds it, so the bot and the reminder both have it. After a flood limit, it waits the given time and sends the request again, at most 2 times (`MAX_RETRIES`). All waits of one request together are at most 10 seconds (`MAX_WAIT_SECONDS`), because the learner waits as long for the reply. After the last retry, or if the next wait would go over this limit, the request fails with the error, as without the middleware. Each wait is a `telegram.flood_wait` event of the current span (see [Tracing](tracing.md#what-gets-traced)).
+
+## Button labels and layout
+
+The "Next exercise" label is only under the result of an answer, because only there the next exercise is sure to come. In other places, the same button can show the waiting exercise again, or continue a lesson in the middle. These places are the reminder, the reply to an [other message](#other-messages), `/progress`, the end of `/topics`, `/lesson`, `/reminders` and `/reset`, and `/start` in a chat that the learner already uses. There the button says "Continue". After the greeting of a new chat, it says "Start", because the learner has no exercise before it.
+
+After `/reset`, both the confirmation and the cancellation have the "Continue" button. Without it, a cancellation would end with a message that has no next step.
+
+A message with an optional recall has its two buttons in two rows, not side by side. In Russian, both labels are long. On a narrow phone, Telegram cuts off a label that doesn't fit into half a row.
 
 ## Button styles
 
