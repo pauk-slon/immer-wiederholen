@@ -24,16 +24,30 @@ router = Router()
 
 TOGGLE_TOPIC_GROUP_PREFIX: Final = "__topic_group__:"
 TOPICS_DONE: Final = "__topics_done__"
+SELECT_ALL_TOPIC_GROUPS: Final = "__topic_groups_all__"
+
+
+def _checkbox(text: str, checked: bool) -> str:
+    return f"{'✅' if checked else '⬜'} {text}"
 
 
 def _make_topic_buttons(
     course: Course, selected: list[str], language: Language, locale: Locale
 ) -> InlineKeyboardMarkup:
+    # An empty selection means every topic, so "All topics" is checked then
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
                 InlineKeyboardButton(
-                    text=f"{'✅' if group_id in selected else '⬜'} {group.title[language]}",
+                    text=_checkbox(locale.btn_topics_all, not selected),
+                    callback_data=SELECT_ALL_TOPIC_GROUPS,
+                )
+            ]
+        ]
+        + [
+            [
+                InlineKeyboardButton(
+                    text=_checkbox(group.title[language], group_id in selected),
                     callback_data=f"{TOGGLE_TOPIC_GROUP_PREFIX}{group_id}",
                 )
             ]
@@ -100,6 +114,24 @@ async def handle_toggle_topic_group(
             reply_markup=_make_topic_buttons(
                 course, selected, language, LOCALES[language]
             )
+        )
+    await callback.answer()
+
+
+@router.callback_query(F.data == SELECT_ALL_TOPIC_GROUPS)
+async def handle_select_all_topic_groups(
+    callback: CallbackQuery, state: FSMContext, course: Course
+) -> None:
+    data = await state.get_data()
+    language = get_language(data)
+    # Telegram refuses an edit that changes nothing
+    if not get_selected_groups(data, course):
+        await callback.answer()
+        return
+    await state.update_data(topic_groups=[])
+    if isinstance(callback.message, Message):
+        await callback.message.edit_reply_markup(
+            reply_markup=_make_topic_buttons(course, [], language, LOCALES[language])
         )
     await callback.answer()
 

@@ -22,11 +22,11 @@ async def test_marks_the_default_interval_when_never_chosen(
     assert len(requests) == 1
     assert requests[0].text == RU.reminders_prompt
     assert _button_texts(requests[0].reply_markup) == [
-        "4 ч",
-        "8 ч",
-        "12 ч",
-        "✅ 24 ч",
-        RU.btn_reminders_off,
+        "○ 4 ч",
+        "○ 8 ч",
+        "○ 12 ч",
+        "● 24 ч",
+        f"○ {RU.btn_reminders_off}",
     ]
 
 
@@ -39,11 +39,11 @@ async def test_marks_the_chosen_option(
 
     assert requests[0].text == EN.reminders_prompt
     assert _button_texts(requests[0].reply_markup) == [
-        "4 h",
-        "8 h",
-        "12 h",
-        "24 h",
-        f"✅ {EN.btn_reminders_off}",
+        "○ 4 h",
+        "○ 8 h",
+        "○ 12 h",
+        "○ 24 h",
+        f"● {EN.btn_reminders_off}",
     ]
 
 

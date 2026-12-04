@@ -4,7 +4,11 @@ from aiogram.types import InlineKeyboardMarkup
 
 from tests.plugins.aiogram import FeedCallbackQuery, FeedMessage, button_styles
 from wiederholen.bot.button_styles import RECOMMENDED
-from wiederholen.bot.commands.topics import TOGGLE_TOPIC_GROUP_PREFIX, TOPICS_DONE
+from wiederholen.bot.commands.topics import (
+    SELECT_ALL_TOPIC_GROUPS,
+    TOGGLE_TOPIC_GROUP_PREFIX,
+    TOPICS_DONE,
+)
 from wiederholen.bot.commands.wiederholen import NEXT_EXERCISE
 from wiederholen.bot.l10n import EN, RU
 from wiederholen.school import Course
@@ -39,11 +43,12 @@ async def test_lists_every_group_unselected_by_default(
     assert len(requests) == 1
     assert requests[0].text == RU.topics_prompt
     assert _button_texts(requests[0].reply_markup) == [
+        f"✅ {RU.btn_topics_all}",
         "⬜ Формы глаголов",
         "⬜ Падежи",
         RU.btn_topics_done,
     ]
-    assert button_styles(requests[0]) == [None, None, RECOMMENDED]
+    assert button_styles(requests[0]) == [None, None, None, RECOMMENDED]
 
 
 async def test_marks_selected_groups(
@@ -55,6 +60,7 @@ async def test_marks_selected_groups(
 
     assert requests[0].text == EN.topics_prompt
     assert _button_texts(requests[0].reply_markup) == [
+        f"⬜ {EN.btn_topics_all}",
         "⬜ Verb forms",
         "✅ Cases",
         EN.btn_topics_done,
@@ -93,6 +99,7 @@ async def test_toggling_a_group_selects_it_and_redraws_the_buttons(
     edits = [r for r in requests if isinstance(r, EditMessageReplyMarkup)]
     assert len(edits) == 1
     assert _button_texts(edits[0].reply_markup) == [
+        f"⬜ {RU.btn_topics_all}",
         "⬜ Формы глаголов",
         "✅ Падежи",
         RU.btn_topics_done,
@@ -154,3 +161,31 @@ async def test_done_without_a_selection_says_every_topic_is_included(
 
     edits = [r for r in requests if isinstance(r, EditMessageText)]
     assert edits[0].text == RU.topics_all_selected
+
+
+async def test_all_topics_clears_the_selection(
+    state: FSMContext, feed_callback_query: FeedCallbackQuery
+) -> None:
+    await state.update_data(topic_groups=["cases"])
+
+    requests = await feed_callback_query(SELECT_ALL_TOPIC_GROUPS, course=_course())
+
+    assert (await state.get_data())["topic_groups"] == []
+    edits = [r for r in requests if isinstance(r, EditMessageReplyMarkup)]
+    assert len(edits) == 1
+    assert _button_texts(edits[0].reply_markup) == [
+        f"✅ {RU.btn_topics_all}",
+        "⬜ Формы глаголов",
+        "⬜ Падежи",
+        RU.btn_topics_done,
+    ]
+
+
+async def test_all_topics_without_a_selection_changes_nothing(
+    state: FSMContext, feed_callback_query: FeedCallbackQuery
+) -> None:
+    # Telegram refuses an edit that doesn't change the message
+    requests = await feed_callback_query(SELECT_ALL_TOPIC_GROUPS, course=_course())
+
+    assert not [r for r in requests if isinstance(r, EditMessageReplyMarkup)]
+    assert (await state.get_data()).get("topic_groups") is None

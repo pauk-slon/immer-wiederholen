@@ -70,6 +70,11 @@ def format_wait(seconds: float, language: Language) -> str:
     return f"{math.ceil(seconds / 3600)} {hours_unit}"
 
 
+def radio_option(text: str, selected: bool) -> str:
+    # A choice of one option. A choice of several (/topics) has ✅ and ⬜
+    return f"{'●' if selected else '○'} {text}"
+
+
 @dataclass(frozen=True)
 class Locale:
     start: str
@@ -101,13 +106,13 @@ class Locale:
     topics_prompt: str
     topics_unavailable: str
     btn_topics_done: str
+    btn_topics_all: str
     topics_selected: str
     topics_all_selected: str
     # After the greeting, when a link selected topic groups (#345)
     topics_change_hint: str
     cmd_lesson: str
     lesson_size_prompt: str
-    btn_lesson_size: str
     lesson_size_set: str
     cmd_reminders: str
     reminders_prompt: str
@@ -181,15 +186,15 @@ RU: Final = Locale(
     cmd_progress="Прогресс",
     cmd_reset="Сбросить прогресс",
     cmd_topics="Выбрать темы",
-    topics_prompt="Выберите темы для заданий. Если ничего не выбрано — задания будут по всем темам.",
+    topics_prompt="Выберите темы для заданий.",
     topics_unavailable="Выбор тем пока недоступен",
     btn_topics_done="Готово",
+    btn_topics_all="Все темы",
     topics_selected="✅ Темы: {topics}",
     topics_all_selected="✅ Задания будут по всем темам",
     topics_change_hint="Выбрать другие темы: /topics",
     cmd_lesson="Размер урока",
     lesson_size_prompt="Сколько заданий давать в одном уроке?",
-    btn_lesson_size="{size}",
     lesson_size_set="✅ В уроке будет {count}, начиная со следующего урока",
     cmd_reminders="Напоминания",
     reminders_prompt="Через сколько после последнего занятия напомнить позаниматься?",
@@ -197,7 +202,7 @@ RU: Final = Locale(
     btn_reminders_off="Не напоминать",
     reminders_set="🔔 Напомню через {hours} ч после последнего занятия",
     reminders_off="🔕 Напоминания выключены",
-    reset_confirm_prompt="Точно сбросить весь прогресс? Это действие нельзя отменить.",
+    reset_confirm_prompt="Сбросить прогресс по всем словам? Серия и настройки останутся. Это действие нельзя отменить.",
     reset_confirm_button="Да, сбросить",
     reset_cancel_button="Отмена",
     reset_done="✅ Прогресс сброшен",
@@ -239,7 +244,7 @@ RU: Final = Locale(
     lesson_recall_generation_failed="⚠️ Не получилось подготовить фразы для перевода.",
     lesson_recall_check_failed="⚠️ Не получилось проверить перевод.",
     lesson_recall_too_long="⚠️ Перевод слишком длинный: не больше {limit} символов.",
-    btn_lesson_recall_resend="Проверить снова",
+    btn_lesson_recall_resend="Проверить ещё раз",
 )
 
 EN: Final = Locale(
@@ -262,15 +267,15 @@ EN: Final = Locale(
     cmd_progress="Progress",
     cmd_reset="Reset progress",
     cmd_topics="Choose topics",
-    topics_prompt="Choose topics for your exercises. If none are selected, exercises cover all topics.",
+    topics_prompt="Choose topics for your exercises.",
     topics_unavailable="Choosing topics isn't available yet",
     btn_topics_done="Done",
+    btn_topics_all="All topics",
     topics_selected="✅ Topics: {topics}",
     topics_all_selected="✅ Exercises will cover all topics",
     topics_change_hint="Choose other topics: /topics",
     cmd_lesson="Lesson size",
     lesson_size_prompt="How many exercises should a lesson have?",
-    btn_lesson_size="{size}",
     lesson_size_set="✅ Lessons will have {count}, starting with the next lesson",
     cmd_reminders="Reminders",
     reminders_prompt="How long after your last session should I remind you to practice?",
@@ -278,7 +283,7 @@ EN: Final = Locale(
     btn_reminders_off="Don't remind me",
     reminders_set="🔔 I'll remind you {hours} h after your last session",
     reminders_off="🔕 Reminders are off",
-    reset_confirm_prompt="Are you sure you want to reset all progress? This can't be undone.",
+    reset_confirm_prompt="Reset your progress on all words? Your streak and settings stay. This can't be undone.",
     reset_confirm_button="Yes, reset",
     reset_cancel_button="Cancel",
     reset_done="✅ Progress has been reset",
