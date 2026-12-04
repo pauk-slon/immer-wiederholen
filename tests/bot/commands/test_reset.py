@@ -62,6 +62,9 @@ async def test_confirming_reset_clears_schedule_only(
 
     assert len(requests) == 2
     assert requests[0].text == RU.reset_done
+    assert isinstance(requests[0].reply_markup, InlineKeyboardMarkup)
+    [[button]] = requests[0].reply_markup.inline_keyboard
+    assert (button.text, button.callback_data) == (RU.btn_start, NEXT_EXERCISE)
     student_record = await read_student_record(student_id)
     assert student_record["word_schedule"] == {}
     assert student_record["last_exercise"]["is_recall_optional"] is False
@@ -209,13 +212,17 @@ async def test_confirming_reset_remembers_its_next_exercise_button(
     assert data["last_buttoned_message_id"] is not None
 
 
-async def test_cancelling_reset_forgets_its_own_buttons(
+async def test_cancelling_reset_offers_to_continue(
     state: FSMContext,
     feed_callback_query: FeedCallbackQuery,
 ) -> None:
     await state.update_data(last_buttoned_message_id=1)
 
-    await feed_callback_query(RESET_CANCEL, course=Course([]))
+    requests = await feed_callback_query(RESET_CANCEL, course=Course([]))
 
-    data = await state.get_data()
-    assert data.get("last_buttoned_message_id") is None
+    assert isinstance(requests[0], EditMessageText)
+    assert isinstance(requests[0].reply_markup, InlineKeyboardMarkup)
+    [[button]] = requests[0].reply_markup.inline_keyboard
+    assert (button.text, button.callback_data) == (RU.btn_continue, NEXT_EXERCISE)
+    # The callback's own message, so that a typed command removes the button
+    assert (await state.get_data())["last_buttoned_message_id"] == 1

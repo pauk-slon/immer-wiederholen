@@ -67,6 +67,8 @@ async def handle_set_lesson_size(callback: CallbackQuery, state: FSMContext) -> 
         count=format_count(get_lesson_size(data), "exercises", language)
     )
     if isinstance(callback.message, Message):
-        await callback.message.edit_text(summary, reply_markup=make_next_button(locale))
+        await callback.message.edit_text(
+            summary, reply_markup=make_next_button(locale.btn_continue)
+        )
         await remember_buttoned_message(state, callback.message)
     await callback.answer()

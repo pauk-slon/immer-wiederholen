@@ -183,6 +183,28 @@ async def test_greeting_has_next_exercise_button(
     assert (await state.get_data())["last_buttoned_message_id"] == 1000
 
 
+async def test_greeting_of_a_new_chat_offers_to_start(
+    feed_message: FeedMessage,
+) -> None:
+    requests = await feed_message("/start", course=_course(), language_code="ru")
+
+    assert isinstance(requests[0].reply_markup, InlineKeyboardMarkup)
+    assert requests[0].reply_markup.inline_keyboard[0][0].text == RU.btn_start
+
+
+async def test_greeting_of_an_existing_chat_offers_to_continue(
+    state: FSMContext,
+    feed_message: FeedMessage,
+) -> None:
+    # The learner can be in the middle of a lesson
+    await state.update_data(language="ru")
+
+    requests = await feed_message("/start", course=_course())
+
+    assert isinstance(requests[0].reply_markup, InlineKeyboardMarkup)
+    assert requests[0].reply_markup.inline_keyboard[0][0].text == RU.btn_continue
+
+
 async def test_clears_a_stale_button(
     state: FSMContext,
     feed_message: FeedMessage,

@@ -137,11 +137,11 @@ async def test_offers_a_next_exercise_button(feed_message: FeedMessage) -> None:
     assert len(requests) == 1
     assert isinstance(requests[0].reply_markup, InlineKeyboardMarkup)
     buttons = [
-        btn.callback_data
+        (btn.text, btn.callback_data)
         for row in requests[0].reply_markup.inline_keyboard
         for btn in row
     ]
-    assert buttons == [NEXT_EXERCISE]
+    assert buttons == [(RU.btn_continue, NEXT_EXERCISE)]
 
 
 async def test_next_exercise_button_is_remembered_for_later_cleanup(

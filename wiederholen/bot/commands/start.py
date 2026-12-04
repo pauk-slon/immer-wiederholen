@@ -92,5 +92,10 @@ async def command_start(
             f"\n\n{describe_selected_groups(course, groups, language)}"
             f"\n{locale.topics_change_hint}"
         )
-    sent = await message.answer(text, reply_markup=make_next_button(locale))
+    sent = await message.answer(
+        text,
+        reply_markup=make_next_button(
+            locale.btn_continue if data else locale.btn_start
+        ),
+    )
     await remember_buttoned_message(state, sent)

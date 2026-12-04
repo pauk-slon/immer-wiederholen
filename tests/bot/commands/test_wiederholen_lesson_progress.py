@@ -147,7 +147,11 @@ async def test_before_a_required_recall_the_summary_comes_without_buttons(
     assert prompt.text.startswith(RU.recall_prompt.split("{")[0])
     [result] = _sent(recall_result)
     assert result.text.startswith(RU.wrong_mark)
-    assert _button_texts(result) == [RU.btn_recall_retry, RU.btn_next_lesson]
+    assert isinstance(result.reply_markup, InlineKeyboardMarkup)
+    # A row each, so that neither long label is cut off on a narrow phone
+    assert [
+        [button.text for button in row] for row in result.reply_markup.inline_keyboard
+    ] == [[RU.btn_recall_retry], [RU.btn_next_lesson]]
 
 
 async def test_after_an_optional_recall_the_summary_isnt_repeated(
