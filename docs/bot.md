@@ -245,7 +245,7 @@ A learner who doesn't read Russian can't understand a Russian greeting and has n
 
 `/topics` shows a button per topic group. Each tap selects or deselects a group and saves the selection at once. The bot stores the selection as `topic_groups`, a list of group ids.
 
-Above the groups, an "All topics" button is checked when the selection is empty. Without it, an empty selection looks like no topics, but it gives all topics. A tap on it clears the selection. A tap on a group then selects only this group. The groups use checkboxes, because the learner can select several. A setting with one option, such as `/lesson` or `/reminders`, marks the option in a different way, so the two kinds of choice look different.
+An "All topics" checkbox is checked when the selection is empty, because an empty selection gives all topics. If the learner selects every group, the bot stores an empty selection, so the checkbox is checked then too. A choice of one option, such as `/lesson` or `/reminders`, has other marks than a choice of several, such as `/topics`.
 
 [`topic_selection.restrict_to_selected_groups()`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/topic_selection.py) limits the course to the selected groups with `Course.restricted_to()`. The web widget uses the same method. An empty selection means all topics. The function ignores group ids that the course no longer defines. If none of the selected groups exists any more, the learner gets all topics, not none.
 

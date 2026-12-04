@@ -70,9 +70,13 @@ def format_wait(seconds: float, language: Language) -> str:
     return f"{math.ceil(seconds / 3600)} {hours_unit}"
 
 
+# A choice of one option and a choice of several look different
 def radio_option(text: str, selected: bool) -> str:
-    # A choice of one option. A choice of several (/topics) has ✅ and ⬜
     return f"{'●' if selected else '○'} {text}"
+
+
+def checkbox_option(text: str, checked: bool) -> str:
+    return f"{'✅' if checked else '⬜'} {text}"
 
 
 @dataclass(frozen=True)

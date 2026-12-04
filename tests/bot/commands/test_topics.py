@@ -189,3 +189,42 @@ async def test_all_topics_without_a_selection_changes_nothing(
 
     assert not [r for r in requests if isinstance(r, EditMessageReplyMarkup)]
     assert (await state.get_data()).get("topic_groups") is None
+
+
+async def test_a_group_after_all_topics_selects_only_this_group(
+    state: FSMContext, feed_callback_query: FeedCallbackQuery
+) -> None:
+    await state.update_data(topic_groups=["cases"])
+    await feed_callback_query(SELECT_ALL_TOPIC_GROUPS, course=_course())
+
+    requests = await feed_callback_query(
+        f"{TOGGLE_TOPIC_GROUP_PREFIX}verb_forms", course=_course()
+    )
+
+    assert (await state.get_data())["topic_groups"] == ["verb_forms"]
+    edits = [r for r in requests if isinstance(r, EditMessageReplyMarkup)]
+    assert _button_texts(edits[0].reply_markup) == [
+        f"⬜ {RU.btn_topics_all}",
+        "✅ Формы глаголов",
+        "⬜ Падежи",
+        RU.btn_topics_done,
+    ]
+
+
+async def test_selecting_every_group_checks_all_topics(
+    state: FSMContext, feed_callback_query: FeedCallbackQuery
+) -> None:
+    await state.update_data(topic_groups=["cases"])
+
+    requests = await feed_callback_query(
+        f"{TOGGLE_TOPIC_GROUP_PREFIX}verb_forms", course=_course()
+    )
+
+    assert (await state.get_data())["topic_groups"] == []
+    edits = [r for r in requests if isinstance(r, EditMessageReplyMarkup)]
+    assert _button_texts(edits[0].reply_markup) == [
+        f"✅ {RU.btn_topics_all}",
+        "⬜ Формы глаголов",
+        "⬜ Падежи",
+        RU.btn_topics_done,
+    ]

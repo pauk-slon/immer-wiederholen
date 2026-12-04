@@ -12,7 +12,7 @@ from aiogram.types import (
 
 from wiederholen.bot.button_styles import RECOMMENDED
 from wiederholen.bot.commands.wiederholen import make_next_button
-from wiederholen.bot.l10n import LOCALES, Locale, get_language
+from wiederholen.bot.l10n import LOCALES, Locale, checkbox_option, get_language
 from wiederholen.bot.pending_buttons import (
     clear_stale_buttons,
     remember_buttoned_message,
@@ -27,10 +27,6 @@ TOPICS_DONE: Final = "__topics_done__"
 SELECT_ALL_TOPIC_GROUPS: Final = "__topic_groups_all__"
 
 
-def _checkbox(text: str, checked: bool) -> str:
-    return f"{'✅' if checked else '⬜'} {text}"
-
-
 def _make_topic_buttons(
     course: Course, selected: list[str], language: Language, locale: Locale
 ) -> InlineKeyboardMarkup:
@@ -39,7 +35,7 @@ def _make_topic_buttons(
         inline_keyboard=[
             [
                 InlineKeyboardButton(
-                    text=_checkbox(locale.btn_topics_all, not selected),
+                    text=checkbox_option(locale.btn_topics_all, not selected),
                     callback_data=SELECT_ALL_TOPIC_GROUPS,
                 )
             ]
@@ -47,7 +43,7 @@ def _make_topic_buttons(
         + [
             [
                 InlineKeyboardButton(
-                    text=_checkbox(group.title[language], group_id in selected),
+                    text=checkbox_option(group.title[language], group_id in selected),
                     callback_data=f"{TOGGLE_TOPIC_GROUP_PREFIX}{group_id}",
                 )
             ]
@@ -108,6 +104,10 @@ async def handle_toggle_topic_group(
         selected.remove(group_id)
     elif group_id in course.topic_groups:
         selected.append(group_id)
+    if set(selected) == set(course.topic_groups):
+        # The same as no selection, so "All topics" gets checked. A group
+        # that the course gets later is then selected too
+        selected = []
     await state.update_data(topic_groups=selected)
     if isinstance(callback.message, Message):
         await callback.message.edit_reply_markup(
