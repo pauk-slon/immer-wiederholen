@@ -15,6 +15,7 @@ from wiederholen.bot.pending_buttons import (
     clear_stale_buttons,
     remember_buttoned_message,
 )
+from wiederholen.bot.topic_selection import to_stored_selection
 from wiederholen.school import LANGUAGES, Course, Language
 
 router = Router()
@@ -76,7 +77,9 @@ async def command_start(
         language, groups = parsed
         span.set_attribute("telegram.start.language", language)
         if groups:
-            await state.update_data(language=language, topic_groups=groups)
+            await state.update_data(
+                language=language, topic_groups=to_stored_selection(groups, course)
+            )
             # Only ids that the course has, never text from the link itself
             span.set_attribute("telegram.start.topic_groups", groups)
         else:

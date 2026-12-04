@@ -17,7 +17,11 @@ from wiederholen.bot.pending_buttons import (
     clear_stale_buttons,
     remember_buttoned_message,
 )
-from wiederholen.bot.topic_selection import get_selected_groups
+from wiederholen.bot.topic_selection import (
+    get_selected_groups,
+    included_groups,
+    to_stored_selection,
+)
 from wiederholen.school import Course, Language
 
 router = Router()
@@ -28,15 +32,17 @@ SELECT_ALL_TOPIC_GROUPS: Final = "__topic_groups_all__"
 
 
 def _make_topic_buttons(
-    course: Course, selected: list[str], language: Language, locale: Locale
+    course: Course, included: list[str], language: Language, locale: Locale
 ) -> InlineKeyboardMarkup:
-    # A check shows what the exercises come from. An empty selection means
-    # every topic, so then every box is checked
+    # A check shows what the exercises come from
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
                 InlineKeyboardButton(
-                    text=checkbox_option(locale.btn_topics_all, not selected),
+                    text=checkbox_option(
+                        locale.btn_topics_all,
+                        set(included) == set(course.topic_groups),
+                    ),
                     callback_data=SELECT_ALL_TOPIC_GROUPS,
                 )
             ]
@@ -44,9 +50,7 @@ def _make_topic_buttons(
         + [
             [
                 InlineKeyboardButton(
-                    text=checkbox_option(
-                        group.title[language], not selected or group_id in selected
-                    ),
+                    text=checkbox_option(group.title[language], group_id in included),
                     callback_data=f"{TOGGLE_TOPIC_GROUP_PREFIX}{group_id}",
                 )
             ]
@@ -88,7 +92,7 @@ async def command_topics(message: Message, state: FSMContext, course: Course) ->
     sent = await message.answer(
         locale.topics_prompt,
         reply_markup=_make_topic_buttons(
-            course, get_selected_groups(data, course), language, locale
+            course, included_groups(data, course), language, locale
         ),
     )
     await remember_buttoned_message(state, sent)
@@ -105,7 +109,7 @@ async def handle_toggle_topic_group(
     if group_id not in course.topic_groups:
         await callback.answer()
         return
-    included = get_selected_groups(data, course) or list(course.topic_groups)
+    included = included_groups(data, course)
     if group_id in included:
         if len(included) == 1:
             # An empty selection would mean every topic
@@ -114,14 +118,11 @@ async def handle_toggle_topic_group(
         included.remove(group_id)
     else:
         included.append(group_id)
-    # Every group is the same as no selection. A group that the course gets
-    # later is then included too
-    selected = [] if set(included) == set(course.topic_groups) else included
-    await state.update_data(topic_groups=selected)
+    await state.update_data(topic_groups=to_stored_selection(included, course))
     if isinstance(callback.message, Message):
         await callback.message.edit_reply_markup(
             reply_markup=_make_topic_buttons(
-                course, selected, language, LOCALES[language]
+                course, included, language, LOCALES[language]
             )
         )
     await callback.answer()
@@ -140,7 +141,9 @@ async def handle_select_all_topic_groups(
     await state.update_data(topic_groups=[])
     if isinstance(callback.message, Message):
         await callback.message.edit_reply_markup(
-            reply_markup=_make_topic_buttons(course, [], language, LOCALES[language])
+            reply_markup=_make_topic_buttons(
+                course, list(course.topic_groups), language, LOCALES[language]
+            )
         )
     await callback.answer()
 

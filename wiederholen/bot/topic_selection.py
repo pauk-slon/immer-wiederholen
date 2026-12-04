@@ -13,6 +13,17 @@ def get_selected_groups(state: dict[str, Any], course: Course) -> list[str]:
     ]
 
 
+def included_groups(state: dict[str, Any], course: Course) -> list[str]:
+    # The groups that the exercises come from. No selection means all
+    return get_selected_groups(state, course) or list(course.topic_groups)
+
+
+def to_stored_selection(groups: list[str], course: Course) -> list[str]:
+    # Every group is stored as no selection, so that a group that the course
+    # gets later is included too
+    return [] if set(groups) == set(course.topic_groups) else groups
+
+
 def restrict_to_selected_groups(course: Course, state: dict[str, Any]) -> Course:
     # No selection means every topic, the same as before /topics existed —
     # an empty selection never narrows the course down to nothing.
