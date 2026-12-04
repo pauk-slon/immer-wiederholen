@@ -30,7 +30,8 @@ SELECT_ALL_TOPIC_GROUPS: Final = "__topic_groups_all__"
 def _make_topic_buttons(
     course: Course, selected: list[str], language: Language, locale: Locale
 ) -> InlineKeyboardMarkup:
-    # An empty selection means every topic, so "All topics" is checked then
+    # A check shows what the exercises come from. An empty selection means
+    # every topic, so then every box is checked
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
@@ -43,7 +44,9 @@ def _make_topic_buttons(
         + [
             [
                 InlineKeyboardButton(
-                    text=checkbox_option(group.title[language], group_id in selected),
+                    text=checkbox_option(
+                        group.title[language], not selected or group_id in selected
+                    ),
                     callback_data=f"{TOGGLE_TOPIC_GROUP_PREFIX}{group_id}",
                 )
             ]
@@ -99,15 +102,21 @@ async def handle_toggle_topic_group(
     group_id = callback.data.removeprefix(TOGGLE_TOPIC_GROUP_PREFIX)
     data = await state.get_data()
     language = get_language(data)
-    selected = get_selected_groups(data, course)
-    if group_id in selected:
-        selected.remove(group_id)
-    elif group_id in course.topic_groups:
-        selected.append(group_id)
-    if set(selected) == set(course.topic_groups):
-        # The same as no selection, so "All topics" gets checked. A group
-        # that the course gets later is then selected too
-        selected = []
+    if group_id not in course.topic_groups:
+        await callback.answer()
+        return
+    included = get_selected_groups(data, course) or list(course.topic_groups)
+    if group_id in included:
+        if len(included) == 1:
+            # An empty selection would mean every topic
+            await callback.answer(LOCALES[language].topics_keep_one)
+            return
+        included.remove(group_id)
+    else:
+        included.append(group_id)
+    # Every group is the same as no selection. A group that the course gets
+    # later is then included too
+    selected = [] if set(included) == set(course.topic_groups) else included
     await state.update_data(topic_groups=selected)
     if isinstance(callback.message, Message):
         await callback.message.edit_reply_markup(

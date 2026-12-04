@@ -111,6 +111,8 @@ class Locale:
     topics_unavailable: str
     btn_topics_done: str
     btn_topics_all: str
+    # A toast when the learner unchecks the last topic group
+    topics_keep_one: str
     topics_selected: str
     topics_all_selected: str
     # After the greeting, when a link selected topic groups (#345)
@@ -194,6 +196,7 @@ RU: Final = Locale(
     topics_unavailable="Выбор тем пока недоступен",
     btn_topics_done="Готово",
     btn_topics_all="Все темы",
+    topics_keep_one="Нужна хотя бы одна тема",
     topics_selected="✅ Темы: {topics}",
     topics_all_selected="✅ Задания будут по всем темам",
     topics_change_hint="Выбрать другие темы: /topics",
@@ -275,6 +278,7 @@ EN: Final = Locale(
     topics_unavailable="Choosing topics isn't available yet",
     btn_topics_done="Done",
     btn_topics_all="All topics",
+    topics_keep_one="Keep at least one topic",
     topics_selected="✅ Topics: {topics}",
     topics_all_selected="✅ Exercises will cover all topics",
     topics_change_hint="Choose other topics: /topics",
