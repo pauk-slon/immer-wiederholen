@@ -36,6 +36,6 @@ async def reply_to_an_unexpected_message(message: Message, state: FSMContext) ->
     await clear_stale_buttons(message.bot, message.chat.id, state)
     locale = LOCALES[get_language(await state.get_data())]
     sent = await message.answer(
-        locale.unexpected_message, reply_markup=make_next_button(locale)
+        locale.unexpected_message, reply_markup=make_next_button(locale.btn_continue)
     )
     await remember_buttoned_message(state, sent)

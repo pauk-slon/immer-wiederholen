@@ -54,6 +54,6 @@ async def command_progress(
     )
     sent = await message.answer(
         append_streak_line(text, streak, language, locale.streak_text),
-        reply_markup=make_next_button(locale),
+        reply_markup=make_next_button(locale.btn_continue),
     )
     await remember_buttoned_message(state, sent)

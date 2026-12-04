@@ -30,6 +30,14 @@ async def test_an_unexpected_message_gets_a_hint_and_the_next_button(
     assert _next_button(requests[0]) == NEXT_EXERCISE
 
 
+async def test_the_next_button_says_continue(feed_message: FeedMessage) -> None:
+    # During an exercise, the button shows the same exercise again
+    requests = await feed_message("Hallo", course=COURSE)
+
+    assert isinstance(requests[0].reply_markup, InlineKeyboardMarkup)
+    assert requests[0].reply_markup.inline_keyboard[0][0].text == RU.btn_continue
+
+
 async def test_the_hint_is_in_the_chat_language(
     state: FSMContext, feed_message: FeedMessage
 ) -> None:

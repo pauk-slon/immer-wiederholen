@@ -66,7 +66,8 @@ async def test_choosing_a_size_saves_it_and_confirms(
     edits = [r for r in requests if isinstance(r, EditMessageText)]
     assert len(edits) == 1
     assert edits[0].text == "✅ В уроке будет 7 заданий, начиная со следующего урока"
-    assert edits[0].reply_markup.inline_keyboard[0][0].callback_data == NEXT_EXERCISE
+    [[button]] = edits[0].reply_markup.inline_keyboard
+    assert (button.text, button.callback_data) == (RU.btn_continue, NEXT_EXERCISE)
 
 
 async def test_an_unoffered_size_is_reported_as_the_default(

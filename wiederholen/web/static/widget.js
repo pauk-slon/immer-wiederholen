@@ -1134,9 +1134,9 @@ class GermanExerciseWidget extends HTMLElement {
 
   // Shared by both recall-offer states — "Закрепить" after a correct
   // answer, "Попробовать ещё раз" after a wrong recall attempt — which
-  // always pair their own trigger with a "Дальше" button, mirroring the
-  // bot's own _make_recall_buttons() (always the same two-button shape,
-  // just a different label on the first one).
+  // always pair their own trigger with a "Дальше" button, like the bot's
+  // own _make_recall_buttons(). The bot puts the two in two rows, because
+  // its labels are longer. The widget's short labels fit side by side.
   _setToolbarToActions(triggerLabel, onTrigger, card = this._currentCard) {
     this._setToolbar(
       `<div class="actions">` +

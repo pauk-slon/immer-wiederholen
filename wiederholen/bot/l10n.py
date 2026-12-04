@@ -122,8 +122,14 @@ class Locale:
     reset_cancelled: str
     reminder_text: str
     reminder_streak_text: str
-    # In a reminder, the text of the "Next exercise" button
-    btn_start_lesson: str
+    # The "Next exercise" button outside the result of an answer, where it
+    # can show the waiting exercise again
+    btn_continue: str
+    # The "Next exercise" button after the greeting of a new chat and after
+    # a reset
+    btn_start: str
+    # The "Next exercise" button of a reminder, an answer to its question
+    btn_study: str
     progress_text: str
     nothing_due_text: str
     unexpected_message: str
@@ -204,7 +210,9 @@ RU: Final = Locale(
     reset_cancelled="Отменено",
     reminder_text="👋 Позанимаемся? Займёт всего несколько минут",
     reminder_streak_text="🔥 Серия: {days}. Прервётся через {hours} ч",
-    btn_start_lesson="Начать урок",
+    btn_continue="Продолжить",
+    btn_start="Начать",
+    btn_study="Позаниматься",
     progress_text=(
         "📊 Ваш прогресс\n"
         "\n"
@@ -285,7 +293,9 @@ EN: Final = Locale(
     reset_cancelled="Cancelled",
     reminder_text="👋 Shall we study? It only takes a few minutes",
     reminder_streak_text="🔥 Streak: {days}. It ends in {hours} h",
-    btn_start_lesson="Start lesson",
+    btn_continue="Continue",
+    btn_start="Start",
+    btn_study="Let's study",
     progress_text=(
         "📊 Your progress\n"
         "\n"
