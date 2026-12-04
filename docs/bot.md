@@ -235,7 +235,9 @@ A new chat is a chat that has no FSM data yet. `/start` sets the language only i
 - **A link with a language,** such as `t.me/<bot>?start=en`, sets this language.
 - **Without such a link,** the chat gets the app language, the language of the learner's Telegram app (`language_code` of the sender), if the bot has it. Otherwise it gets `NEW_CHAT_LANGUAGE`, English.
 
-The bot stores the language at once. `/start` never changes the language of a chat that the learner already uses. Only `/language` does. The links in the docs and in the README carry `?start=en` too. A Russian-speaking learner who taps one must not get English without a warning.
+The bot stores the language at once. `/start` never changes the language of a chat that the learner already uses. Only `/language` does. A Russian-speaking learner who taps a link on an English page must not get English without a warning.
+
+A link has a language only where the learner chose it, such as a link on a page of the landing site in this language. The links in the README and in the docs have no language, so the learner gets the app language. The docs are in English, but that isn't the choice of the learner.
 
 A missing `language` key isn't enough to find a new chat. An older chat can have no stored language. Such a chat uses `DEFAULT_LANGUAGE`, Russian.
 
