@@ -232,15 +232,18 @@ async def test_deep_link_payload_after_start_keeps_language(
 
 
 @pytest.mark.parametrize(
-    "payload,expected",
+    "payload,expected,stored",
     [
         (
             "ru-cases",
             f"{RU.start}\n\n✅ Темы: Падежи\n{RU.topics_change_hint}",
+            ["cases"],
         ),
+        # Every group of the course is stored as no selection, as in /topics
         (
             "en-cases-verb_forms",
             f"{EN.start}\n\n✅ Topics: Verb forms, Cases\n{EN.topics_change_hint}",
+            [],
         ),
     ],
 )
@@ -249,13 +252,14 @@ async def test_deep_link_payload_selects_topic_groups(
     feed_message: FeedMessage,
     payload: str,
     expected: str,
+    stored: list[str],
 ) -> None:
     requests = await feed_message(f"/start {payload}", course=_course())
 
     assert requests[0].text == expected
     data = await state.get_data()
     assert data["language"] == payload.split("-")[0]
-    assert sorted(data["topic_groups"]) == sorted(payload.split("-")[1:])
+    assert data["topic_groups"] == stored
 
 
 async def test_deep_link_payload_skips_unknown_topic_groups(

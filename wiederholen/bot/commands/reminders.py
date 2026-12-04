@@ -11,7 +11,7 @@ from aiogram.types import (
 )
 
 from wiederholen.bot.commands.wiederholen import make_next_button
-from wiederholen.bot.l10n import LOCALES, Locale, get_language
+from wiederholen.bot.l10n import LOCALES, Locale, get_language, radio_option
 from wiederholen.bot.pending_buttons import (
     clear_stale_buttons,
     remember_buttoned_message,
@@ -30,7 +30,7 @@ SET_REMIND_AFTER_PREFIX: Final = "__remind_after__:"
 def _make_reminder_buttons(selected: int, locale: Locale) -> InlineKeyboardMarkup:
     def button(text: str, hours: int) -> InlineKeyboardButton:
         return InlineKeyboardButton(
-            text=f"✅ {text}" if hours == selected else text,
+            text=radio_option(text, hours == selected),
             callback_data=f"{SET_REMIND_AFTER_PREFIX}{hours}",
         )
 
