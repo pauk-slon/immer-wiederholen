@@ -59,8 +59,8 @@ async def command_start(
     # that a learner continues with the topics of the page (#345).
     # The payload only sets up a new chat, one the bot stores nothing about
     # yet. It never changes the settings of a learner who already uses the
-    # bot, because links in the docs or the README carry a payload too
-    # (#282, ADR 0029). A missing "language" key isn't enough to
+    # bot, because a learner can tap a link on a page in another
+    # language (#282, ADR 0029). A missing "language" key isn't enough to
     # tell: a learner who never ran /language uses the default without
     # storing it. A new chat without a link gets the language of the
     # learner's Telegram app (docs/bot.md, "The language of a new chat").
