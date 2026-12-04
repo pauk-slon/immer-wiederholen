@@ -45,7 +45,7 @@ If the topic has illustrations, the exercise doesn't have `cue: false` and the q
 
 ### Showing a waiting exercise again
 
-If the learner sends `/wiederholen` while the bot waits for an answer, the bot shows the same exercise again. The "Next exercise" and "Study more" buttons do the same. Otherwise, with lessons of several exercises, a learner could skip all exercises of a lesson and get a streak day without answers (see [#325](https://github.com/pauk-slon/immer-wiederholen/issues/325)). Such a button can come while the bot waits for an answer, for example in a reminder. So a button that can come at such a time has a different label, but it does the same (see [Button labels and layout](#button-labels-and-layout)).
+If the learner sends `/wiederholen` while the bot waits for an answer, the bot shows the same exercise again. The "next" and "Study more" buttons do the same. Otherwise, with lessons of several exercises, a learner could skip all exercises of a lesson and get a streak day without answers (see [#325](https://github.com/pauk-slon/immer-wiederholen/issues/325)). Such a button can come while the bot waits for an answer, for example in a reminder. Its label then doesn't promise a new exercise (see [Button labels and layout](#button-labels-and-layout)).
 
 The bot shows the next exercise instead in these cases:
 
@@ -64,7 +64,7 @@ The next step depends on the exercise's recalls (see [Recalls](course-format.md#
 
 A recall that the learner asked for, with "Drill" or "Try again", has a "Skip" button. The learner can't see the sentence before the tap, so they must be able to change their mind. Only the first attempt of a required recall has no "Skip". "Skip" works as the "next" button after a wrong recall answer. It shows the next exercise. `recall_is_skippable` in the FSM data keeps the choice, so the bot can show the recall again with the same button.
 
-When nothing is left for today, `/wiederholen` and "Next exercise" reply that the day is done. If the learner has a streak, the reply also shows its length (see [Repetition schedule](repetition-schedule.md#streak)). The reply has a "Study more" button. It raises today's limit on new words by 3 (`Tutor.grant_new_word_budget()`, see [Repetition schedule](repetition-schedule.md)) and shows the next exercise. If the learner has answered all available exercises, the limit isn't the reason. In this case the limit stays the same, and the reply says again that the day is done.
+When nothing is left for today, `/wiederholen` and the "next" button reply that the day is done. If the learner has a streak, the reply also shows its length (see [Repetition schedule](repetition-schedule.md#streak)). The reply has a "Study more" button. It raises today's limit on new words by 3 (`Tutor.grant_new_word_budget()`, see [Repetition schedule](repetition-schedule.md)) and shows the next exercise. If the learner has answered all available exercises, the limit isn't the reason. In this case the limit stays the same, and the reply says again that the day is done.
 
 ### Removing the options keyboard
 
@@ -115,7 +115,7 @@ In a lesson of several exercises, the learner sees these things:
 
 - **A counter.** The question starts with the position of the exercise in the lesson, for example "3/5".
 - **A summary.** The summary shows how many exercises of the lesson the learner answered right, and the streak if the lesson added a day. It doesn't say that the lesson is finished. A lesson recall can still follow it, and a summary that says so makes the lesson recall look optional. It is a message of its own, right after the result of the last answer, so it isn't lost at the end of a long explanation. The buttons of the result move to the summary. If a recall follows the last answer, the summary has no buttons, and the recall result doesn't repeat it. So the learner sees the summary once.
-- **A next lesson button.** On the summary of a lesson without a lesson recall, the "Next exercise" button names the next lesson. It doesn't show the size of the next lesson. The next lesson can be shorter if less material is left, and if nothing is left, the button leads to the end of the day. A count would promise more than the bot then gives. If nothing is left for today, the reply says that the day is done, as after any other exercise.
+- **A next lesson button.** On the summary of a lesson without a lesson recall, the "next" button names the next lesson. It doesn't show the size of the next lesson. The next lesson can be shorter if less material is left, and if nothing is left, the button leads to the end of the day. A count would promise more than the bot then gives. If nothing is left for today, the reply says that the day is done, as after any other exercise.
 
 A lesson is shorter when fewer exercises are available, for example at the end of the day or with few topics in `/topics`. The counter then shows the real size, for example "1/3". A lesson of one exercise gets no counter and no summary.
 
@@ -140,7 +140,7 @@ Only a lesson of 3 or more exercises gets a lesson recall (`_MIN_LESSON_RECALL_S
 
 The bot takes the size from the counter of the shown exercise ("2/5"). So it decides for the whole lesson at its first exercise. A lesson that gets smaller, for example after `/topics`, gets the recalls after answers back and no lesson recall.
 
-The lesson recall is required, because a learner who declined it lost the practice of the lesson's mistakes, and few learners chose it. Earlier, the summary offered it next to the next lesson ([#397](https://github.com/pauk-slon/immer-wiederholen/pull/397)). The interface calls it "practice" (see the list of words in `l10n.py`). Such a lesson gets no recall after an answer, neither optional nor required. The lesson recall practices the mistakes of the lesson, and a wrong answer makes the pair due again today anyway. The bot ignores the `RecallMode` that `Tutor` returns and shows the "Next exercise" button. A setting for this in `bot.yaml` can come with a second course that wants another method.
+The lesson recall is required, because a learner who declined it lost the practice of the lesson's mistakes, and few learners chose it. Earlier, the summary offered it next to the next lesson ([#397](https://github.com/pauk-slon/immer-wiederholen/pull/397)). The interface calls it "practice" (see the list of words in `l10n.py`). Such a lesson gets no recall after an answer, neither optional nor required. The lesson recall practices the mistakes of the lesson, and a wrong answer makes the pair due again today anyway. The bot ignores the `RecallMode` that `Tutor` returns and shows the "next" button. A setting for this in `bot.yaml` can come with a second course that wants another method.
 
 The summary of such a lesson has one button, "Practice", with the `LESSON_RECALL` callback. The button tells the learner what comes after the summary, so the task isn't a surprise. It is the only one, so it has no style (see [Button styles](#button-styles)). A tap starts the generation. The bot sends no message before the first sentence, and the "typing" status shows the wait. The sentences are in the interface language at the start. The learner can still get out: the task is one to three sentences, "Skip" needs no model call, and `/wiederholen` leaves the lesson recall at once.
 
@@ -319,11 +319,15 @@ The Bot API refuses a request with `TelegramRetryAfter` when a bot sends too muc
 
 ## Button labels and layout
 
-A button says "Next exercise" only where the next exercise is sure to come, for example under the result of an answer. In other places, such as a reminder or the end of a setting, the same button can show the waiting exercise again or continue a lesson in the middle. There the button says "Continue". After the greeting of a new chat, it says "Start", because the learner has no exercise before it. `make_next_button()` has no default label, so each place chooses its label.
+The "next" button is the button with the `NEXT_EXERCISE` callback. Its label depends on the place:
 
-A setting or a command that ends with a message also offers "Continue", also after a cancelled `/reset`. Without it, the conversation stops at a message that has no next step.
+- **"Next exercise"** is only where the next exercise is sure to come, for example under the result of an answer.
+- **"Continue"** is where the button can show the waiting exercise again or continue a lesson in the middle. Examples are a reminder, `/progress`, `/language` and the message after the learner saves a setting or cancels `/reset`. Each command that ends with a message has this button. Without it, the conversation stops at a message that has no next step.
+- **"Start"** is after the greeting of a new chat, because the learner has no exercise before it.
 
-A message with an optional recall has its two buttons in two rows, not side by side. In Russian, both labels are long. On a narrow phone, Telegram cuts off a label that doesn't fit into half a row.
+`make_next_button()` has no default label, so each caller must choose the label.
+
+A message with an optional recall puts its two buttons one above the other. In Russian, both labels are long. On a narrow phone, Telegram cuts off a label that doesn't fit into half a row.
 
 ## Button styles
 
@@ -335,7 +339,7 @@ An inline button can have a `style`: `primary`, `success` or `danger`. The style
 
 ## Pending inline buttons
 
-A tap on an inline button ("Next exercise", "Drill", "Study more" and others) removes that button, because the callback handler edits its own message. A typed command doesn't remove buttons, because Telegram never tells the bot which earlier message a command replaces. Without extra work, old buttons would stay on their messages forever.
+A tap on an inline button (the "next" button, "Drill", "Study more" and others) removes that button, because the callback handler edits its own message. A typed command doesn't remove buttons, because Telegram never tells the bot which earlier message a command replaces. Without extra work, old buttons would stay on their messages forever.
 
 [`pending_buttons.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/pending_buttons.py) tracks one message id per chat in FSM data, `last_buttoned_message_id`. A chat has at most one active set of buttons at a time. The module has three functions:
 
