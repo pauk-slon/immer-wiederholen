@@ -245,9 +245,9 @@ A learner who doesn't read Russian can't understand a Russian greeting and has n
 
 `/topics` shows a button per topic group. Each tap selects or deselects a group and saves the selection at once. The bot stores the selection as `topic_groups`, a list of group ids.
 
-An "All topics" checkbox is checked when the selection is empty, because an empty selection gives all topics. If the learner selects every group, the bot stores an empty selection, so the checkbox is checked then too. A choice of one option, such as `/lesson` or `/reminders`, has other marks than a choice of several, such as `/topics`.
-
 [`topic_selection.restrict_to_selected_groups()`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/topic_selection.py) limits the course to the selected groups with `Course.restricted_to()`. The web widget uses the same method. An empty selection means all topics. The function ignores group ids that the course no longer defines. If none of the selected groups exists any more, the learner gets all topics, not none.
+
+Because an empty selection gives all topics, `/topics` has an "All topics" checkbox that is checked when the selection is empty. If the learner selects every group, the bot stores an empty selection, so the checkbox is checked then too. A group that the course gets later is then also selected. A choice of one option, such as `/lesson` or `/reminders`, uses different marks from a choice of several, such as `/topics`, so the learner sees whether one or several options can be chosen.
 
 The bot applies the selection where it picks something to show. These places are `/wiederholen`, the "next" and "study more" buttons, and the reminder, so no learner gets a reminder about groups that they deselected. The bot intentionally doesn't apply the selection in two places:
 
@@ -323,7 +323,7 @@ The Bot API refuses a request with `TelegramRetryAfter` when a bot sends too muc
 
 An inline button can have a `style`: `primary`, `success` or `danger`. The style marks the role of the button, and the Telegram app decides how it looks. A button gets a style only if it has that role, so most buttons have none. If every button had a style, a style would say nothing. Older Telegram apps ignore the field. Use the constants of [`button_styles.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/button_styles.py).
 
-- **`RECOMMENDED`** marks the step that we recommend, only where the learner has a choice. A message has at most one such button. A single button gets no style. The button that ends a selection, such as "Done" in `/topics`, is the recommended step. So is "Check again" after a failed check of a translation in a lesson recall. The buttons of the selection itself have no style. An optional step, such as "Drill" or "Try again" of a recall, is never the recommended step. The "next" button beside it has no style either. The recall is a real choice, so the bot doesn't push the learner to it or away from it.
+- **`RECOMMENDED`** marks the step that we recommend, only where the learner has a choice. A message has at most one such button. A single button gets no style. The button that ends a selection, such as "Done" in `/topics`, is the recommended step. So is "Check again" after a failed check of a translation in a lesson recall. The buttons of the selection itself have no style. An optional step, such as "Drill" or "Try again" of a recall, is never the recommended step. The "next" button beside it has no style either. The learner decides freely, so the bot doesn't push them to the recall or away from it.
 - **`DESTRUCTIVE`** marks an action that can't be undone. In a confirmation, the button that cancels comes first, and the `DESTRUCTIVE` button comes after it. So a learner who taps the first button out of habit doesn't do the action.
 - **`success`** would mark an action that confirms a good result. No button has this role now.
 
