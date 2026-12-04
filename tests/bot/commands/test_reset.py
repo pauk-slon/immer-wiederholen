@@ -64,7 +64,7 @@ async def test_confirming_reset_clears_schedule_only(
     assert requests[0].text == RU.reset_done
     assert isinstance(requests[0].reply_markup, InlineKeyboardMarkup)
     [[button]] = requests[0].reply_markup.inline_keyboard
-    assert (button.text, button.callback_data) == (RU.btn_continue, NEXT_EXERCISE)
+    assert (button.text, button.callback_data) == (RU.btn_start, NEXT_EXERCISE)
     student_record = await read_student_record(student_id)
     assert student_record["word_schedule"] == {}
     assert student_record["last_exercise"]["is_recall_optional"] is False

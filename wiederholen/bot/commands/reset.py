@@ -73,7 +73,7 @@ async def handle_reset_confirm(
     await end_lesson(state, state_data, message)
     if message is not None:
         await message.edit_text(
-            locale.reset_done, reply_markup=make_next_button(locale.btn_continue)
+            locale.reset_done, reply_markup=make_next_button(locale.btn_start)
         )
         await remember_buttoned_message(state, message)
     await callback.answer()

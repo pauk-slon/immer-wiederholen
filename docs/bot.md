@@ -322,8 +322,9 @@ The Bot API refuses a request with `TelegramRetryAfter` when a bot sends too muc
 The "next" button is the button with the `NEXT_EXERCISE` callback. Its label depends on the place:
 
 - **"Next exercise"** is only where the next exercise is sure to come, for example under the result of an answer.
-- **"Continue"** is where the button can show the waiting exercise again or continue a lesson in the middle. Examples are a reminder, `/progress`, `/language` and the message after the learner saves a setting or cancels `/reset`. Each command that ends with a message has this button. Without it, the conversation stops at a message that has no next step.
-- **"Start"** is after the greeting of a new chat, because the learner has no exercise before it.
+- **"Continue"** is where the button can show the waiting exercise again or continue a lesson in the middle. Examples are `/progress`, `/language` and the message after the learner saves a setting or cancels `/reset`. Each command that ends with a message has this button. Without it, the conversation stops at a message that has no next step.
+- **"Start"** is after the greeting of a new chat and after `/reset`. In both places the learner has nothing to continue.
+- **"Let's study"** is in a reminder. It answers the question of the reminder. The reminder usually comes hours after a finished lesson, so "Continue" would promise something that isn't there.
 
 `make_next_button()` has no default label, so each caller must choose the label.
 
