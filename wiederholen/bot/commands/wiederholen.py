@@ -147,21 +147,17 @@ def _make_reply_keyboard(exercise: Exercise, course: Course) -> ReplyKeyboardMar
     )
 
 
-def make_next_button(locale: Locale, label: str | None = None) -> InlineKeyboardMarkup:
+def make_next_button(label: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
                 InlineKeyboardButton(
-                    text=label or locale.cmd_wiederholen,
+                    text=label,
                     callback_data=NEXT_EXERCISE,
                 )
             ]
         ]
     )
-
-
-def make_continue_button(locale: Locale) -> InlineKeyboardMarkup:
-    return make_next_button(locale, locale.btn_continue)
 
 
 def _make_study_more_button(locale: Locale) -> InlineKeyboardMarkup:
@@ -184,16 +180,13 @@ def _format_nothing_due(tutor: Tutor, language: Language) -> str:
     )
 
 
-def _make_recall_buttons(
-    locale: Locale, label: str, next_label: str | None = None
-) -> InlineKeyboardMarkup:
-    # A row each: two long labels side by side get cut off on a narrow phone
+def _make_recall_buttons(label: str, next_label: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [InlineKeyboardButton(text=label, callback_data=RECALL)],
             [
                 InlineKeyboardButton(
-                    text=next_label or locale.cmd_wiederholen,
+                    text=next_label,
                     callback_data=NEXT_EXERCISE,
                 )
             ],
@@ -316,11 +309,10 @@ async def remove_reply_keyboard(message: Message) -> None:
         logger.warning("Failed to delete the keyboard removal message", exc_info=True)
 
 
-def _get_next_label(finished_lesson: dict | None, language: Language) -> str | None:
+def _get_next_label(finished_lesson: dict | None, language: Language) -> str:
     # After a lesson, the "Next" button starts the next lesson
-    if finished_lesson is None:
-        return None
-    return LOCALES[language].btn_next_lesson
+    locale = LOCALES[language]
+    return locale.cmd_wiederholen if finished_lesson is None else locale.btn_next_lesson
 
 
 async def _start_recall(
@@ -368,7 +360,7 @@ async def _send_recall_prompt(
 
 
 def _make_skip_recall_button(locale: Locale) -> InlineKeyboardMarkup:
-    return make_next_button(locale, locale.btn_recall_skip)
+    return make_next_button(locale.btn_recall_skip)
 
 
 def _render_question(question: str) -> str:
@@ -824,9 +816,9 @@ async def _check_answer(
             # The practice is the only way on. A button says what comes next
             reply_markup = _make_practice_button(locale)
         elif recall_mode == RecallMode.optional:
-            reply_markup = _make_recall_buttons(locale, locale.btn_recall, next_label)
+            reply_markup = _make_recall_buttons(locale.btn_recall, next_label)
         else:
-            reply_markup = make_next_button(locale, next_label)
+            reply_markup = make_next_button(next_label)
         sent = await deliver(
             _AnswerReply(mark.is_correct, result_html, summary, reply_markup)
         )
@@ -1021,7 +1013,7 @@ async def handle_recall(
             message.text,
         ):
             result_html = f"{locale.correct_mark} {locale.correct}"
-            reply_markup = make_next_button(locale, next_label)
+            reply_markup = make_next_button(next_label)
         else:
             result_html = _format_wrong(
                 locale,
@@ -1030,9 +1022,7 @@ async def handle_recall(
                 [shown_recall.answer[0]],
                 ignore_punctuation=True,
             )
-            reply_markup = _make_recall_buttons(
-                locale, locale.btn_recall_retry, next_label
-            )
+            reply_markup = _make_recall_buttons(locale.btn_recall_retry, next_label)
         sent = await message.answer(
             result_html, reply_markup=reply_markup, parse_mode="HTML"
         )

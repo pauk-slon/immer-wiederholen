@@ -5,7 +5,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import ContentType, Message
 from opentelemetry import trace
 
-from wiederholen.bot.commands.wiederholen import make_continue_button
+from wiederholen.bot.commands.wiederholen import make_next_button
 from wiederholen.bot.l10n import LOCALES, get_language
 from wiederholen.bot.pending_buttons import (
     clear_stale_buttons,
@@ -36,6 +36,6 @@ async def reply_to_an_unexpected_message(message: Message, state: FSMContext) ->
     await clear_stale_buttons(message.bot, message.chat.id, state)
     locale = LOCALES[get_language(await state.get_data())]
     sent = await message.answer(
-        locale.unexpected_message, reply_markup=make_continue_button(locale)
+        locale.unexpected_message, reply_markup=make_next_button(locale.btn_continue)
     )
     await remember_buttoned_message(state, sent)

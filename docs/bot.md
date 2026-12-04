@@ -319,9 +319,9 @@ The Bot API refuses a request with `TelegramRetryAfter` when a bot sends too muc
 
 ## Button labels and layout
 
-The "Next exercise" label is only under the result of an answer, because only there the next exercise is sure to come. In other places, the same button can show the waiting exercise again, or continue a lesson in the middle. These places are the reminder, the reply to an [other message](#other-messages), `/progress`, the end of `/topics`, `/lesson`, `/reminders` and `/reset`, and `/start` in a chat that the learner already uses. There the button says "Continue". After the greeting of a new chat, it says "Start", because the learner has no exercise before it.
+A button says "Next exercise" only where the next exercise is sure to come, for example under the result of an answer. In other places, such as a reminder or the end of a setting, the same button can show the waiting exercise again or continue a lesson in the middle. There the button says "Continue". After the greeting of a new chat, it says "Start", because the learner has no exercise before it. `make_next_button()` has no default label, so each place chooses its label.
 
-After `/reset`, both the confirmation and the cancellation have the "Continue" button. Without it, a cancellation would end with a message that has no next step.
+A setting or a command that ends with a message also offers "Continue", also after a cancelled `/reset`. Without it, the conversation stops at a message that has no next step.
 
 A message with an optional recall has its two buttons in two rows, not side by side. In Russian, both labels are long. On a narrow phone, Telegram cuts off a label that doesn't fit into half a row.
 

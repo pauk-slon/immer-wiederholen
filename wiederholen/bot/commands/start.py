@@ -92,7 +92,7 @@ async def command_start(
     sent = await message.answer(
         text,
         reply_markup=make_next_button(
-            locale, locale.btn_continue if data else locale.btn_start
+            locale.btn_continue if data else locale.btn_start
         ),
     )
     await remember_buttoned_message(state, sent)

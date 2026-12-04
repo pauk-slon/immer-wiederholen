@@ -11,7 +11,7 @@ from aiogram.types import (
 )
 
 from wiederholen.bot.button_styles import RECOMMENDED
-from wiederholen.bot.commands.wiederholen import make_continue_button
+from wiederholen.bot.commands.wiederholen import make_next_button
 from wiederholen.bot.l10n import LOCALES, Locale, get_language
 from wiederholen.bot.pending_buttons import (
     clear_stale_buttons,
@@ -119,7 +119,7 @@ async def handle_topics_done(
     )
     if isinstance(callback.message, Message):
         await callback.message.edit_text(
-            summary, reply_markup=make_continue_button(locale)
+            summary, reply_markup=make_next_button(locale.btn_continue)
         )
         await remember_buttoned_message(state, callback.message)
     await callback.answer()

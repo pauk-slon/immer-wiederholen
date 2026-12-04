@@ -3,7 +3,7 @@ from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
 
-from wiederholen.bot.commands.wiederholen import make_continue_button
+from wiederholen.bot.commands.wiederholen import make_next_button
 from wiederholen.bot.l10n import LOCALES, append_streak_line, format_count, get_language
 from wiederholen.bot.pending_buttons import (
     clear_stale_buttons,
@@ -54,6 +54,6 @@ async def command_progress(
     )
     sent = await message.answer(
         append_streak_line(text, streak, language, locale.streak_text),
-        reply_markup=make_continue_button(locale),
+        reply_markup=make_next_button(locale.btn_continue),
     )
     await remember_buttoned_message(state, sent)
