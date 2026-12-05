@@ -14,7 +14,7 @@ Each command has its own module under [`wiederholen/bot/commands/`](https://gith
 | `/topics` | `topics` | lets the learner choose the topic groups to practice (see [Topic selection](#topic-selection)) |
 | `/lesson` | `lesson` | lets the learner choose the size of a lesson (see [The /lesson setting](#the-lesson-setting)) |
 | `/reminders` | `reminders` | lets the learner choose how long after the last session the bot sends a reminder (see [Reminders](#reminders)) |
-| `/language` | `language` | shows a menu of the languages (see [The /language setting](#the-language-setting)) |
+| `/language` | `language` | lets the learner choose the language to learn in (see [The /language setting](#the-language-setting)) |
 | `/reset` | `reset` | after a confirmation, deletes the learner's schedule and today's answer counts and ends the current lesson. The streak stays |
 
 `lesson_recall` has no command. It handles the [lesson recall](#lesson-recall) after a lesson.
@@ -230,9 +230,13 @@ The settings are lasting chat state (see [Storage and identity](storage.md#chat-
 
 ### The /language setting
 
-`/language` shows one button per language, and the current language has a mark. Each button has the name of its language in this language, so a learner who doesn't read the current language still finds the correct button. Earlier, `/language` switched between Russian and English. A switch isn't a clear choice, because a second `/language` gives the first language again, and it doesn't work with a third language.
+`/language` shows one button per language, and the current language has a mark. Each button has the name of its language in that language itself, so a learner who doesn't read the current language still finds the correct button. It is a menu, not a switch. A second switch gives the first language again, so a switch isn't a clear choice, and it doesn't work with a third language.
 
-A tap calls `choose_language()` in `language_settings.py`. It stores the language and `language_settled`, with the value `True`. `language_settled` means that the learner chose the language, so the bot must not offer another one (see [#438](https://github.com/pauk-slon/immer-wiederholen/issues/438), the delayed offer of the app language). A choice of the current language sets it too. After `/start`, only `choose_language()` changes the language of a chat. A callback with a language that the bot doesn't have changes nothing. A second tap on the same menu, before the first edit reaches the client, stores the same language again and ignores Telegram's "message is not modified" error.
+A tap calls `choose_language()` in [`language_settings.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/language_settings.py). It stores the language and `language_settled`, with the value `True`. `language_settled` means that the learner chose the language. A choice of the current language sets it too. The offers of the app language that are planned in [#437](https://github.com/pauk-slon/immer-wiederholen/issues/437) and [#438](https://github.com/pauk-slon/immer-wiederholen/issues/438) will read it, so that the bot doesn't offer another language to a learner who chose one.
+
+**After `/start`, only `choose_language()` changes the language of a chat.** So every choice of a language sets `language_settled`.
+
+A callback with a language that the bot doesn't have changes nothing.
 
 ### The language of a new chat
 
@@ -241,7 +245,7 @@ A new chat is a chat that has no FSM data yet. `/start` sets the language only i
 - **A link with a language,** such as `t.me/<bot>?start=en`, sets this language.
 - **Without such a link,** the chat gets the app language, the language of the learner's Telegram app (`language_code` of the sender), if the bot has it. Otherwise it gets `NEW_CHAT_LANGUAGE`, English.
 
-The bot stores the language at once. `/start` never changes the language of a chat that the learner already uses. Only the `/language` menu does. A Russian-speaking learner who taps a link on an English page must not get English without a warning.
+The bot stores the language at once. `/start` never changes the language of a chat that the learner already uses. Only the `/language` menu does (see [The /language setting](#the-language-setting)). A Russian-speaking learner who taps a link on an English page must not get English without a warning.
 
 A link has a language only where the learner chose it. A link on a page of the landing site carries the language of the page. The links in the README and in the docs have no language, so the learner gets the app language. The docs are in English, but that isn't the choice of the learner.
 
