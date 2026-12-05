@@ -1,6 +1,10 @@
+from unittest.mock import AsyncMock
+
+import pytest
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.fsm.context import FSMContext
 from aiogram.methods import AnswerCallbackQuery, EditMessageReplyMarkup, EditMessageText
-from aiogram.types import InlineKeyboardMarkup
+from aiogram.types import InlineKeyboardMarkup, Message
 
 from tests.plugins.aiogram import FeedCallbackQuery, FeedMessage
 from tests.plugins.curriculum import make_exercise
@@ -123,3 +127,45 @@ async def test_clears_a_stale_button_left_from_wiederholen(
     assert edits[0].message_id == 77
     # The menu's own buttons replace the stale one
     assert (await state.get_data())["last_buttoned_message_id"] == 1000
+
+
+async def test_a_second_tap_on_the_same_menu_is_answered(
+    state: FSMContext,
+    feed_callback_query: FeedCallbackQuery,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        Message,
+        "edit_text",
+        AsyncMock(
+            side_effect=TelegramBadRequest(
+                method=EditMessageText(text=EN.language_set),
+                message="Bad Request: message is not modified",
+            )
+        ),
+    )
+
+    requests = await feed_callback_query(f"{SET_LANGUAGE_PREFIX}en")
+
+    data = await state.get_data()
+    assert (data["language"], data["language_settled"]) == ("en", True)
+    assert [type(r) for r in requests] == [AnswerCallbackQuery]
+
+
+async def test_other_edit_errors_still_raise(
+    feed_callback_query: FeedCallbackQuery,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        Message,
+        "edit_text",
+        AsyncMock(
+            side_effect=TelegramBadRequest(
+                method=EditMessageText(text=EN.language_set),
+                message="Bad Request: message to edit not found",
+            )
+        ),
+    )
+
+    with pytest.raises(TelegramBadRequest):
+        await feed_callback_query(f"{SET_LANGUAGE_PREFIX}en")

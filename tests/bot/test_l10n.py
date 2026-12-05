@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from wiederholen.bot.l10n import (
+    LANGUAGE_NAMES,
     LOCALES,
     RU,
     append_streak_line,
@@ -10,7 +11,7 @@ from wiederholen.bot.l10n import (
     format_score,
     format_wait,
 )
-from wiederholen.school import Language, Streak
+from wiederholen.school import LANGUAGES, Language, Streak
 
 
 @pytest.mark.parametrize(
@@ -156,3 +157,7 @@ def test_format_wait_rounds_up(
     seconds: float, language: Language, expected: str
 ) -> None:
     assert format_wait(seconds, language) == expected
+
+
+def test_every_language_has_a_locale_and_a_name() -> None:
+    assert set(LOCALES) == set(LANGUAGE_NAMES) == LANGUAGES

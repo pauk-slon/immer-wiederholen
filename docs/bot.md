@@ -232,7 +232,7 @@ The settings are lasting chat state (see [Storage and identity](storage.md#chat-
 
 `/language` shows one button per language, and the current language has a mark. Each button has the name of its language in this language, so a learner who doesn't read the current language still finds the correct button. Earlier, `/language` switched between Russian and English. A switch isn't a clear choice, because a second `/language` gives the first language again, and it doesn't work with a third language.
 
-A tap calls `choose_language()` in `language_settings.py`. It stores the language and `language_settled`, with the value `True`. `language_settled` means that the learner chose the language, so the bot must not offer another one. A choice of the current language sets it too. After `/start`, only `choose_language()` changes the language of a chat. A callback with a language that the bot doesn't have changes nothing.
+A tap calls `choose_language()` in `language_settings.py`. It stores the language and `language_settled`, with the value `True`. `language_settled` means that the learner chose the language, so the bot must not offer another one (see [#438](https://github.com/pauk-slon/immer-wiederholen/issues/438), the delayed offer of the app language). A choice of the current language sets it too. After `/start`, only `choose_language()` changes the language of a chat. A callback with a language that the bot doesn't have changes nothing. A second tap on the same menu, before the first edit reaches the client, stores the same language again and ignores Telegram's "message is not modified" error.
 
 ### The language of a new chat
 

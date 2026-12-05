@@ -1,6 +1,7 @@
 from typing import Final
 
 from aiogram import F, Router
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 from aiogram.types import (
@@ -61,8 +62,16 @@ async def handle_set_language(callback: CallbackQuery, state: FSMContext) -> Non
     await choose_language(state, language)
     locale = LOCALES[language]
     if isinstance(callback.message, Message):
-        await callback.message.edit_text(
-            locale.language_set, reply_markup=make_next_button(locale.btn_continue)
-        )
-        await remember_buttoned_message(state, callback.message)
+        try:
+            await callback.message.edit_text(
+                locale.language_set,
+                reply_markup=make_next_button(locale.btn_continue),
+            )
+        except TelegramBadRequest as error:
+            # A second tap on the same menu, before the first edit reached
+            # the client, asks for the same text again
+            if "message is not modified" not in error.message:
+                raise
+        else:
+            await remember_buttoned_message(state, callback.message)
     await callback.answer()
