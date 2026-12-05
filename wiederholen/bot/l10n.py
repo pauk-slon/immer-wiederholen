@@ -155,6 +155,8 @@ class Locale:
     grammar_class_hint: str
     language_prompt: str
     language_set: str
+    language_offer: str
+    btn_language_offer: str
     lesson_recall_summary: str
     lesson_recall_sentence: str
     btn_lesson_recall_skip: str
@@ -252,6 +254,8 @@ RU: Final = Locale(
     grammar_class_hint="Так же, как у {word}",
     language_prompt="🌐 На каком языке заниматься?",
     language_set="🌐 Вы занимаетесь на русском",
+    language_offer="🌐 Ваш Telegram на русском. Перейти на русский?",
+    btn_language_offer="Перейти на русский",
     lesson_recall_summary="🏁 {score} верно",
     lesson_recall_sentence="{position}/{size} ✍️ Переведите:\n{text}",
     btn_lesson_recall_skip="Пропустить",
@@ -337,6 +341,8 @@ EN: Final = Locale(
     grammar_class_hint="Same as for {word}",
     language_prompt="🌐 Which language do you want to learn in?",
     language_set="🌐 You're learning in English",
+    language_offer="🌐 Your Telegram is in English. Switch to English?",
+    btn_language_offer="Switch to English",
     lesson_recall_summary="🏁 {score} correct",
     lesson_recall_sentence="{position}/{size} ✍️ Translate:\n{text}",
     btn_lesson_recall_skip="Skip",
