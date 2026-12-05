@@ -1,9 +1,15 @@
 from datetime import UTC, datetime
+from typing import Final
 
-from aiogram import Router
+from aiogram import F, Router
 from aiogram.filters import Command, CommandObject
 from aiogram.fsm.context import FSMContext
-from aiogram.types import Message, User
+from aiogram.types import (
+    CallbackQuery,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    Message,
+)
 from opentelemetry import trace
 
 from wiederholen.bot.commands.topics import describe_selected_groups
@@ -13,15 +19,23 @@ from wiederholen.bot.l10n import (
     NEW_CHAT_LANGUAGE,
     get_language,
 )
+from wiederholen.bot.language_settings import (
+    choose_language,
+    get_app_language,
+    get_language_to_offer,
+)
 from wiederholen.bot.onboarding import record_onboarding
 from wiederholen.bot.pending_buttons import (
     clear_stale_buttons,
+    edit_buttoned_message,
     remember_buttoned_message,
 )
-from wiederholen.bot.topic_selection import to_stored_selection
+from wiederholen.bot.topic_selection import get_selected_groups, to_stored_selection
 from wiederholen.school import LANGUAGES, Course, Language
 
 router = Router()
+
+OFFERED_LANGUAGE_PREFIX: Final = "__start_language__:"
 
 
 def _parse_payload(
@@ -40,12 +54,31 @@ def _parse_payload(
     ]
 
 
-def _new_chat_language(user: User | None) -> Language:
-    # Only the part before the first "-", so that the rest of the tag, such as
-    # "-br" in "pt-br", can't turn a known language into an unknown one
-    code = user.language_code if user is not None else None
-    primary = (code or "").split("-")[0].lower()
-    return primary if primary in LANGUAGES else NEW_CHAT_LANGUAGE
+def _make_greeting_text(
+    language: Language,
+    groups: list[str],
+    course: Course,
+    greeting: dict[Language, str] | None,
+) -> str:
+    locale = LOCALES[language]
+    text = greeting[language] if greeting else locale.start
+    if groups:
+        text += (
+            f"\n\n{describe_selected_groups(course, groups, language)}"
+            f"\n{locale.topics_change_hint}"
+        )
+    return text
+
+
+def _add_language_offer(
+    markup: InlineKeyboardMarkup, offered: Language
+) -> InlineKeyboardMarkup:
+    # No style, because the step is optional
+    button = InlineKeyboardButton(
+        text=LOCALES[offered].btn_language_offer,
+        callback_data=f"{OFFERED_LANGUAGE_PREFIX}{offered}",
+    )
+    return InlineKeyboardMarkup(inline_keyboard=[*markup.inline_keyboard, [button]])
 
 
 @router.message(Command("start"))
@@ -66,19 +99,23 @@ async def command_start(
     # language (#282, ADR 0029). A missing "language" key isn't enough to
     # tell: a learner who never ran /language uses the default without
     # storing it. A new chat without a link gets the language of the
-    # learner's Telegram app (docs/bot.md, "The language of a new chat").
+    # learner's Telegram app. A link in another language gets an offer of
+    # the app language (docs/bot.md, "The language of a new chat").
     data = await state.get_data()
     span = trace.get_current_span()
     span.set_attribute("telegram.start.new_chat", not data)
     parsed = None if data else _parse_payload(command.args, course)
+    offered = None
     if data:
         language, groups = get_language(data), []
     else:
         if parsed is None:
-            language, groups = _new_chat_language(message.from_user), []
+            app_language = get_app_language(message.from_user)
+            language, groups = app_language or NEW_CHAT_LANGUAGE, []
         else:
             language, groups = parsed
             span.set_attribute("telegram.start.language", language)
+            offered = get_language_to_offer(message.from_user, language)
         new_chat_data = {
             "language": language,
             **record_onboarding(datetime.now(UTC)),
@@ -90,16 +127,37 @@ async def command_start(
         await state.update_data(new_chat_data)
     await clear_stale_buttons(message.bot, message.chat.id, state)
     locale = LOCALES[language]
-    text = greeting[language] if greeting else locale.start
-    if groups:
-        text += (
-            f"\n\n{describe_selected_groups(course, groups, language)}"
-            f"\n{locale.topics_change_hint}"
-        )
-    sent = await message.answer(
-        text,
-        reply_markup=make_next_button(
-            locale.btn_continue if data else locale.btn_start
-        ),
-    )
+    text = _make_greeting_text(language, groups, course, greeting)
+    markup = make_next_button(locale.btn_continue if data else locale.btn_start)
+    if offered is not None:
+        span.set_attribute("telegram.start.language_offer", offered)
+        text += f"\n\n{LOCALES[offered].language_offer}"
+        markup = _add_language_offer(markup, offered)
+    sent = await message.answer(text, reply_markup=markup)
     await remember_buttoned_message(state, sent)
+
+
+@router.callback_query(F.data.startswith(OFFERED_LANGUAGE_PREFIX))
+async def handle_offered_language(
+    callback: CallbackQuery,
+    state: FSMContext,
+    course: Course,
+    greeting: dict[Language, str] | None = None,
+) -> None:
+    # The greeting again, in the new language, so that the learner doesn't
+    # lose it
+    assert callback.data is not None
+    language = callback.data.removeprefix(OFFERED_LANGUAGE_PREFIX)
+    if language not in LANGUAGES:
+        await callback.answer()
+        return
+    await choose_language(state, language)
+    if isinstance(callback.message, Message):
+        groups = get_selected_groups(await state.get_data(), course)
+        await edit_buttoned_message(
+            callback.message,
+            state,
+            _make_greeting_text(language, groups, course, greeting),
+            make_next_button(LOCALES[language].btn_start),
+        )
+    await callback.answer()
