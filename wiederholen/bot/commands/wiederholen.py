@@ -102,6 +102,7 @@ class UserState(StatesGroup):
 _LASTING_CHAT_STATE_KEYS: Final = (
     "language",
     LANGUAGE_SETTLED,
+    "boarded_at",
     "topic_groups",
     "remind_after_hours",
     "lesson_size",
