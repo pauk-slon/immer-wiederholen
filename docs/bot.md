@@ -8,7 +8,7 @@ Each command has its own module under [`wiederholen/bot/commands/`](https://gith
 
 | Command | Module | What it does |
 |---|---|---|
-| `/start` | `start` | greets the learner with the `greeting` of the course's `bot.yaml`, or with a greeting of its own (see [Course format](course-format.md#botyaml)). In a new chat, it also sets the language (see [The language of a new chat](#the-language-of-a-new-chat)) and the topic groups of a link (see [Topic groups from a link](#topic-groups-from-a-link)) |
+| `/start` | `start` | greets the learner with the `greeting` of the course's `bot.yaml`, or with a greeting of its own (see [Course format](course-format.md#botyaml)). In a new chat, it also does the onboarding, which sets the language, the topic groups of a link and `boarded_at` (see [Onboarding](#onboarding)) |
 | `/wiederholen` | `wiederholen` | shows the next exercise, or the current one again if it has no answer yet. The same module handles answers, recalls and the "next" and "study more" buttons |
 | `/progress` | `progress` | shows today's counts (due, new, answered), how many words the learner is learning or has mastered and, if there is one, the streak (see [Repetition schedule](repetition-schedule.md)) |
 | `/topics` | `topics` | lets the learner choose the topic groups to practice (see [Topic selection](#topic-selection)) |
@@ -238,9 +238,25 @@ A tap calls `choose_language()` in [`language_settings.py`](https://github.com/p
 
 A callback with a language that the bot doesn't have changes nothing.
 
+### Onboarding
+
+A new chat is a chat that has no FSM data yet. A `/start` in a new chat is its onboarding, with a link or without one. It does three things:
+
+- It sets the language (see [The language of a new chat](#the-language-of-a-new-chat)).
+- It selects the topic groups of a link (see [Topic groups from a link](#topic-groups-from-a-link)).
+- It stores `boarded_at`, the time in UTC as ISO 8601. [`onboarding.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/onboarding.py) writes and reads the key. The delayed offer of the app language that is planned in [#438](https://github.com/pauk-slon/immer-wiederholen/issues/438) will count days from `boarded_at`.
+
+A `/start` in a chat that the learner already uses isn't an onboarding and changes none of these. So `boarded_at` keeps the date when the learner came to the bot.
+
+A missing `language` key isn't enough to find a new chat. An older chat can have no stored language. Such a chat uses `DEFAULT_LANGUAGE`, Russian.
+
+Empty FSM data also doesn't always mean a new chat. When an exercise ends, the bot keeps only the lasting chat state. So a chat that never stored a lasting key, for example a chat that never stored its language, has empty FSM data after an exercise. The bot can't tell such a chat from a new chat, so its next `/start` is an onboarding. Such chats are very rare.
+
+Older chats have no `boarded_at`. The bot doesn't fill it in later, for example from the earliest `introduced_at`, because such a date is only approximate.
+
 ### The language of a new chat
 
-A new chat is a chat that has no FSM data yet. `/start` sets the language only in a new chat:
+In a new chat (see [Onboarding](#onboarding)), `/start` sets the language:
 
 - **A link with a language,** such as `t.me/<bot>?start=en`, sets this language.
 - **Without such a link,** the chat gets the app language, the language of the learner's Telegram app (`language_code` of the sender), if the bot has it. Otherwise it gets `NEW_CHAT_LANGUAGE`, English.
@@ -249,15 +265,7 @@ The bot stores the language at once. `/start` never changes the language of a ch
 
 A link has a language only where the learner chose it. A link on a page of the landing site carries the language of the page. The links in the README and in the docs have no language, so the learner gets the app language. The docs are in English, but that isn't the choice of the learner.
 
-A missing `language` key isn't enough to find a new chat. An older chat can have no stored language. Such a chat uses `DEFAULT_LANGUAGE`, Russian.
-
 A learner who doesn't read Russian can't understand a Russian greeting and has no reason to stay. So a new chat gets English for an app language that the bot doesn't have, and the bot sets its English menu and descriptions as the default for these app languages (see [Configuration](configuration.md#what-the-bot-changes-in-its-telegram-profile)). `telegram.user.language_code` records the app language on the spans of messages, buttons, widget queries and chat member changes (see [Tracing](tracing.md#what-gets-traced)).
-
-### Onboarding
-
-The first `/start` of a new chat is its onboarding, with a link or without one. `/start` then also stores `boarded_at`, the time in UTC as ISO 8601. [`onboarding.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/onboarding.py) writes and reads the key. A `/start` in a chat that the learner already uses isn't an onboarding and doesn't set `boarded_at`, so the key keeps the date when the learner came to the bot. The delayed offer of the app language that is planned in [#438](https://github.com/pauk-slon/immer-wiederholen/issues/438) will count days from `boarded_at`.
-
-Older chats have no `boarded_at`. The bot doesn't fill it in later, for example from the earliest `introduced_at`, because such a date is only approximate. An older chat with empty FSM data is the exception. A chat that never stored a lasting key, for example its language, has empty FSM data after an exercise. The bot can't tell such a chat from a new chat (see [The language of a new chat](#the-language-of-a-new-chat)), so its next `/start` sets `boarded_at`. Such chats are very rare.
 
 ### Topic selection
 
@@ -278,7 +286,7 @@ The daily limit on new words counts all topics, selected or not.
 
 The landing site links to the bot from each grammar page, so that the learner continues with the topics of the page (see [#345](https://github.com/pauk-slon/immer-wiederholen/issues/345) and [ADR 0029](adr/0029-start-payload-selects-topic-groups.md)). The payload of the link is the language, then group ids, separated by `-`. For example, `t.me/<bot>?start=ru-verb_government-prepositions` selects two groups.
 
-`/start` applies the payload only to a new chat, as with the language (see [The language of a new chat](#the-language-of-a-new-chat)). It saves the groups as `topic_groups`, so `/topics` shows them and the learner can change them. The bot skips a group id that the course doesn't have. If the course has none of the groups, the learner gets a usual start in the language of the link. A payload without a known language at the start gives a usual start.
+`/start` applies the payload only to a new chat (see [Onboarding](#onboarding)). It saves the groups as `topic_groups`, so `/topics` shows them and the learner can change them. The bot skips a group id that the course doesn't have. If the course has none of the groups, the learner gets a usual start in the language of the link. A payload without a known language at the start gives a usual start.
 
 After groups from a link, the greeting also shows the selected groups and points to `/topics`. Without these lines, a learner could think that the bot has no other exercises.
 
