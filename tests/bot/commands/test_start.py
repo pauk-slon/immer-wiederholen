@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 import pytest
 from aiogram.fsm.context import FSMContext
 from aiogram.methods import EditMessageReplyMarkup, SendMessage
@@ -6,7 +8,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 
 from tests.plugins.aiogram import FeedCallbackQuery, FeedMessage
 from tests.plugins.curriculum import make_exercise
-from wiederholen.bot.commands.wiederholen import NEXT_EXERCISE
+from wiederholen.bot.commands.wiederholen import NEXT_EXERCISE, UserState
 from wiederholen.bot.l10n import EN, LOCALES, RU
 from wiederholen.school import Course, Language
 from wiederholen.school.curriculum import TopicGroup
@@ -381,3 +383,52 @@ async def test_link_without_a_known_language_gets_the_language_of_the_app(
 
     assert requests[0].text == EN.start
     assert (await state.get_data())["language"] == "en"
+
+
+@pytest.mark.parametrize("payload", [None, "en", "en-cases"])
+async def test_new_chat_records_its_onboarding(
+    state: FSMContext, feed_message: FeedMessage, payload: str | None
+) -> None:
+    before = datetime.now(UTC)
+
+    await feed_message(
+        "/start" if payload is None else f"/start {payload}", course=_course()
+    )
+
+    boarded_at = datetime.fromisoformat((await state.get_data())["boarded_at"])
+    assert before <= boarded_at <= datetime.now(UTC)
+
+
+async def test_existing_chat_gets_no_onboarding(
+    state: FSMContext, feed_message: FeedMessage
+) -> None:
+    await state.update_data(language="ru")
+
+    await feed_message("/start en-cases", course=_course())
+
+    assert "boarded_at" not in await state.get_data()
+
+
+async def test_a_second_start_keeps_the_onboarding(
+    state: FSMContext, feed_message: FeedMessage
+) -> None:
+    await feed_message("/start", course=_course())
+    boarded_at = (await state.get_data())["boarded_at"]
+
+    await feed_message("/start", course=_course())
+
+    assert (await state.get_data())["boarded_at"] == boarded_at
+
+
+async def test_onboarding_survives_answering_an_exercise(
+    state: FSMContext, feed_message: FeedMessage
+) -> None:
+    exercise = make_exercise(recalls=False)
+    await feed_message("/start", course=Course([exercise]))
+    boarded_at = (await state.get_data())["boarded_at"]
+    await state.set_state(UserState.answering)
+    await state.update_data(shown_exercise=exercise.to_dict())
+
+    await feed_message(exercise.answer[0], course=Course([exercise]))
+
+    assert (await state.get_data())["boarded_at"] == boarded_at

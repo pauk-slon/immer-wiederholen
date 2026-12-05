@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 from aiogram import Router
 from aiogram.filters import Command, CommandObject
 from aiogram.fsm.context import FSMContext
@@ -11,6 +13,7 @@ from wiederholen.bot.l10n import (
     NEW_CHAT_LANGUAGE,
     get_language,
 )
+from wiederholen.bot.onboarding import record_onboarding
 from wiederholen.bot.pending_buttons import (
     clear_stale_buttons,
     remember_buttoned_message,
@@ -70,20 +73,21 @@ async def command_start(
     parsed = None if data else _parse_payload(command.args, course)
     if data:
         language, groups = get_language(data), []
-    elif parsed is None:
-        language, groups = _new_chat_language(message.from_user), []
-        await state.update_data(language=language)
     else:
-        language, groups = parsed
-        span.set_attribute("telegram.start.language", language)
+        if parsed is None:
+            language, groups = _new_chat_language(message.from_user), []
+        else:
+            language, groups = parsed
+            span.set_attribute("telegram.start.language", language)
+        new_chat_data = {
+            "language": language,
+            **record_onboarding(datetime.now(UTC)),
+        }
         if groups:
-            await state.update_data(
-                language=language, topic_groups=to_stored_selection(groups, course)
-            )
+            new_chat_data["topic_groups"] = to_stored_selection(groups, course)
             # Only ids that the course has, never text from the link itself
             span.set_attribute("telegram.start.topic_groups", groups)
-        else:
-            await state.update_data(language=language)
+        await state.update_data(new_chat_data)
     await clear_stale_buttons(message.bot, message.chat.id, state)
     locale = LOCALES[language]
     text = greeting[language] if greeting else locale.start
