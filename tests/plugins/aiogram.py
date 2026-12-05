@@ -142,8 +142,16 @@ def feed_widget_query(
     feed_raw_update: FeedRawUpdate,
     widget_query_factory: WidgetQueryFactory,
 ) -> FeedWidgetQuery:
-    async def factory(data: str, *, message_id: int, **kwargs) -> list[Any]:
-        raw_update = widget_query_factory(data, message_id=message_id)
+    async def factory(
+        data: str,
+        *,
+        message_id: int,
+        language_code: str | None = None,
+        **kwargs,
+    ) -> list[Any]:
+        raw_update = widget_query_factory(
+            data, message_id=message_id, language_code=language_code
+        )
         return await feed_raw_update(raw_update, **kwargs)
 
     return factory

@@ -1,7 +1,12 @@
+from datetime import UTC, datetime, timedelta
+
 import pytest
 from aiogram.types import User
 
-from wiederholen.bot.language_settings import get_language_to_offer
+from wiederholen.bot.language_settings import (
+    get_delayed_language_offer,
+    get_language_to_offer,
+)
 from wiederholen.school import Language
 
 
@@ -28,3 +33,14 @@ def test_offers_the_app_language_when_it_differs(
 
 def test_offers_nothing_without_a_user() -> None:
     assert get_language_to_offer(None, "en") is None
+
+
+def test_delayed_offer_counts_from_boarded_at() -> None:
+    now = datetime.now(UTC)
+    data = {"language": "ru", "boarded_at": (now - timedelta(days=3)).isoformat()}
+
+    assert get_delayed_language_offer(data, _user("en"), now) == "en"
+    assert (
+        get_delayed_language_offer(data, _user("en"), now - timedelta(seconds=1))
+        is None
+    )

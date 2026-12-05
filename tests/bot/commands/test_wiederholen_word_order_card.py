@@ -1,4 +1,5 @@
 import json
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock
 
 import pytest
@@ -20,7 +21,7 @@ from tests.plugins.curriculum import make_exercise
 from tests.plugins.student_record_book import IntroducePairs
 from wiederholen.bot.commands.wiederholen import NEXT_EXERCISE, UserState
 from wiederholen.bot.feature_flags import WORD_ORDER_CARDS_FLAG
-from wiederholen.bot.l10n import RU
+from wiederholen.bot.l10n import EN, RU
 from wiederholen.school import Course, Exercise
 
 _EXERCISE = make_exercise(
@@ -268,6 +269,9 @@ async def test_a_lesson_of_cards_ends_with_the_summary(
     )
     course = Course([with_long_explanation(_EXERCISE), with_long_explanation(second)])
     flags = _flags(chat_id)
+    # The delayed offer of the app language comes with the summary of a card
+    boarded_at = datetime.now(UTC) - timedelta(days=3)
+    await state.update_data(language="ru", boarded_at=boarded_at.isoformat())
 
     async def answer_the_card() -> list:
         data = await state.get_data()
@@ -277,6 +281,7 @@ async def test_a_lesson_of_cards_ends_with_the_summary(
         return await feed_widget_query(
             _order(card["tiles"], word_bank),
             message_id=card["message_id"],
+            language_code="en",
             course=course,
             feature_flags=flags,
         )
@@ -293,6 +298,8 @@ async def test_a_lesson_of_cards_ends_with_the_summary(
     assert isinstance(summary, SendMessage)
     assert isinstance(summary.reply_markup, InlineKeyboardMarkup)
     assert summary.text != explanation.text
+    assert summary.text.endswith(f"\n\n{EN.language_offer}: /language")
+    assert (await state.get_data())["language_settled"] is True
 
 
 async def test_a_required_recall_follows_a_card_without_buttons(

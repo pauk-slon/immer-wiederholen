@@ -232,7 +232,7 @@ The settings are lasting chat state (see [Storage and identity](storage.md#chat-
 
 `/language` shows one button per language, and the current language has a mark. Each button has the name of its language in that language itself, so a learner who doesn't read the current language still finds the correct button. It is a menu, not a switch. A second switch gives the first language again, so a switch isn't a clear choice, and it doesn't work with a third language.
 
-A tap calls `choose_language()` in [`language_settings.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/language_settings.py). It stores the language and `language_settled`, with the value `True`. `language_settled` means that the learner chose the language. A choice of the current language sets it too. The delayed offer of the app language that is planned in [#438](https://github.com/pauk-slon/immer-wiederholen/issues/438) will read it, so that the bot doesn't offer another language to a learner who chose one. The offer in `/start` also chooses the language with `choose_language()` (see [The offer of the app language](#the-offer-of-the-app-language)).
+A tap calls `choose_language()` in [`language_settings.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/language_settings.py). It stores the language and `language_settled`, with the value `True`. `language_settled` means that the bot offers no other language. Every choice sets it, also a choice of the current language. The offer in `/start` also chooses the language with `choose_language()` (see [The offer in /start](#the-offer-in-start)). The delayed offer reads `language_settled`, so that the bot doesn't offer another language to a learner who chose one. The delayed offer also sets it (see [The delayed offer](#the-delayed-offer)).
 
 **After `/start`, only `choose_language()` changes the language of a chat.** So every choice of a language sets `language_settled`.
 
@@ -244,7 +244,7 @@ A new chat is a chat that has no FSM data yet. A `/start` in a new chat is its o
 
 - It sets the language (see [The language of a new chat](#the-language-of-a-new-chat)).
 - It selects the topic groups of a link (see [Topic groups from a link](#topic-groups-from-a-link)).
-- It stores `boarded_at`, the time in UTC as ISO 8601. [`onboarding.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/onboarding.py) writes and reads the key. The delayed offer of the app language that is planned in [#438](https://github.com/pauk-slon/immer-wiederholen/issues/438) will count days from `boarded_at`.
+- It stores `boarded_at`, the time in UTC as ISO 8601. [`onboarding.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/onboarding.py) writes and reads the key. The delayed offer of the app language counts days from `boarded_at` (see [The delayed offer](#the-delayed-offer)).
 
 A `/start` in a chat that the learner already uses isn't an onboarding and changes none of these. So `boarded_at` keeps the date when the learner came to the bot.
 
@@ -261,19 +261,39 @@ In a new chat (see [Onboarding](#onboarding)), `/start` sets the language:
 - **A link with a language,** such as `t.me/<bot>?start=en`, sets this language.
 - **Without such a link,** the chat gets the app language, the language of the learner's Telegram app (`language_code` of the sender), if the bot has it. Otherwise it gets `NEW_CHAT_LANGUAGE`, English.
 
-The bot stores the language at once. `/start` never changes the language of a chat that the learner already uses. Only `choose_language()` does, from the `/language` menu (see [The /language setting](#the-language-setting)) or from the offer of the app language (see [The offer of the app language](#the-offer-of-the-app-language)). A Russian-speaking learner who taps a link on an English page must not get English without a warning.
+The bot stores the language at once. `/start` never changes the language of a chat that the learner already uses. Only `choose_language()` does, from the `/language` menu (see [The /language setting](#the-language-setting)) or from the offer of the app language (see [The offer in /start](#the-offer-in-start)). A Russian-speaking learner who taps a link on an English page must not get English without a warning.
 
 A link has a language only where the learner chose it. A link on a page of the landing site carries the language of the page. The links in the README and in the docs have no language, so the learner gets the app language. The docs are in English, but that isn't the choice of the learner.
 
 A learner who doesn't read Russian can't understand a Russian greeting and has no reason to stay. So a new chat gets English for an app language that the bot doesn't have, and the bot sets its English menu and descriptions as the default for these app languages (see [Configuration](configuration.md#what-the-bot-changes-in-its-telegram-profile)). `telegram.user.language_code` records the app language on the spans of messages, buttons, widget queries and chat member changes (see [Tracing](tracing.md#what-gets-traced)).
 
-#### The offer of the app language
+#### The offer in /start
 
 A learner can also come to a page in another language by chance. So when a link sets a language, and the app language is different and the bot has it, the greeting offers the app language. The offer is in the app language, because the learner possibly doesn't read the language of the link. `get_language_to_offer()` in [`language_settings.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/language_settings.py) gives the language to offer.
 
 The button of the offer chooses the app language with `choose_language()`, so it also sets `language_settled`. Then the bot replaces the greeting with the greeting in the new language. It doesn't use the short result of the `/language` menu, because then the learner loses the greeting.
 
 The offer needs no state. Only `/start` in a new chat makes it, and after the button the language of the chat is the app language. Without a link, a new chat gets the app language, or the bot doesn't have the app language. So there is nothing to offer.
+
+#### The delayed offer
+
+A learner can miss the offer in `/start` and keep practicing in another language without knowing that the course has the learner's own language. So the bot offers the app language once more, in the summary of a lesson, when all of these are true:
+
+- The chat has `boarded_at`, and 3 days or more passed since then (`DELAYED_OFFER_AFTER`).
+- `get_language_to_offer()` gives a language.
+- The chat has no `language_settled`.
+
+`get_delayed_language_offer()` in [`language_settings.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/language_settings.py) makes this decision.
+
+One day after `/start` is too early, because the learner possibly skipped the first offer on purpose. A week is too late, because new learners usually leave in the first days.
+
+The offer has no button. A button doesn't fit into the summary, because the summary of a lesson with a lesson recall has only the "Practice" button. A message of its own with a button doesn't work either, because the bot tracks only one message with buttons (see [Pending inline buttons](#pending-inline-buttons)) and can't remove that button later. So the offer is a line in the app language with the `/language` command.
+
+After Telegram accepted the summary with the offer, the bot sets `language_settled`, so the offer comes once. If Telegram doesn't accept the summary, the offer comes again after the next lesson.
+
+A chat without `boarded_at` gets no delayed offer. It started before the bot stored `boarded_at` for new chats. Its language is usually `DEFAULT_LANGUAGE` (Russian), and a learner who practiced in Russian for a long time with Telegram in English most likely reads Russian.
+
+The delayed offer comes only after a lesson, not with a reminder. The app language comes only with an update from the learner, and the reminder worker has no update.
 
 ### Topic selection
 

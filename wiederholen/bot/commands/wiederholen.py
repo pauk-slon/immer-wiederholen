@@ -6,6 +6,7 @@ import random
 import re
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Final
 
 from aiogram import Bot, F, Router
@@ -21,6 +22,7 @@ from aiogram.types import (
     Message,
     ReplyKeyboardMarkup,
     ReplyKeyboardRemove,
+    User,
     WidgetQuery,
 )
 from anthropic import AsyncAnthropic
@@ -37,7 +39,10 @@ from wiederholen.bot.l10n import (
     format_wait,
     get_language,
 )
-from wiederholen.bot.language_settings import LANGUAGE_SETTLED
+from wiederholen.bot.language_settings import (
+    LANGUAGE_SETTLED,
+    get_delayed_language_offer,
+)
 from wiederholen.bot.lesson_recall_limit import (
     STARTED_AT_KEY,
     has_lesson_recall_left,
@@ -719,6 +724,15 @@ async def command_wiederholen(
         )
 
 
+async def _settle_language_offer(state: FSMContext, offered: Language | None) -> None:
+    # Only after the delivery, so that an offer that the learner didn't get
+    # comes again. Once only, whether the learner takes it or not
+    if offered is None:
+        return
+    await state.update_data({LANGUAGE_SETTLED: True})
+    trace.get_current_span().set_attribute("telegram.language_offer", offered)
+
+
 @dataclass(frozen=True)
 class _AnswerReply:
     is_correct: bool
@@ -737,6 +751,7 @@ async def _check_answer(
     *,
     chat_id: int,
     telegram_id: str,
+    sender: User | None,
     answer_text: str,
     state: FSMContext,
     state_data: dict,
@@ -795,10 +810,16 @@ async def _check_answer(
             language,
             seconds_until_practice if limit_reached else None,
         )
+        offered = None
+        if summary is not None:
+            offered = get_delayed_language_offer(state_data, sender, datetime.now(UTC))
+            if offered is not None:
+                summary += f"\n\n{LOCALES[offered].language_offer}: /language"
         if recall_mode == RecallMode.required:
             # The summary counts the answers of the lesson, so it comes before
             # the recall, without buttons. The recall result doesn't repeat it
             await deliver(_AnswerReply(mark.is_correct, result_html, summary, None))
+            await _settle_language_offer(state, offered)
             await _start_recall(
                 state,
                 language,
@@ -826,6 +847,7 @@ async def _check_answer(
         sent = await deliver(
             _AnswerReply(mark.is_correct, result_html, summary, reply_markup)
         )
+        await _settle_language_offer(state, offered)
         await state.update_data(shown_exercise=state_data["shown_exercise"])
         if sent is not None:
             await remember_buttoned_message(state, sent)
@@ -861,6 +883,7 @@ async def handle_answer(
         message.bot,
         chat_id=message.chat.id,
         telegram_id=str(message.chat.id),
+        sender=message.from_user,
         answer_text=message.text,
         state=state,
         state_data=state_data,
@@ -969,6 +992,7 @@ async def handle_word_order_card(
         bot,
         chat_id=chat.id,
         telegram_id=str(widget_query.from_user.id),
+        sender=widget_query.from_user,
         answer_text=answer_text,
         state=state,
         state_data=state_data,

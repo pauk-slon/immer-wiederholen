@@ -80,12 +80,17 @@ def callback_query_factory(telegram_user_id: int, chat_id: int) -> CallbackQuery
 
 @pytest.fixture
 def widget_query_factory(telegram_user_id: int, chat_id: int) -> WidgetQueryFactory:
-    def factory(data: str, *, message_id: int) -> dict:
+    def factory(
+        data: str, *, message_id: int, language_code: str | None = None
+    ) -> dict:
+        sender: dict = {"id": telegram_user_id, "is_bot": False, "first_name": "Test"}
+        if language_code is not None:
+            sender["language_code"] = language_code
         return {
             "update_id": 3,
             "widget_query": {
                 "id": "test_widget_query_id",
-                "from": {"id": telegram_user_id, "is_bot": False, "first_name": "Test"},
+                "from": sender,
                 "chat_instance": "test",
                 "type": {"type": "data"},
                 "data": data,
