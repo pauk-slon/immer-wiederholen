@@ -226,7 +226,7 @@ A restart of the bot during a model call loses the call, and the chat stays in `
 | lesson size | `lesson_size` | `/lesson` | the choice of a new lesson (see [The /lesson setting](#the-lesson-setting)) |
 | reminder interval | `remind_after_hours` | `/reminders` | the reminder (see [The /reminders setting](#the-reminders-setting)) |
 
-The settings are lasting chat state (see [Storage and identity](storage.md#chat-state)). `_LASTING_CHAT_STATE_KEYS` in `commands/wiederholen.py` lists all four settings, `language_settled` (see [The /language setting](#the-language-setting)), `boarded_at` (see [The language of a new chat](#the-language-of-a-new-chat)), the current lesson and the start times of the lesson recalls (see [The daily limit](#the-daily-limit)). When an exercise ends, the bot clears the exercise state but keeps the keys in this tuple. **Add a new setting to this tuple**, or the setting is lost after every exercise. Before the tuple, the code restored a setting by hand after each exercise. One of four call sites missed it, and the setting silently switched off after one exercise. `/reset` doesn't change settings (see [Storage and identity](storage.md#chat-state)).
+The settings are lasting chat state (see [Storage and identity](storage.md#chat-state)). `_LASTING_CHAT_STATE_KEYS` in `commands/wiederholen.py` lists all four settings, `language_settled` (see [The /language setting](#the-language-setting)), `boarded_at` (see [Onboarding](#onboarding)), the current lesson and the start times of the lesson recalls (see [The daily limit](#the-daily-limit)). When an exercise ends, the bot clears the exercise state but keeps the keys in this tuple. **Add a new setting to this tuple**, or the setting is lost after every exercise. Before the tuple, the code restored a setting by hand after each exercise. One of four call sites missed it, and the setting silently switched off after one exercise. `/reset` doesn't change settings (see [Storage and identity](storage.md#chat-state)).
 
 ### The /language setting
 
@@ -249,11 +249,15 @@ The bot stores the language at once. `/start` never changes the language of a ch
 
 A link has a language only where the learner chose it. A link on a page of the landing site carries the language of the page. The links in the README and in the docs have no language, so the learner gets the app language. The docs are in English, but that isn't the choice of the learner.
 
-The first `/start` of a new chat is its onboarding, with a link or without one. `/start` then also stores `boarded_at`, the time in UTC as ISO 8601. A `/start` in a chat that the learner already uses isn't an onboarding and doesn't set `boarded_at`, so the key keeps the date when the learner came to the bot. Older chats have no `boarded_at`. The bot doesn't fill it in later, for example from the earliest `introduced_at`, because such a date is only approximate. The delayed offer of the app language that is planned in [#438](https://github.com/pauk-slon/immer-wiederholen/issues/438) will count days from `boarded_at`.
-
 A missing `language` key isn't enough to find a new chat. An older chat can have no stored language. Such a chat uses `DEFAULT_LANGUAGE`, Russian.
 
 A learner who doesn't read Russian can't understand a Russian greeting and has no reason to stay. So a new chat gets English for an app language that the bot doesn't have, and the bot sets its English menu and descriptions as the default for these app languages (see [Configuration](configuration.md#what-the-bot-changes-in-its-telegram-profile)). `telegram.user.language_code` records the app language on the spans of messages, buttons, widget queries and chat member changes (see [Tracing](tracing.md#what-gets-traced)).
+
+### Onboarding
+
+The first `/start` of a new chat is its onboarding, with a link or without one. `/start` then also stores `boarded_at`, the time in UTC as ISO 8601. [`onboarding.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/onboarding.py) writes and reads the key. A `/start` in a chat that the learner already uses isn't an onboarding and doesn't set `boarded_at`, so the key keeps the date when the learner came to the bot. The delayed offer of the app language that is planned in [#438](https://github.com/pauk-slon/immer-wiederholen/issues/438) will count days from `boarded_at`.
+
+Older chats have no `boarded_at`. The bot doesn't fill it in later, for example from the earliest `introduced_at`, because such a date is only approximate. An older chat with empty FSM data is the exception. A chat that never stored a lasting key, for example its language, has empty FSM data after an exercise. The bot can't tell such a chat from a new chat (see [The language of a new chat](#the-language-of-a-new-chat)), so its next `/start` sets `boarded_at`. Such chats are very rare.
 
 ### Topic selection
 

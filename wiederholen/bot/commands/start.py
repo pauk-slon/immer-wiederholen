@@ -13,6 +13,7 @@ from wiederholen.bot.l10n import (
     NEW_CHAT_LANGUAGE,
     get_language,
 )
+from wiederholen.bot.onboarding import record_onboarding
 from wiederholen.bot.pending_buttons import (
     clear_stale_buttons,
     remember_buttoned_message,
@@ -78,11 +79,9 @@ async def command_start(
         else:
             language, groups = parsed
             span.set_attribute("telegram.start.language", language)
-        # The first /start of a chat is its onboarding (docs/bot.md, "The
-        # language of a new chat")
         new_chat_data = {
             "language": language,
-            "boarded_at": datetime.now(UTC).isoformat(),
+            **record_onboarding(datetime.now(UTC)),
         }
         if groups:
             new_chat_data["topic_groups"] = to_stored_selection(groups, course)

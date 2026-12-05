@@ -44,6 +44,7 @@ from wiederholen.bot.lesson_recall_limit import (
     seconds_until_lesson_recall,
 )
 from wiederholen.bot.lesson_settings import get_lesson_size
+from wiederholen.bot.onboarding import BOARDED_AT
 from wiederholen.bot.pending_buttons import (
     clear_stale_buttons,
     forget_buttoned_message,
@@ -102,7 +103,7 @@ class UserState(StatesGroup):
 _LASTING_CHAT_STATE_KEYS: Final = (
     "language",
     LANGUAGE_SETTLED,
-    "boarded_at",
+    BOARDED_AT,
     "topic_groups",
     "remind_after_hours",
     "lesson_size",
