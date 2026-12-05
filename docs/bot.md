@@ -281,7 +281,7 @@ A learner can miss the offer in `/start` and keep practicing in a language that 
 - `get_language_to_offer()` gives a language.
 - The chat has no `language_settled`.
 
-`get_delayed_language_offer()` in [`language_settings.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/language_settings.py) makes this decision. The offer is a line in the app language with the `/language` command, and it has no button. The summary of a lesson with a lesson recall has only the "Practice" button, and the bot tracks only one message with buttons (see [Pending inline buttons](#pending-inline-buttons)). So a button needs a message of its own, and the bot can't remove its button later. When the bot makes the offer, it sets `language_settled`, so the offer comes once.
+`get_delayed_language_offer()` in [`language_settings.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/language_settings.py) makes this decision. The offer is a line in the app language with the `/language` command, and it has no button. The summary of a lesson with a lesson recall has only the "Practice" button, and the bot tracks only one message with buttons (see [Pending inline buttons](#pending-inline-buttons)). So a button needs a message of its own, and the bot can't remove its button later. After Telegram accepted the summary with the offer, the bot sets `language_settled`, so the offer comes once. An offer that the learner didn't get comes again after the next lesson.
 
 A chat without `boarded_at` gets no delayed offer. It started before the bot stored `boarded_at`. Its language is usually `DEFAULT_LANGUAGE` (Russian), and a learner who practiced in Russian for a long time with Telegram in English most likely reads Russian.
 

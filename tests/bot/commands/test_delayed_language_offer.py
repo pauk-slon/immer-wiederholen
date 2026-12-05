@@ -1,9 +1,12 @@
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from unittest.mock import AsyncMock
 
 import pytest
+from aiogram.exceptions import TelegramForbiddenError
 from aiogram.fsm.context import FSMContext
 from aiogram.methods import SendMessage
+from aiogram.types import Message
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 from tests.plugins.aiogram import FeedCallbackQuery, FeedMessage
@@ -126,3 +129,30 @@ async def test_records_the_offer_in_the_span(
 
     attributes = dict(exporter.get_finished_spans()[-1].attributes or {})
     assert attributes["telegram.language_offer"] == "en"
+
+
+async def test_an_offer_that_was_not_delivered_comes_again(
+    state: FSMContext,
+    feed_message: FeedMessage,
+    feed_callback_query: FeedCallbackQuery,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await state.update_data(language="ru", boarded_at=_boarded(4))
+    await feed_message("/wiederholen", course=_COURSE)
+    await _answer(state, feed_message, "en")
+    await feed_callback_query(NEXT_EXERCISE, course=_COURSE)
+    monkeypatch.setattr(
+        Message,
+        "answer",
+        AsyncMock(
+            side_effect=TelegramForbiddenError(
+                method=SendMessage(chat_id=1, text=""),
+                message="Forbidden: bot was blocked by the user",
+            )
+        ),
+    )
+
+    with pytest.raises(TelegramForbiddenError):
+        await _answer(state, feed_message, "en")
+
+    assert "language_settled" not in await state.get_data()
