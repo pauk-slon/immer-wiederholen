@@ -19,7 +19,7 @@ one (or a command handler clearing the old one) always supersedes it.
 from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.fsm.context import FSMContext
-from aiogram.types import Message
+from aiogram.types import InlineKeyboardMarkup, Message
 
 
 async def remember_buttoned_message(state: FSMContext, message: Message | int) -> None:
@@ -52,3 +52,20 @@ async def clear_stale_buttons(bot: Bot | None, chat_id: int, state: FSMContext) 
         # Already edited/deleted, or too old to edit — nothing to clean up.
         pass
     await forget_buttoned_message(state)
+
+
+async def edit_buttoned_message(
+    message: Message,
+    state: FSMContext,
+    text: str,
+    reply_markup: InlineKeyboardMarkup,
+) -> None:
+    try:
+        await message.edit_text(text, reply_markup=reply_markup)
+    except TelegramBadRequest as error:
+        # A second tap on the same buttons, before the first edit reached the
+        # client, asks for the same text again
+        if "message is not modified" not in error.message:
+            raise
+    else:
+        await remember_buttoned_message(state, message)

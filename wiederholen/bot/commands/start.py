@@ -2,7 +2,6 @@ from datetime import UTC, datetime
 from typing import Final
 
 from aiogram import F, Router
-from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command, CommandObject
 from aiogram.fsm.context import FSMContext
 from aiogram.types import (
@@ -28,6 +27,7 @@ from wiederholen.bot.language_settings import (
 from wiederholen.bot.onboarding import record_onboarding
 from wiederholen.bot.pending_buttons import (
     clear_stale_buttons,
+    edit_buttoned_message,
     remember_buttoned_message,
 )
 from wiederholen.bot.topic_selection import get_selected_groups, to_stored_selection
@@ -154,15 +154,10 @@ async def handle_offered_language(
     await choose_language(state, language)
     if isinstance(callback.message, Message):
         groups = get_selected_groups(await state.get_data(), course)
-        try:
-            await callback.message.edit_text(
-                _make_greeting_text(language, groups, course, greeting),
-                reply_markup=make_next_button(LOCALES[language].btn_start),
-            )
-        except TelegramBadRequest as error:
-            # A second tap, before the first edit reached the client
-            if "message is not modified" not in error.message:
-                raise
-        else:
-            await remember_buttoned_message(state, callback.message)
+        await edit_buttoned_message(
+            callback.message,
+            state,
+            _make_greeting_text(language, groups, course, greeting),
+            make_next_button(LOCALES[language].btn_start),
+        )
     await callback.answer()

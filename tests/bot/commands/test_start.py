@@ -480,6 +480,8 @@ async def test_no_offer_without_another_known_app_language(
 ) -> None:
     requests = await feed_message(text, course=_course(), language_code=language_code)
 
+    assert RU.language_offer not in requests[0].text
+    assert EN.language_offer not in requests[0].text
     assert len(_buttons(requests[0].reply_markup)) == 1
 
 
