@@ -77,7 +77,7 @@ async def test_confirming_reset_preserves_language(
     read_student_record: ReadStudentRecord,
     student_id: StudentID,
 ) -> None:
-    await state.update_data(language="en")
+    await state.update_data(language="en", language_settled=True)
     await seed_student_record(student_id, {"word_schedule": {"x": {"y": {}}}})
 
     requests = await feed_callback_query(RESET_CONFIRM, course=Course([]))
@@ -85,7 +85,7 @@ async def test_confirming_reset_preserves_language(
     assert len(requests) == 2
     assert requests[0].text == EN.reset_done
     data = await state.get_data()
-    assert data["language"] == "en"
+    assert (data["language"], data["language_settled"]) == ("en", True)
     student_record = await read_student_record(student_id)
     assert student_record["word_schedule"] == {}
 

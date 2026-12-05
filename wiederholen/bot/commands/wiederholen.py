@@ -37,6 +37,7 @@ from wiederholen.bot.l10n import (
     format_wait,
     get_language,
 )
+from wiederholen.bot.language_settings import LANGUAGE_SETTLED
 from wiederholen.bot.lesson_recall_limit import (
     STARTED_AT_KEY,
     has_lesson_recall_left,
@@ -100,6 +101,7 @@ class UserState(StatesGroup):
 # language silently reverts to the default after one answer.
 _LASTING_CHAT_STATE_KEYS: Final = (
     "language",
+    LANGUAGE_SETTLED,
     "topic_groups",
     "remind_after_hours",
     "lesson_size",

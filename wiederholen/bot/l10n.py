@@ -153,6 +153,7 @@ class Locale:
     btn_practice: str
     btn_next_sentence: str
     grammar_class_hint: str
+    language_prompt: str
     language_set: str
     lesson_recall_summary: str
     lesson_recall_sentence: str
@@ -249,6 +250,7 @@ RU: Final = Locale(
     btn_practice="Практика",
     btn_next_sentence="Следующее задание",
     grammar_class_hint="Так же, как у {word}",
+    language_prompt="🌐 На каком языке вести курс?",
     language_set="🌐 Язык: русский",
     lesson_recall_summary="🏁 {score} верно",
     lesson_recall_sentence="{position}/{size} ✍️ Переведите:\n{text}",
@@ -333,6 +335,7 @@ EN: Final = Locale(
     btn_practice="Practice",
     btn_next_sentence="Next exercise",
     grammar_class_hint="Same as for {word}",
+    language_prompt="🌐 Which language should the course use?",
     language_set="🌐 Language: English",
     lesson_recall_summary="🏁 {score} correct",
     lesson_recall_sentence="{position}/{size} ✍️ Translate:\n{text}",
@@ -347,6 +350,8 @@ EN: Final = Locale(
 )
 
 LOCALES: Final[dict[Language, Locale]] = {"ru": RU, "en": EN}
+# Each in its own language, for the /language menu
+LANGUAGE_NAMES: Final[dict[Language, str]] = {"ru": "Русский", "en": "English"}
 # For a chat that never stored a language. Only older chats can have none
 DEFAULT_LANGUAGE: Final[Language] = "ru"
 # For a new chat whose Telegram app has neither "ru" nor "en"
