@@ -1,4 +1,4 @@
-from typing import Final
+from typing import Final, assert_never
 
 from aiogram import F, Router
 from aiogram.exceptions import TelegramBadRequest
@@ -106,12 +106,16 @@ async def handle_snooze_reminder(
     )
     async with student_record_book.check_out(student_id) as student_record:
         result = Tutor(course, student_record).snooze(SNOOZE_INTERVAL)
-        reply = {
-            SnoozeResult.started: locale.reminder_snoozed,
-            SnoozeResult.not_started: locale.reminder_snooze_not_started,
-            # The first tap replied, or failed before it could
-            SnoozeResult.already_started: None,
-        }[result]
+        match result:
+            case SnoozeResult.started:
+                reply = locale.reminder_snoozed
+            case SnoozeResult.not_started:
+                reply = locale.reminder_snooze_not_started
+            case SnoozeResult.already_started:
+                # The first tap replied, or failed before it could
+                reply = None
+            case _:
+                assert_never(result)
         if not isinstance(callback.message, Message):
             # Telegram no longer gives an old message, so the reply is a toast
             await callback.answer(reply)

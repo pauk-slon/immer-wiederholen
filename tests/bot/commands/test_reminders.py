@@ -1,5 +1,8 @@
 from datetime import UTC, datetime, timedelta
+from unittest.mock import AsyncMock
 
+import pytest
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.fsm.context import FSMContext
 from aiogram.methods import (
     AnswerCallbackQuery,
@@ -7,11 +10,12 @@ from aiogram.methods import (
     EditMessageText,
     SendMessage,
 )
-from aiogram.types import InlineKeyboardMarkup
+from aiogram.types import InlineKeyboardMarkup, Message
 
-from tests.plugins.aiogram import FeedCallbackQuery, FeedMessage
+from tests.plugins.aiogram import FeedCallbackQuery, FeedMessage, FeedRawUpdate
 from tests.plugins.curriculum import make_exercise
 from tests.plugins.student_record_book import ReadStudentRecord, SeedStudentRecord
+from tests.plugins.telegram import CallbackQueryFactory
 from wiederholen.bot.commands.reminders import SET_REMIND_AFTER_PREFIX
 from wiederholen.bot.commands.wiederholen import NEXT_EXERCISE, UserState
 from wiederholen.bot.l10n import EN, RU
@@ -162,6 +166,75 @@ async def test_a_second_snooze_tap_only_answers_the_callback(
 
     # No reply, but the buttons go, in case the first tap failed before them
     assert [type(r) for r in requests] == [EditMessageReplyMarkup, AnswerCallbackQuery]
+
+
+async def test_a_second_snooze_tap_survives_buttons_already_removed(
+    feed_callback_query: FeedCallbackQuery,
+    seed_student_record: SeedStudentRecord,
+    student_id: StudentID,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await seed_student_record(student_id, _reminded_record(answered_ago_hours=25))
+    course = Course([make_exercise()])
+    await feed_callback_query(SNOOZE_REMINDER, course=course)
+    # The first tap removed the buttons, so Telegram refuses the same edit
+    monkeypatch.setattr(
+        Message, "edit_reply_markup", _failing_edit("message is not modified")
+    )
+
+    requests = await feed_callback_query(SNOOZE_REMINDER, course=course)
+
+    assert [type(r) for r in requests] == [AnswerCallbackQuery]
+
+
+async def test_a_snooze_tap_raises_other_errors_of_the_edit(
+    feed_callback_query: FeedCallbackQuery,
+    seed_student_record: SeedStudentRecord,
+    read_student_record: ReadStudentRecord,
+    student_id: StudentID,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await seed_student_record(student_id, _reminded_record(answered_ago_hours=25))
+    monkeypatch.setattr(
+        Message, "edit_reply_markup", _failing_edit("message can't be edited")
+    )
+
+    with pytest.raises(TelegramBadRequest):
+        await feed_callback_query(SNOOZE_REMINDER, course=Course([make_exercise()]))
+
+    # check_out() saves in a finally, so a second tap finds the snooze
+    assert "snoozed_until" in await read_student_record(student_id)
+
+
+async def test_a_snooze_tap_on_an_inaccessible_message_replies_with_a_toast(
+    feed_raw_update: FeedRawUpdate,
+    callback_query_factory: CallbackQueryFactory,
+    seed_student_record: SeedStudentRecord,
+    student_id: StudentID,
+    chat_id: int,
+) -> None:
+    await seed_student_record(student_id, _reminded_record(answered_ago_hours=25))
+    raw_update = callback_query_factory(SNOOZE_REMINDER)
+    # Telegram sends a message with date 0 when it no longer gives the message
+    raw_update["callback_query"]["message"] = {
+        "message_id": 1,
+        "date": 0,
+        "chat": {"id": chat_id, "type": "private"},
+    }
+
+    requests = await feed_raw_update(raw_update, course=Course([make_exercise()]))
+
+    [answer] = requests
+    assert isinstance(answer, AnswerCallbackQuery)
+    assert answer.text == RU.reminder_snoozed
+
+
+def _failing_edit(message: str) -> AsyncMock:
+    return AsyncMock(
+        side_effect=TelegramBadRequest(
+            method=EditMessageReplyMarkup(chat_id=1, message_id=1), message=message
+        )
+    )
 
 
 def test_the_snooze_texts_name_the_snooze_interval() -> None:
