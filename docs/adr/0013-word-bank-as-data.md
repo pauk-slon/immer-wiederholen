@@ -1,6 +1,6 @@
 # 0013. Word banks are data, not text in the question
 
-**Status:** Accepted, 2026-08-26 ([#190](https://github.com/pauk-slon/immer-wiederholen/pull/190), from [#191](https://github.com/pauk-slon/immer-wiederholen/issues/191))
+**Status:** Accepted, 2026-08-26 ([#190](https://github.com/pauk-slon/immer-wiederholen/pull/190), from [#191](https://github.com/pauk-slon/immer-wiederholen/issues/191)). Amended by [0036](0036-frontend-chooses-how-to-show-a-word-bank.md).
 
 ## Context
 

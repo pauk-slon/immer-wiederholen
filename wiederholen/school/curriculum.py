@@ -162,6 +162,18 @@ class Exercise:
                     raise ValueError(
                         f"answer '{answer}' must be an order of word_bank {self.word_bank}"
                     )
+            folded_answers = {fold_case(answer) for answer in self.answer}
+            for distractor in self.distractors:
+                folded_distractor = fold_case(distractor)
+                if not _is_arrangement(folded_distractor, folded_chunks):
+                    raise ValueError(
+                        f"distractor '{distractor}' must be an order of word_bank "
+                        f"{self.word_bank}"
+                    )
+                if folded_distractor in folded_answers:
+                    raise ValueError(
+                        f"distractor '{distractor}' must not be an answer in another case"
+                    )
         if self.grammar_classes is not None and len(self.grammar_classes) == 0:
             raise ValueError("grammar_classes must not be empty if set")
         if (

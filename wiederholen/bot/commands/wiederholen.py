@@ -401,7 +401,8 @@ def _format_question(
         position, size = lesson_counter
         prefix = f"{position}/{size} "
     text = f"{prefix}❓ {_render_question(exercise.question)}"
-    if exercise.word_bank and with_word_bank:
+    # With distractors, the learner picks a whole order from the options
+    if exercise.word_bank and with_word_bank and not exercise.distractors:
         # Reconstructs exactly the shape question's own hand-written
         # parenthetical hint used to have (see issue #191) — just shuffled
         # fresh on every render instead of frozen once at authoring time,
