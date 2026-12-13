@@ -1,6 +1,6 @@
 # 0036. The frontend chooses how to show a word bank
 
-**Status:** Accepted, 2026-12-13 (PR_LINK)
+**Status:** Accepted, 2026-12-13 ([#461](https://github.com/pauk-slon/immer-wiederholen/pull/461))
 
 ## Context
 
