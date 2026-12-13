@@ -187,7 +187,7 @@ async def test_a_second_snooze_tap_survives_buttons_already_removed(
     assert [type(r) for r in requests] == [AnswerCallbackQuery]
 
 
-async def test_a_snooze_tap_raises_other_errors_of_the_edit(
+async def test_a_snooze_tap_raises_an_unexpected_edit_error(
     feed_callback_query: FeedCallbackQuery,
     seed_student_record: SeedStudentRecord,
     read_student_record: ReadStudentRecord,
@@ -215,7 +215,8 @@ async def test_a_snooze_tap_on_an_inaccessible_message_replies_with_a_toast(
 ) -> None:
     await seed_student_record(student_id, _reminded_record(answered_ago_hours=25))
     raw_update = callback_query_factory(SNOOZE_REMINDER)
-    # Telegram sends a message with date 0 when it no longer gives the message
+    # Telegram sends a message with date 0 when it no longer gives the message,
+    # and aiogram parses it as an InaccessibleMessage
     raw_update["callback_query"]["message"] = {
         "message_id": 1,
         "date": 0,
