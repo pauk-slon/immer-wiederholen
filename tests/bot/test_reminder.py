@@ -804,7 +804,7 @@ async def test_tick_sends_a_comeback_reminder_after_a_week(
     student_id = await student_identity_store.resolve_or_create_student_id(
         "telegram", "1"
     )
-    await seed_student_record(student_id, _week_silent_record())
+    await seed_student_record(student_id, _record_silent_for_a_week())
 
     mock_request = _make_request_mock()
     with patch.object(bot.session, "make_request", mock_request):
@@ -835,7 +835,7 @@ async def test_tick_sends_no_comeback_reminder_when_reminders_are_off(
     student_id = await student_identity_store.resolve_or_create_student_id(
         "telegram", "1"
     )
-    await seed_student_record(student_id, _week_silent_record())
+    await seed_student_record(student_id, _record_silent_for_a_week())
     state = FSMContext(
         storage=redis_storage, key=StorageKey(bot_id=bot.id, chat_id=1, user_id=1)
     )
@@ -858,9 +858,7 @@ async def test_tick_sends_no_comeback_reminder_when_reminders_are_off(
     ]
 
 
-def _week_silent_record() -> dict:
-    # The last answer was 7 days and 10 minutes ago, and the usual reminder
-    # came a day after it
+def _record_silent_for_a_week() -> dict:
     now = datetime.now(UTC)
     return {
         "last_exercise": {

@@ -39,7 +39,6 @@ SNOOZE_MARGIN: Final = SNOOZE_INTERVAL + timedelta(seconds=POLL_INTERVAL_SECONDS
 def _format_reminder(tutor: Tutor, kind: ReminderKind, language: Language) -> str:
     locale = LOCALES[language]
     if kind is ReminderKind.comeback:
-        # A streak breaks long before a week of silence, so no streak line
         return f"{locale.reminder_comeback_text}\n\n{locale.reminder_turn_off_hint}"
     return append_streak_line(
         locale.reminder_text, tutor.streak(), language, locale.reminder_streak_text

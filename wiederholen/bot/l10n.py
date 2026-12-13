@@ -133,7 +133,6 @@ class Locale:
     reset_cancelled: str
     reminder_text: str
     reminder_streak_text: str
-    # After a week without answers
     reminder_comeback_text: str
     reminder_turn_off_hint: str
     # The "Next exercise" button outside the result of an answer, where it
