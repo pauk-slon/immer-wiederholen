@@ -237,8 +237,6 @@ async def _send_result_and_go_on(
     size = len(lesson_recall.sentences)
     if position < size:
         await state.update_data({_POSITION_KEY: position, _ANSWER_KEY: None})
-        # As after an answer in a lesson. The next sentence would push the
-        # result up, and its "Skip" would take a tap out of habit
         await state.set_state(LessonRecallState.reading)
         sent = await message.answer(
             result_html,
