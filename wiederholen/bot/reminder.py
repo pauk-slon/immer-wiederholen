@@ -15,6 +15,7 @@ from wiederholen.bot.commands.wiederholen import NEXT_EXERCISE
 from wiederholen.school import (
     Course,
     Language,
+    ReminderKind,
     StudentIdentityStore,
     StudentRecordBook,
     Tutor,
@@ -35,8 +36,11 @@ POLL_INTERVAL_SECONDS: Final = 15 * 60
 SNOOZE_MARGIN: Final = SNOOZE_INTERVAL + timedelta(seconds=POLL_INTERVAL_SECONDS)
 
 
-def _format_reminder(tutor: Tutor, language: Language) -> str:
+def _format_reminder(tutor: Tutor, kind: ReminderKind, language: Language) -> str:
     locale = LOCALES[language]
+    if kind is ReminderKind.comeback:
+        # A streak breaks long before a week of silence, so no streak line
+        return f"{locale.reminder_comeback_text}\n\n{locale.reminder_turn_off_hint}"
     return append_streak_line(
         locale.reminder_text, tutor.streak(), language, locale.reminder_streak_text
     )
@@ -115,7 +119,7 @@ async def _remind_chat(
                 await clear_stale_buttons(bot, chat_id, state)
                 sent = await bot.send_message(
                     chat_id,
-                    _format_reminder(tutor, language),
+                    _format_reminder(tutor, kind, language),
                     reply_markup=_make_reminder_buttons(
                         locale, can_snooze=tutor.can_snooze(SNOOZE_MARGIN)
                     ),

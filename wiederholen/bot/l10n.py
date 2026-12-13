@@ -133,6 +133,9 @@ class Locale:
     reset_cancelled: str
     reminder_text: str
     reminder_streak_text: str
+    # After a week without answers
+    reminder_comeback_text: str
+    reminder_turn_off_hint: str
     # The "Next exercise" button outside the result of an answer, where it
     # can show the waiting exercise again
     btn_continue: str
@@ -231,6 +234,8 @@ RU: Final = Locale(
     reset_cancelled="Отменено",
     reminder_text="👋 Позанимаемся? Займёт всего несколько минут",
     reminder_streak_text="🔥 Серия: {days}. Прервётся через {hours} ч",
+    reminder_comeback_text="👋 Давно не виделись! Позанимаемся? Займёт всего несколько минут",
+    reminder_turn_off_hint="Если напоминания мешают, их можно выключить: /reminders",
     btn_continue="Продолжить",
     btn_start="Начать",
     btn_study="Позаниматься",
@@ -321,6 +326,8 @@ EN: Final = Locale(
     reset_cancelled="Cancelled",
     reminder_text="👋 Shall we study? It only takes a few minutes",
     reminder_streak_text="🔥 Streak: {days}. It ends in {hours} h",
+    reminder_comeback_text="👋 It's been a while! Shall we study? It only takes a few minutes",
+    reminder_turn_off_hint="If reminders bother you, you can turn them off: /reminders",
     btn_continue="Continue",
     btn_start="Start",
     btn_study="Let's study",
