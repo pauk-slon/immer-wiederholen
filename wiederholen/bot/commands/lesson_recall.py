@@ -230,8 +230,6 @@ async def _send_result_and_go_on(
     state: FSMContext,
     locale: Locale,
     result_html: str,
-    *,
-    wait_for_learner: bool = False,
 ) -> None:
     data = await state.get_data()
     lesson_recall = LessonRecall.from_dict(data[_LESSON_RECALL_KEY])
@@ -239,26 +237,21 @@ async def _send_result_and_go_on(
     size = len(lesson_recall.sentences)
     if position < size:
         await state.update_data({_POSITION_KEY: position, _ANSWER_KEY: None})
-        if wait_for_learner:
-            # The next sentence would push the result up before the learner
-            # reads it
-            await state.set_state(LessonRecallState.reading)
-            sent = await message.answer(
-                result_html,
-                parse_mode="HTML",
-                reply_markup=_keyboard(
-                    [
-                        InlineKeyboardButton(
-                            text=locale.btn_next_sentence, callback_data=NEXT_SENTENCE
-                        )
-                    ]
-                ),
-            )
-            await remember_buttoned_message(state, sent)
-            return
-        await message.answer(result_html, parse_mode="HTML")
-        await state.set_state(LessonRecallState.translating)
-        await _send_sentence(message, state, locale)
+        # As after an answer in a lesson. The next sentence would push the
+        # result up, and its "Skip" would take a tap out of habit
+        await state.set_state(LessonRecallState.reading)
+        sent = await message.answer(
+            result_html,
+            parse_mode="HTML",
+            reply_markup=_keyboard(
+                [
+                    InlineKeyboardButton(
+                        text=locale.btn_next_sentence, callback_data=NEXT_SENTENCE
+                    )
+                ]
+            ),
+        )
+        await remember_buttoned_message(state, sent)
         return
     trace.get_current_span().set_attribute("lesson_recall.finished", True)
     await clear_exercise_state(state, data)
@@ -530,7 +523,6 @@ async def _check(
         state,
         locale,
         f"{mark} " + "\n\n".join(paragraphs),
-        wait_for_learner=not check.is_correct or bool(check.explanation),
     )
 
 
