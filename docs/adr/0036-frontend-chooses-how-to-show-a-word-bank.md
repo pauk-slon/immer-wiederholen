@@ -10,7 +10,7 @@ The cards of [issue #320](https://github.com/pauk-slon/immer-wiederholen/issues/
 
 ## Decision
 
-A `word_bank` exercise can have `distractors`. Each distractor is a wrong order of the same chunks, and the loader checks this. The course author writes them. The engine doesn't generate them.
+A `word_bank` exercise can have `distractors`. Each distractor is a wrong order of the same chunks. The loader checks that a distractor uses the same chunks and isn't an answer, but only the course author can make sure that it is wrong. The course author writes them. The engine doesn't generate them.
 
 The exercise says what it has, and each frontend chooses the form that it can show best. The web widget shows the tiles, and `/api/exercise/next` sends no `choices` for a `word_bank` exercise. The bot shows the distractors and the answers as options, without the chunks in parentheses. A `word_bank` exercise without distractors stays a typed exercise in the bot.
 

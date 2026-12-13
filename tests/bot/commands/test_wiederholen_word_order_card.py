@@ -211,6 +211,27 @@ async def test_a_query_after_a_typed_answer_changes_nothing(
     assert requests[0].data == json.dumps({"x": 1})
 
 
+async def test_a_typed_answer_to_a_card_with_distractors_removes_no_keyboard(
+    state: FSMContext, feed_message: FeedMessage
+) -> None:
+    exercise = make_exercise(
+        topic="perfekt_wortstellung",
+        question="Gestern ___.",
+        answer="haben wir gesungen",
+        distractors=["wir haben gesungen"],
+        word_bank=["haben", "wir", "gesungen"],
+    )
+    await _show_card(state, ["wir", "gesungen", "haben"], exercise=exercise)
+
+    requests = await feed_message("haben wir gesungen", course=Course([exercise]))
+
+    assert not any(
+        isinstance(getattr(request, "reply_markup", None), ReplyKeyboardRemove)
+        for request in requests
+    )
+    assert not any(isinstance(request, DeleteMessage) for request in requests)
+
+
 async def test_a_malformed_query_changes_nothing(
     state: FSMContext, feed_widget_query: FeedWidgetQuery
 ) -> None:

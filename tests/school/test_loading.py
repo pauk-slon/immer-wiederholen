@@ -297,6 +297,20 @@ class TestExerciseValidation:
         ):
             Course.load(tmp_path)
 
+    def test_word_bank_distractor_repeated_in_another_case_raises(
+        self,
+        tmp_path: Path,
+        tmp_yaml_file: TmpYamlFile,
+    ) -> None:
+        exercise_data = make_exercise_data(
+            answer="ich krank bin", distractors=["ich bin krank", "Ich bin krank"]
+        ) | {"word_bank": ["ich", "krank", "bin"]}
+        with (
+            pytest.raises(ValueError, match="must not repeat an order"),
+            tmp_yaml_file([exercise_data], filename="exercises.yaml"),
+        ):
+            Course.load(tmp_path)
+
     def test_single_answer_is_saved_as_a_list(self) -> None:
         assert make_exercise(answer="auf").to_dict()["answer"] == ["auf"]
 

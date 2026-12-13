@@ -64,7 +64,7 @@ A list of exercises:
 | `explanation` | yes | `{ru, en}`, shown after every answer, right or wrong |
 | `recalls` | no | follow-up sentences that the learner types in full (see [Recalls](#recalls)) |
 | `description` | no | `{ru, en}`, shown with the question. Usually it's a translation of the sentence, so it's clear which word is meant. An illustration needs it, unless `cue` has a scene (see [`cue_generation`](#illustrations)) |
-| `word_bank` | no | the primary answer split into chunks, in the correct order, for word-order exercises. Other answers must use the same chunks in another order, but a capital letter can move to another chunk, as in `Ich gehe am Montag` for the chunks `Am Montag`, `gehe`, `ich`. The bot shows the chunks shuffled after the question, and the web widget shows them as tiles to arrange. If another order exists, the shuffled order isn't one of the answers. A chunk can be several words (`im Chor`). See [Word order with options](#word-order-with-options) for `word_bank` with `distractors` |
+| `word_bank` | no | the primary answer split into chunks, in the correct order, for word-order exercises. Other answers must use the same chunks in another order, but a capital letter can move to another chunk, as in `Ich gehe am Montag` for the chunks `Am Montag`, `gehe`, `ich`. Without `distractors`, the bot shows the chunks shuffled after the question. The web widget always shows them as tiles to arrange. If another order exists, the shuffled order isn't one of the answers. A chunk can be several words (`im Chor`). See [Word order with options](#word-order-with-options) for `word_bank` with `distractors` |
 | `cue` | no | **bot only.** The illustration of a topic with [`cue_generation`](#illustrations). A scene in English, such as `a woman staring in shock at a blank laptop screen`, makes the generator draw this scene instead of `description.en`. The learner never sees the text. `false` turns the illustration off for this exercise, for a sentence that no picture can show, such as a duration with `seit`. The course doesn't load if the exercise's topic has no `cue_generation` |
 | `grammar_classes` | no | **bot only.** Labels for words that behave alike in this topic, such as the Ablaut pattern `i-a-u` shared by `singen` and `trinken` in `partizip_ii`. See [Hints from grammar classes](#hints-from-grammar-classes) |
 
@@ -127,7 +127,7 @@ A `word_bank` exercise can also have `distractors`. Each distractor is a wrong o
 
 A good distractor breaks one rule of the topic, such as the place of the finite verb, so the learner compares orders that differ in this rule only. A random order teaches nothing, because the learner rejects it at once. A distractor must be wrong in the context of the question. German allows many orders with a different emphasis, such as `Ein Buch habe ich gekauft`, and the loader can't check grammar. An order that is correct belongs in `answer`.
 
-The learner picks from whole sentences. So write a distractor with the same capital letters and punctuation as the answer, or its form gives the answer away. In a topic where an exercise has several orders, consider `show_primary_answer_only`, or the learner sees more than one correct option.
+The learner picks from whole sentences. So write a distractor with the same capital letters and punctuation as the answer, or its form gives the answer away. A phone shows each option on one line and shortens a long one, so options that differ only near the end look the same. Keep the sentences to about 35 characters, or leave a longer exercise without distractors. In a topic where an exercise has several orders, consider `show_primary_answer_only`, or the learner sees more than one correct option.
 
 ### Recalls
 
@@ -173,7 +173,7 @@ A course fails to load if:
 - `answer` is an empty list, has the same answer twice, or has an answer that is one of `distractors`
 - `explanation` or `description` doesn't have exactly the `ru` and `en` keys
 - `word_bank` joined with spaces isn't the primary answer, or another answer isn't an order of the `word_bank` chunks
-- a distractor of a `word_bank` exercise isn't an order of the `word_bank` chunks, or it is an answer in another case
+- a distractor of a `word_bank` exercise isn't an order of the `word_bank` chunks, is an answer in another case, or repeats another distractor in another case
 - `grammar_classes` is an empty list (omit the field instead)
 - a recall's `answer` is empty, or its `hint` has keys other than `ru` and `en`
 

@@ -163,6 +163,11 @@ class Exercise:
                         f"answer '{answer}' must be an order of word_bank {self.word_bank}"
                     )
             folded_answers = {fold_case(answer) for answer in self.answer}
+            folded_distractors = [fold_case(d) for d in self.distractors]
+            if len(set(folded_distractors)) != len(folded_distractors):
+                raise ValueError(
+                    f"distractors {self.distractors} must not repeat an order"
+                )
             for distractor in self.distractors:
                 folded_distractor = fold_case(distractor)
                 if not _is_arrangement(folded_distractor, folded_chunks):
