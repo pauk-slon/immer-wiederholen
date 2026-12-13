@@ -75,6 +75,7 @@ class ReminderKind(StrEnum):
     usual = "usual"
     streak = "streak"
     snoozed = "snoozed"
+    comeback = "comeback"
 
 
 class SnoozeResult(StrEnum):
@@ -120,8 +121,11 @@ class Tutor:
     STREAK_DAY_AFTER: Final = timedelta(hours=18)
     STREAK_REMIND_AFTER: Final = timedelta(hours=24)
     STREAK_REMIND_WINDOW: Final = timedelta(hours=1)
-    STREAK_REMIND_MIN_GAP: Final = timedelta(hours=6)
+    MIN_GAP_BETWEEN_REMINDERS: Final = timedelta(hours=6)
     STREAK_REMIND_MIN_DAYS: Final = 2
+    COMEBACK_REMIND_AFTER: Final = timedelta(days=7)
+    COMEBACK_REMIND_UNTIL: Final = timedelta(days=60)
+    COMEBACK_HOUR_WINDOW: Final = timedelta(hours=1)
     LESSON_SIZE: Final = 1
 
     def __init__(
@@ -685,6 +689,9 @@ class Tutor:
             # During an active snooze no other reminder comes, so a streak
             # reminder doesn't come shortly before the snoozed one
             return ReminderKind.snoozed if snoozed_until <= now else None
+        # Before the usual rule, or a held-back usual reminder takes its place
+        if self._is_comeback_due(now, last_answered_at):
+            return ReminderKind.comeback
         if (
             last_reminded_at is None or last_reminded_at < last_answered_at
         ) and now - last_answered_at >= remind_after:
@@ -704,11 +711,27 @@ class Tutor:
             < streak_reminder_at + self.STREAK_REMIND_WINDOW
             and (
                 last_reminded_at is None
-                or last_reminded_at <= streak_reminder_at - self.STREAK_REMIND_MIN_GAP
+                or last_reminded_at
+                <= streak_reminder_at - self.MIN_GAP_BETWEEN_REMINDERS
             )
         ):
             return ReminderKind.streak
         return None
+
+    def _is_comeback_due(self, now: datetime, last_answered_at: datetime) -> bool:
+        silence = now - last_answered_at
+        comeback_mark = last_answered_at + self.COMEBACK_REMIND_AFTER
+        last_reminded_at = self._student_record.last_reminded_at
+        is_comeback_hour = silence % timedelta(days=1) < self.COMEBACK_HOUR_WINDOW
+        reminded_well_before_mark = (
+            last_reminded_at is None
+            or last_reminded_at <= comeback_mark - self.MIN_GAP_BETWEEN_REMINDERS
+        )
+        return (
+            self.COMEBACK_REMIND_AFTER <= silence < self.COMEBACK_REMIND_UNTIL
+            and is_comeback_hour
+            and reminded_well_before_mark
+        )
 
     def _get_pending_snooze_end(self) -> datetime | None:
         # The end of a snooze whose reminder wasn't sent yet and that no

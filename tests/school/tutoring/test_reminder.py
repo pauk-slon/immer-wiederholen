@@ -477,3 +477,127 @@ def test_cannot_snooze_when_the_streak_ends_sooner_than_the_margin() -> None:
     tutor = Tutor(Course([make_exercise()]), student_record)
 
     assert tutor.can_snooze(timedelta(hours=1, minutes=15)) is False
+
+
+def _record_silent_for(
+    silence: timedelta, *, reminded_after_answer: timedelta | None
+) -> dict:
+    answered_at = datetime.now(UTC) - silence
+    student_record: dict = {"last_exercise": {"answered_at": answered_at.isoformat()}}
+    if reminded_after_answer is not None:
+        student_record["last_reminded_at"] = (
+            answered_at + reminded_after_answer
+        ).isoformat()
+    return student_record
+
+
+def test_the_comeback_reminder_is_due_in_the_hour_after_7_days() -> None:
+    student_record = _record_silent_for(
+        timedelta(days=7, minutes=10), reminded_after_answer=timedelta(hours=4)
+    )
+
+    assert _due_reminder_with_4h_interval(student_record) is ReminderKind.comeback
+
+
+def test_no_comeback_reminder_before_7_days() -> None:
+    student_record = _record_silent_for(
+        timedelta(days=6, minutes=10), reminded_after_answer=timedelta(hours=4)
+    )
+
+    assert _due_reminder_with_4h_interval(student_record) is None
+
+
+def test_no_comeback_reminder_outside_the_hour_of_the_last_answer() -> None:
+    student_record = _record_silent_for(
+        timedelta(days=7, hours=2), reminded_after_answer=timedelta(hours=4)
+    )
+
+    assert _due_reminder_with_4h_interval(student_record) is None
+
+
+def test_a_missed_comeback_hour_comes_again_the_next_day() -> None:
+    student_record = _record_silent_for(
+        timedelta(days=8, minutes=10), reminded_after_answer=timedelta(hours=4)
+    )
+
+    assert _due_reminder_with_4h_interval(student_record) is ReminderKind.comeback
+
+
+def test_the_comeback_reminder_reaches_a_learner_silent_for_30_days() -> None:
+    student_record = _record_silent_for(
+        timedelta(days=30, minutes=10), reminded_after_answer=timedelta(hours=4)
+    )
+
+    assert _due_reminder_with_4h_interval(student_record) is ReminderKind.comeback
+
+
+def test_no_comeback_reminder_after_60_days() -> None:
+    student_record = _record_silent_for(
+        timedelta(days=90, minutes=10), reminded_after_answer=timedelta(hours=4)
+    )
+
+    assert _due_reminder_with_4h_interval(student_record) is None
+
+
+def test_the_comeback_reminder_comes_once() -> None:
+    student_record = _record_silent_for(
+        timedelta(days=8, minutes=10),
+        reminded_after_answer=timedelta(days=7, minutes=10),
+    )
+
+    assert _due_reminder_with_4h_interval(student_record) is None
+
+
+def test_an_answer_starts_a_new_period_for_the_comeback_reminder() -> None:
+    student_record = _record_silent_for(
+        timedelta(days=7, minutes=10), reminded_after_answer=-timedelta(days=13)
+    )
+
+    assert _due_reminder_with_4h_interval(student_record) is ReminderKind.comeback
+
+
+def test_the_comeback_reminder_comes_before_a_held_back_usual_reminder() -> None:
+    student_record = _record_silent_for(
+        timedelta(days=7, minutes=10), reminded_after_answer=None
+    )
+
+    assert _due_reminder_with_4h_interval(student_record) is ReminderKind.comeback
+
+
+def test_no_comeback_reminder_soon_after_a_held_back_usual_reminder() -> None:
+    student_record = _record_silent_for(
+        timedelta(days=7, minutes=10),
+        reminded_after_answer=timedelta(days=6, hours=23),
+    )
+
+    assert _due_reminder_with_4h_interval(student_record) is None
+
+
+def test_an_active_snooze_stops_the_comeback_reminder() -> None:
+    student_record = _record_silent_for(
+        timedelta(days=7, minutes=10),
+        reminded_after_answer=timedelta(days=6, hours=23, minutes=40),
+    )
+    student_record["snoozed_until"] = (
+        datetime.now(UTC) + timedelta(minutes=30)
+    ).isoformat()
+
+    assert _due_reminder_with_4h_interval(student_record) is None
+
+
+def test_the_comeback_reminder_needs_something_to_practice() -> None:
+    student_record = _record_silent_for(
+        timedelta(days=7, minutes=10), reminded_after_answer=timedelta(hours=4)
+    )
+    student_record["word_schedule"] = {
+        "warten": {
+            "government": {
+                "repetition_interval": 30,
+                "due_date": (datetime.now(UTC).date() + timedelta(days=20)).isoformat(),
+            },
+        },
+    }
+
+    tutor = Tutor(Course([make_exercise(word="warten")]), student_record)
+
+    assert tutor.due_reminder(timedelta(hours=4)) is None

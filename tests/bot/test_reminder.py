@@ -791,3 +791,78 @@ async def test_a_snoozed_reminder_comes_after_the_snooze(
     [sent] = await tick_and_get_sent()
     assert sent.text == RU.reminder_text
     assert await tick_and_get_sent() == []
+
+
+async def test_tick_sends_a_comeback_reminder_after_a_week(
+    telegram_bot_token: str,
+    redis_storage: RedisStorage,
+    student_record_book: StudentRecordBook,
+    student_identity_store: StudentIdentityStore,
+    seed_student_record: SeedStudentRecord,
+) -> None:
+    bot = Bot(token=telegram_bot_token)
+    student_id = await student_identity_store.resolve_or_create_student_id(
+        "telegram", "1"
+    )
+    await seed_student_record(student_id, _record_silent_for_a_week())
+
+    mock_request = _make_request_mock()
+    with patch.object(bot.session, "make_request", mock_request):
+        await tick(
+            bot,
+            redis_storage,
+            student_record_book,
+            student_identity_store,
+            Course([make_exercise()]),
+        )
+
+    [sent] = [
+        call.args[1]
+        for call in mock_request.call_args_list
+        if isinstance(call.args[1], SendMessage)
+    ]
+    assert sent.text == f"{RU.reminder_comeback_text}\n\n{RU.reminder_turn_off_hint}"
+
+
+async def test_tick_sends_no_comeback_reminder_when_reminders_are_off(
+    telegram_bot_token: str,
+    redis_storage: RedisStorage,
+    student_record_book: StudentRecordBook,
+    student_identity_store: StudentIdentityStore,
+    seed_student_record: SeedStudentRecord,
+) -> None:
+    bot = Bot(token=telegram_bot_token)
+    student_id = await student_identity_store.resolve_or_create_student_id(
+        "telegram", "1"
+    )
+    await seed_student_record(student_id, _record_silent_for_a_week())
+    state = FSMContext(
+        storage=redis_storage, key=StorageKey(bot_id=bot.id, chat_id=1, user_id=1)
+    )
+    await state.update_data(remind_after_hours=0)
+
+    mock_request = _make_request_mock()
+    with patch.object(bot.session, "make_request", mock_request):
+        await tick(
+            bot,
+            redis_storage,
+            student_record_book,
+            student_identity_store,
+            Course([make_exercise()]),
+        )
+
+    assert not [
+        call
+        for call in mock_request.call_args_list
+        if isinstance(call.args[1], SendMessage)
+    ]
+
+
+def _record_silent_for_a_week() -> dict:
+    now = datetime.now(UTC)
+    return {
+        "last_exercise": {
+            "answered_at": (now - timedelta(days=7, minutes=10)).isoformat()
+        },
+        "last_reminded_at": (now - timedelta(days=6, minutes=10)).isoformat(),
+    }

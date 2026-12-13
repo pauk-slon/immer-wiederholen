@@ -335,7 +335,7 @@ If one chat fails, the reminder logs the error and continues with the next chat.
 
 ### When a reminder is due
 
-`Tutor.due_reminder(remind_after)` makes the decision, so the rule stays with the rest of the schedule. It returns the kind of reminder (`usual`, `streak` or `snoozed`, see [Snooze](#snooze)) or `None`. Every reminder needs these conditions:
+`Tutor.due_reminder(remind_after)` makes the decision, so the rule stays with the rest of the schedule. It returns the kind of reminder (`usual`, `streak`, `comeback` or `snoozed`) or `None`. For `snoozed`, see [Snooze](#snooze). Every reminder needs these conditions:
 
 - **The learner has answered at least once.** A learner who pressed `/start` and never answered never gets a reminder.
 - **There's something to practice.** A review is due, or new material is available. Here the daily limit on new words doesn't count. A learner at the limit who has overdue reviews should still get a reminder. An earlier version checked only for new material and missed such learners.
@@ -348,9 +348,21 @@ A **usual reminder** also needs these conditions:
 A **streak reminder** is for a learner with a streak of at least 2 days. It also needs these conditions:
 
 - **The time is right.** It is the hour after the 24-hour mark since the last finished lesson. So the reminder comes at the time of day of the last session and about 12 hours before the streak ends.
-- **No recent reminder.** The last reminder came at least 6 hours before that mark, or there was none. So two reminders that the learner didn't ask for never come close together. A snoozed reminder comes an hour after the reminder that the learner snoozed (see [Snooze](#snooze)).
+- **No recent reminder.** The last reminder came at least 6 hours (`MIN_GAP_BETWEEN_REMINDERS`) before that mark, or there was none. So two reminders that the learner didn't ask for never come close together. A snoozed reminder comes an hour after the reminder that the learner snoozed (see [Snooze](#snooze)).
 
 Usually the streak reminder is a second reminder. It comes after a usual reminder with a short interval (see [ADR 0025](adr/0025-second-reminder-for-a-streak.md)). With the default interval of 24 hours, the usual reminder comes after the mark, so there's no streak reminder. The streak reminder comes first if the learner answered in an unfinished lesson after the last finished lesson. Then the usual reminder counts from that answer and comes later (see [ADR 0027](adr/0027-streaks-count-finished-lessons.md)).
+
+A **comeback reminder** is for a learner who didn't answer for 7 days (`COMEBACK_REMIND_AFTER`). A learner who forgot the bot otherwise never hears from it again. It also needs these conditions:
+
+- **The time is right.** It is the hour of the day that starts at the time of day of the last answer (`COMEBACK_HOUR_WINDOW`), the same approach as for the streak reminder. When the worker misses this hour, the reminder comes at the same hour the next day.
+- **The silence isn't too long.** The last answer was less than 60 days ago (`COMEBACK_REMIND_UNTIL`). A message after months of silence annoys more than it helps.
+- **No comeback reminder in this period of inactivity, and no recent reminder.** The last reminder came at least 6 hours (`MIN_GAP_BETWEEN_REMINDERS`) before the 7-day mark, or there was none. After the comeback reminder, the bot doesn't write again until the next answer.
+
+So a period of inactivity gets no comeback reminder when a usual reminder came less than 6 hours before the 7-day mark, or between two comeback hours. A usual reminder comes that late only after it was held back. We accept this, because the learner got a reminder.
+
+The comeback reminder is checked before the usual reminder. A usual reminder that was held back, for example while reminders were off, could otherwise take its place. Its send would set `last_reminded_at` after the 7-day mark, and that stops the comeback reminder. The streak reminder can't come after 7 days, because a streak breaks 36 hours after the last finished lesson.
+
+The comeback reminder acknowledges the break and ends with a hint that `/reminders` can turn reminders off. A learner who doesn't want messages can then turn them off instead of blocking the bot. It has no streak line and the same buttons as a usual reminder. A snoozed comeback reminder comes with the usual text, because the record doesn't store the kind of the snoozed reminder. See [#459](https://github.com/pauk-slon/immer-wiederholen/issues/459) for the data and the evaluation of this feature.
 
 `due_reminder()` changes nothing. The reminder calls `record_reminder_sent()` only after Telegram accepted the message, so a failed send never counts as delivered.
 
@@ -376,7 +388,7 @@ A second tap on the same reminder, when the first tap was already saved, doesn't
 
 `/reminders` offers 4, 8, 12 or 24 hours after the last answer, or off. The default is 24 hours. The bot stores the choice as `remind_after_hours`. The value `0` means off, which is different from "never chosen". "Never chosen" means the default. If the stored value is no longer offered, [`reminder_settings.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/reminder_settings.py) uses the default. The interval counts from the last answer and doesn't follow a fixed schedule (see [ADR 0011](adr/0011-remind-after-the-last-session.md)).
 
-The setting is an interval since the last session, not "every N hours" or "N times a day". It gives at most two reminders per period of inactivity that the learner didn't ask for, so reminders don't accumulate overnight. A [snooze](#snooze) adds the reminders that the learner asks for. An active learner can get several reminders a day, one after each session. The bot doesn't handle time zones. The learner's phone can mute notifications at night.
+The setting is an interval since the last session, not "every N hours" or "N times a day". Without a [snooze](#snooze), a period of inactivity has at most two reminders soon after the last answer and one [comeback reminder](#when-a-reminder-is-due) after 7 days. So reminders don't accumulate. The interval of `/reminders` doesn't change the 7 days. A snooze adds the reminders that the learner asks for. An active learner can get several reminders a day, one after each session. The bot doesn't handle time zones. The learner's phone can mute notifications at night.
 
 ### Blocked chats
 
