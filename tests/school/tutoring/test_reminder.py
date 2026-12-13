@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 from tests.plugins.curriculum import make_exercise
 from wiederholen.school.curriculum import Course
-from wiederholen.school.tutoring import Tutor
+from wiederholen.school.tutoring import ReminderKind, SnoozeResult, Tutor
 
 
 def test_record_reminder_sent_sets_last_reminded_at() -> None:
@@ -16,7 +16,7 @@ def test_record_reminder_sent_sets_last_reminded_at() -> None:
     assert before <= recorded <= datetime.now(UTC)
 
 
-def test_should_remind_is_false_when_nothing_is_due() -> None:
+def test_due_reminder_is_none_when_nothing_is_due() -> None:
     exercise = make_exercise(word="warten")
     student_record = {
         "word_schedule": {
@@ -34,17 +34,17 @@ def test_should_remind_is_false_when_nothing_is_due() -> None:
         },
     }
 
-    assert Tutor(Course([exercise]), student_record).should_remind() is False
+    assert Tutor(Course([exercise]), student_record).due_reminder() is None
 
 
-def test_should_remind_is_false_without_ever_answering() -> None:
+def test_due_reminder_is_none_without_ever_answering() -> None:
     exercise = make_exercise()
     student_record: dict = {}
 
-    assert Tutor(Course([exercise]), student_record).should_remind() is False
+    assert Tutor(Course([exercise]), student_record).due_reminder() is None
 
 
-def test_should_remind_is_false_when_answered_recently() -> None:
+def test_due_reminder_is_none_when_answered_recently() -> None:
     exercise = make_exercise()
     student_record = {
         "last_exercise": {
@@ -52,10 +52,10 @@ def test_should_remind_is_false_when_answered_recently() -> None:
         },
     }
 
-    assert Tutor(Course([exercise]), student_record).should_remind() is False
+    assert Tutor(Course([exercise]), student_record).due_reminder() is None
 
 
-def test_should_remind_is_true_after_24h_since_last_answer_with_due_material() -> None:
+def test_due_reminder_is_usual_after_24h_since_last_answer_with_due_material() -> None:
     exercise = make_exercise()
     student_record = {
         "last_exercise": {
@@ -63,10 +63,12 @@ def test_should_remind_is_true_after_24h_since_last_answer_with_due_material() -
         },
     }
 
-    assert Tutor(Course([exercise]), student_record).should_remind() is True
+    assert (
+        Tutor(Course([exercise]), student_record).due_reminder() is ReminderKind.usual
+    )
 
 
-def test_should_remind_is_true_for_an_overdue_review_with_no_new_pairs_available() -> (
+def test_due_reminder_is_usual_for_an_overdue_review_with_no_new_pairs_available() -> (
     None
 ):
     # A word already introduced, with a genuinely overdue review, and
@@ -89,10 +91,12 @@ def test_should_remind_is_true_for_an_overdue_review_with_no_new_pairs_available
         },
     }
 
-    assert Tutor(Course([exercise]), student_record).should_remind() is True
+    assert (
+        Tutor(Course([exercise]), student_record).due_reminder() is ReminderKind.usual
+    )
 
 
-def test_should_remind_is_true_for_a_linked_pair_due_from_yesterday() -> None:
+def test_due_reminder_is_usual_for_a_linked_pair_due_from_yesterday() -> None:
     exercise = make_exercise(word="mit", topic="preposition_meaning")
     student_record = {
         "word_schedule": {
@@ -108,10 +112,12 @@ def test_should_remind_is_true_for_a_linked_pair_due_from_yesterday() -> None:
         },
     }
 
-    assert Tutor(Course([exercise]), student_record).should_remind() is True
+    assert (
+        Tutor(Course([exercise]), student_record).due_reminder() is ReminderKind.usual
+    )
 
 
-def test_should_remind_is_false_if_already_reminded_since_last_answer() -> None:
+def test_due_reminder_is_none_if_already_reminded_since_last_answer() -> None:
     exercise = make_exercise()
     last_answered_at = datetime.now(UTC) - timedelta(hours=25)
     student_record = {
@@ -119,10 +125,10 @@ def test_should_remind_is_false_if_already_reminded_since_last_answer() -> None:
         "last_reminded_at": (last_answered_at + timedelta(minutes=1)).isoformat(),
     }
 
-    assert Tutor(Course([exercise]), student_record).should_remind() is False
+    assert Tutor(Course([exercise]), student_record).due_reminder() is None
 
 
-def test_should_remind_is_true_if_answered_again_since_last_reminder() -> None:
+def test_due_reminder_is_usual_if_answered_again_since_last_reminder() -> None:
     exercise = make_exercise()
     last_reminded_at = datetime.now(UTC) - timedelta(days=2)
     last_answered_at = datetime.now(UTC) - timedelta(hours=25)
@@ -131,10 +137,12 @@ def test_should_remind_is_true_if_answered_again_since_last_reminder() -> None:
         "last_reminded_at": last_reminded_at.isoformat(),
     }
 
-    assert Tutor(Course([exercise]), student_record).should_remind() is True
+    assert (
+        Tutor(Course([exercise]), student_record).due_reminder() is ReminderKind.usual
+    )
 
 
-def test_should_remind_honors_a_shorter_remind_after() -> None:
+def test_due_reminder_honors_a_shorter_remind_after() -> None:
     exercise = make_exercise()
     student_record = {
         "last_exercise": {
@@ -144,8 +152,8 @@ def test_should_remind_honors_a_shorter_remind_after() -> None:
 
     tutor = Tutor(Course([exercise]), student_record)
 
-    assert tutor.should_remind(timedelta(hours=4)) is True
-    assert tutor.should_remind(timedelta(hours=8)) is False
+    assert tutor.due_reminder(timedelta(hours=4)) is ReminderKind.usual
+    assert tutor.due_reminder(timedelta(hours=8)) is None
 
 
 def _reminded_record(
@@ -162,31 +170,31 @@ def _reminded_record(
     return student_record
 
 
-def _should_remind_with_4h_interval(student_record: dict) -> bool:
+def _due_reminder_with_4h_interval(student_record: dict) -> ReminderKind | None:
     tutor = Tutor(Course([make_exercise()]), student_record)
-    return tutor.should_remind(timedelta(hours=4))
+    return tutor.due_reminder(timedelta(hours=4))
 
 
-def test_should_remind_again_at_24h_when_the_streak_is_alive() -> None:
+def test_due_reminder_again_at_24h_when_the_streak_is_alive() -> None:
     student_record = _reminded_record(timedelta(hours=24), timedelta(hours=20))
 
-    assert _should_remind_with_4h_interval(student_record) is True
+    assert _due_reminder_with_4h_interval(student_record) is ReminderKind.streak
 
 
-def test_should_remind_again_after_a_12h_first_reminder_from_a_late_sweep() -> None:
+def test_due_reminder_again_after_a_12h_first_reminder_from_a_late_sweep() -> None:
     student_record = _reminded_record(
         timedelta(hours=24, minutes=30), timedelta(hours=12, minutes=15)
     )
 
-    assert _should_remind_with_4h_interval(student_record) is True
+    assert _due_reminder_with_4h_interval(student_record) is ReminderKind.streak
 
 
-def test_should_remind_again_with_a_2_day_streak() -> None:
+def test_due_reminder_again_with_a_2_day_streak() -> None:
     student_record = _reminded_record(
         timedelta(hours=24, minutes=30), timedelta(hours=20), streak_days=2
     )
 
-    assert _should_remind_with_4h_interval(student_record) is True
+    assert _due_reminder_with_4h_interval(student_record) is ReminderKind.streak
 
 
 def test_should_not_remind_again_with_a_1_day_streak() -> None:
@@ -194,7 +202,7 @@ def test_should_not_remind_again_with_a_1_day_streak() -> None:
         timedelta(hours=24, minutes=30), timedelta(hours=20), streak_days=1
     )
 
-    assert _should_remind_with_4h_interval(student_record) is False
+    assert _due_reminder_with_4h_interval(student_record) is None
 
 
 def test_should_not_remind_again_without_a_streak() -> None:
@@ -202,27 +210,27 @@ def test_should_not_remind_again_without_a_streak() -> None:
         timedelta(hours=24, minutes=30), timedelta(hours=20), streak_days=None
     )
 
-    assert _should_remind_with_4h_interval(student_record) is False
+    assert _due_reminder_with_4h_interval(student_record) is None
 
 
 def test_should_not_remind_again_before_24h() -> None:
     student_record = _reminded_record(timedelta(hours=23), timedelta(hours=19))
 
-    assert _should_remind_with_4h_interval(student_record) is False
+    assert _due_reminder_with_4h_interval(student_record) is None
 
 
 def test_should_not_remind_again_after_the_window_closed() -> None:
     student_record = _reminded_record(timedelta(hours=25), timedelta(hours=21))
 
-    assert _should_remind_with_4h_interval(student_record) is False
+    assert _due_reminder_with_4h_interval(student_record) is None
 
 
-def test_should_remind_again_when_the_first_reminder_is_exactly_the_gap_away() -> None:
+def test_due_reminder_again_when_the_first_reminder_is_exactly_the_gap_away() -> None:
     student_record = _reminded_record(
         timedelta(hours=24, minutes=30), timedelta(hours=6, minutes=30)
     )
 
-    assert _should_remind_with_4h_interval(student_record) is True
+    assert _due_reminder_with_4h_interval(student_record) is ReminderKind.streak
 
 
 def test_should_not_remind_again_when_the_first_reminder_came_late() -> None:
@@ -230,7 +238,7 @@ def test_should_not_remind_again_when_the_first_reminder_came_late() -> None:
         timedelta(hours=24, minutes=30), timedelta(hours=6, minutes=29)
     )
 
-    assert _should_remind_with_4h_interval(student_record) is False
+    assert _due_reminder_with_4h_interval(student_record) is None
 
 
 def test_should_not_remind_a_third_time() -> None:
@@ -238,7 +246,7 @@ def test_should_not_remind_a_third_time() -> None:
         timedelta(hours=24, minutes=30), timedelta(minutes=15)
     )
 
-    assert _should_remind_with_4h_interval(student_record) is False
+    assert _due_reminder_with_4h_interval(student_record) is None
 
 
 def test_should_not_remind_again_with_nothing_to_practice() -> None:
@@ -256,7 +264,7 @@ def test_should_not_remind_again_with_nothing_to_practice() -> None:
 
     tutor = Tutor(Course([make_exercise(word="warten")]), student_record)
 
-    assert tutor.should_remind(timedelta(hours=4)) is False
+    assert tutor.due_reminder(timedelta(hours=4)) is None
 
 
 def test_the_streak_reminder_counts_from_the_last_finished_lesson() -> None:
@@ -267,7 +275,7 @@ def test_the_streak_reminder_counts_from_the_last_finished_lesson() -> None:
     student_record["last_lesson_finished_at"] = finished_at.isoformat()
     student_record["streak"]["counted_at"] = finished_at.isoformat()
 
-    assert _should_remind_with_4h_interval(student_record) is True
+    assert _due_reminder_with_4h_interval(student_record) is ReminderKind.streak
 
 
 def test_the_streak_reminder_comes_before_any_usual_reminder() -> None:
@@ -277,4 +285,195 @@ def test_the_streak_reminder_comes_before_any_usual_reminder() -> None:
     student_record["last_lesson_finished_at"] = finished_at.isoformat()
     student_record["streak"]["counted_at"] = finished_at.isoformat()
 
-    assert _should_remind_with_4h_interval(student_record) is True
+    assert _due_reminder_with_4h_interval(student_record) is ReminderKind.streak
+
+
+def _snoozed_record(
+    *,
+    answered_ago: timedelta,
+    reminded_ago: timedelta,
+    snooze_ends_in: timedelta,
+    streak_days: int | None = None,
+) -> dict:
+    student_record = _reminded_record(
+        answered_ago, reminded_ago, streak_days=streak_days
+    )
+    student_record["snoozed_until"] = (datetime.now(UTC) + snooze_ends_in).isoformat()
+    return student_record
+
+
+def test_snooze_starts_after_a_reminder() -> None:
+    student_record = _reminded_record(
+        timedelta(hours=25), timedelta(minutes=10), streak_days=None
+    )
+    before = datetime.now(UTC)
+
+    result = Tutor(Course([make_exercise()]), student_record).snooze(timedelta(hours=1))
+
+    assert result is SnoozeResult.started
+    snoozed_until = datetime.fromisoformat(student_record["snoozed_until"])
+    assert before + timedelta(hours=1) <= snoozed_until
+    assert snoozed_until <= datetime.now(UTC) + timedelta(hours=1)
+
+
+def test_a_second_snooze_of_the_same_reminder_changes_nothing() -> None:
+    student_record = _reminded_record(
+        timedelta(hours=25), timedelta(minutes=10), streak_days=None
+    )
+    tutor = Tutor(Course([make_exercise()]), student_record)
+    tutor.snooze(timedelta(hours=1))
+    snoozed_until = student_record["snoozed_until"]
+
+    assert tutor.snooze(timedelta(hours=1)) is SnoozeResult.already_started
+    assert student_record["snoozed_until"] == snoozed_until
+
+
+def test_snooze_does_not_start_after_an_answer_since_the_reminder() -> None:
+    student_record = _reminded_record(
+        timedelta(minutes=5), timedelta(minutes=10), streak_days=None
+    )
+
+    result = Tutor(Course([make_exercise()]), student_record).snooze(timedelta(hours=1))
+
+    assert result is SnoozeResult.not_started
+    assert "snoozed_until" not in student_record
+
+
+def test_snooze_does_not_start_without_a_reminder() -> None:
+    student_record = _reminded_record(
+        timedelta(hours=25), timedelta(minutes=10), streak_days=None
+    )
+    del student_record["last_reminded_at"]
+
+    result = Tutor(Course([make_exercise()]), student_record).snooze(timedelta(hours=1))
+
+    assert result is SnoozeResult.not_started
+
+
+def test_the_snoozed_reminder_is_due_at_the_end_of_the_snooze() -> None:
+    student_record = _snoozed_record(
+        answered_ago=timedelta(hours=25),
+        reminded_ago=timedelta(minutes=61),
+        snooze_ends_in=-timedelta(minutes=1),
+    )
+
+    assert _due_reminder_with_4h_interval(student_record) is ReminderKind.snoozed
+
+
+def test_the_snoozed_reminder_is_not_due_before_the_end_of_the_snooze() -> None:
+    student_record = _snoozed_record(
+        answered_ago=timedelta(hours=25),
+        reminded_ago=timedelta(minutes=30),
+        snooze_ends_in=timedelta(minutes=30),
+    )
+
+    assert _due_reminder_with_4h_interval(student_record) is None
+
+
+def test_the_snoozed_reminder_comes_once() -> None:
+    student_record = _snoozed_record(
+        answered_ago=timedelta(hours=25),
+        reminded_ago=timedelta(minutes=1),
+        snooze_ends_in=-timedelta(minutes=5),
+    )
+
+    assert _due_reminder_with_4h_interval(student_record) is None
+
+
+def test_an_answer_cancels_the_snooze() -> None:
+    student_record = _snoozed_record(
+        answered_ago=timedelta(minutes=30),
+        reminded_ago=timedelta(minutes=61),
+        snooze_ends_in=-timedelta(minutes=1),
+    )
+
+    assert _due_reminder_with_4h_interval(student_record) is None
+
+
+def test_the_snoozed_reminder_needs_something_to_practice() -> None:
+    student_record = _snoozed_record(
+        answered_ago=timedelta(hours=25),
+        reminded_ago=timedelta(minutes=61),
+        snooze_ends_in=-timedelta(minutes=1),
+    )
+    student_record["word_schedule"] = {
+        "warten": {
+            "government": {
+                "repetition_interval": 30,
+                "due_date": (datetime.now(UTC).date() + timedelta(days=20)).isoformat(),
+            },
+        },
+    }
+
+    tutor = Tutor(Course([make_exercise(word="warten")]), student_record)
+
+    assert tutor.due_reminder(timedelta(hours=4)) is None
+
+
+def test_an_active_snooze_stops_the_streak_reminder() -> None:
+    # A tap on a reminder 7 hours old starts a snooze just before the streak
+    # mark
+    student_record = _snoozed_record(
+        answered_ago=timedelta(hours=24, minutes=30),
+        reminded_ago=timedelta(hours=7),
+        snooze_ends_in=timedelta(minutes=30),
+        streak_days=5,
+    )
+
+    assert _due_reminder_with_4h_interval(student_record) is None
+    del student_record["snoozed_until"]
+    assert _due_reminder_with_4h_interval(student_record) is ReminderKind.streak
+
+
+def test_a_snooze_cancelled_by_an_answer_does_not_stop_the_streak_reminder() -> None:
+    # The learner answered during the snooze but didn't finish the lesson
+    student_record = _snoozed_record(
+        answered_ago=timedelta(minutes=10),
+        reminded_ago=timedelta(hours=7),
+        snooze_ends_in=timedelta(minutes=30),
+        streak_days=5,
+    )
+    finished_at = datetime.now(UTC) - timedelta(hours=24, minutes=30)
+    student_record["last_lesson_finished_at"] = finished_at.isoformat()
+    student_record["streak"]["counted_at"] = finished_at.isoformat()
+
+    assert _due_reminder_with_4h_interval(student_record) is ReminderKind.streak
+
+
+def test_no_streak_reminder_soon_after_a_snoozed_reminder() -> None:
+    student_record = _snoozed_record(
+        answered_ago=timedelta(hours=24, minutes=30),
+        reminded_ago=timedelta(hours=2),
+        snooze_ends_in=-timedelta(hours=2, minutes=5),
+        streak_days=5,
+    )
+
+    assert _due_reminder_with_4h_interval(student_record) is None
+
+
+def test_can_snooze_without_a_streak() -> None:
+    student_record = _reminded_record(
+        timedelta(hours=25), timedelta(minutes=10), streak_days=None
+    )
+
+    tutor = Tutor(Course([make_exercise()]), student_record)
+
+    assert tutor.can_snooze(timedelta(hours=1, minutes=15)) is True
+
+
+def test_can_snooze_when_the_streak_ends_later_than_the_margin() -> None:
+    # The streak breaks 36 hours after the last answer, so in 2 hours here
+    student_record = _reminded_record(timedelta(hours=34), timedelta(minutes=10))
+
+    tutor = Tutor(Course([make_exercise()]), student_record)
+
+    assert tutor.can_snooze(timedelta(hours=1, minutes=15)) is True
+
+
+def test_cannot_snooze_when_the_streak_ends_sooner_than_the_margin() -> None:
+    # The streak breaks in 1 hour
+    student_record = _reminded_record(timedelta(hours=35), timedelta(minutes=10))
+
+    tutor = Tutor(Course([make_exercise()]), student_record)
+
+    assert tutor.can_snooze(timedelta(hours=1, minutes=15)) is False

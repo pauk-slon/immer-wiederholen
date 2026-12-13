@@ -2,6 +2,7 @@ import random
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from enum import StrEnum
 from functools import cached_property
 from typing import Final, Literal
 
@@ -68,6 +69,21 @@ class Progress:
 class Streak:
     days: int
     breaks_at: datetime
+
+
+class ReminderKind(StrEnum):
+    usual = "usual"
+    streak = "streak"
+    snoozed = "snoozed"
+
+
+class SnoozeResult(StrEnum):
+    started = "started"
+    # A snooze for the last reminder already started, for example after a
+    # double tap
+    already_started = "already_started"
+    # The learner answered after the last reminder
+    not_started = "not_started"
 
 
 def _is_answer_correct(exercise: Exercise, answer: str) -> bool:
@@ -655,26 +671,33 @@ class Tutor:
             [word for word, interval in scored if interval == best_interval]
         )
 
-    def should_remind(self, remind_after: timedelta = REMIND_AFTER) -> bool:
+    def due_reminder(
+        self, remind_after: timedelta = REMIND_AFTER
+    ) -> ReminderKind | None:
         if not self._get_due_pairs() and not self._get_available_not_scheduled_pairs():
-            return False
+            return None
         if (last_answered_at := self._get_last_answered_at()) is None:
-            return False
+            return None
         now = datetime.now(UTC)
         last_reminded_at = self._student_record.last_reminded_at
+        snoozed_until = self._get_pending_snooze_end()
+        if snoozed_until is not None:
+            # During an active snooze no other reminder comes, so a streak
+            # reminder doesn't come shortly before the snoozed one
+            return ReminderKind.snoozed if snoozed_until <= now else None
         if (
             last_reminded_at is None or last_reminded_at < last_answered_at
         ) and now - last_answered_at >= remind_after:
-            return True
+            return ReminderKind.usual
         # The streak reminder counts from the last finished lesson, as
         # breaks_at does, and the usual reminder from the last answer. So an
         # answer in an unfinished lesson doesn't put the streak reminder off
         streak = self.streak()
         last_practiced_at = self._get_last_practiced_at()
         if streak is None or last_practiced_at is None:
-            return False
+            return None
         streak_reminder_at = last_practiced_at + self.STREAK_REMIND_AFTER
-        return (
+        if (
             streak.days >= self.STREAK_REMIND_MIN_DAYS
             and streak_reminder_at
             <= now
@@ -683,7 +706,48 @@ class Tutor:
                 last_reminded_at is None
                 or last_reminded_at <= streak_reminder_at - self.STREAK_REMIND_MIN_GAP
             )
+        ):
+            return ReminderKind.streak
+        return None
+
+    def _get_pending_snooze_end(self) -> datetime | None:
+        # The end of a snooze whose reminder wasn't sent yet and that no
+        # answer cancelled. The send and an answer both end it, so nothing
+        # clears snoozed_until
+        last_reminded_at = self._student_record.last_reminded_at
+        snoozed_until = self._student_record.snoozed_until
+        if (
+            last_reminded_at is None
+            or snoozed_until is None
+            or not self._has_unanswered_reminder()
+            or snoozed_until <= last_reminded_at
+        ):
+            return None
+        return snoozed_until
+
+    def _has_unanswered_reminder(self) -> bool:
+        # A reminder came, and no answer after it
+        last_reminded_at = self._student_record.last_reminded_at
+        last_answered_at = self._get_last_answered_at()
+        return last_reminded_at is not None and (
+            last_answered_at is None or last_answered_at < last_reminded_at
         )
+
+    def snooze(self, interval: timedelta) -> SnoozeResult:
+        if not self._has_unanswered_reminder():
+            return SnoozeResult.not_started
+        last_reminded_at = self._student_record.last_reminded_at
+        assert last_reminded_at is not None
+        snoozed_until = self._student_record.snoozed_until
+        if snoozed_until is not None and snoozed_until > last_reminded_at:
+            return SnoozeResult.already_started
+        self._student_record.snoozed_until = datetime.now(UTC) + interval
+        return SnoozeResult.started
+
+    def can_snooze(self, margin: timedelta) -> bool:
+        # A snoozed reminder after the end of the streak would come too late
+        streak = self.streak()
+        return streak is None or streak.breaks_at - datetime.now(UTC) >= margin
 
     def record_reminder_sent(self) -> None:
         self._student_record.last_reminded_at = datetime.now(UTC)

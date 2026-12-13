@@ -141,6 +141,11 @@ class Locale:
     btn_start: str
     # The "Next exercise" button of a reminder, an answer to its question
     btn_study: str
+    # The button of a reminder that asks for it again later
+    btn_snooze: str
+    reminder_snoozed: str
+    # After a tap on "Remind me later" when the learner already practiced
+    reminder_snooze_not_started: str
     progress_text: str
     nothing_due_text: str
     unexpected_message: str
@@ -228,6 +233,9 @@ RU: Final = Locale(
     btn_continue="Продолжить",
     btn_start="Начать",
     btn_study="Позаниматься",
+    btn_snooze="Напомнить позже",
+    reminder_snoozed="⏰ Хорошо, напомню через час",
+    reminder_snooze_not_started="Вы уже позанимались после этого напоминания",
     progress_text=(
         "📊 Ваш прогресс\n"
         "\n"
@@ -315,6 +323,9 @@ EN: Final = Locale(
     btn_continue="Continue",
     btn_start="Start",
     btn_study="Let's study",
+    btn_snooze="Remind me later",
+    reminder_snoozed="⏰ OK, I'll remind you in an hour",
+    reminder_snooze_not_started="You've already practiced since this reminder",
     progress_text=(
         "📊 Your progress\n"
         "\n"

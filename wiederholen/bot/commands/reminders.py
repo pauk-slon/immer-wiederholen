@@ -1,6 +1,7 @@
 from typing import Final
 
 from aiogram import F, Router
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 from aiogram.types import (
@@ -14,12 +15,22 @@ from wiederholen.bot.commands.wiederholen import make_next_button
 from wiederholen.bot.l10n import LOCALES, Locale, get_language, radio_option
 from wiederholen.bot.pending_buttons import (
     clear_stale_buttons,
+    forget_buttoned_message,
     remember_buttoned_message,
 )
 from wiederholen.bot.reminder_settings import (
     REMIND_AFTER_HOURS_OPTIONS,
     REMINDERS_OFF,
+    SNOOZE_INTERVAL,
+    SNOOZE_REMINDER,
     get_remind_after_hours,
+)
+from wiederholen.school import (
+    Course,
+    SnoozeResult,
+    StudentIdentityStore,
+    StudentRecordBook,
+    Tutor,
 )
 
 router = Router()
@@ -79,3 +90,39 @@ async def handle_set_remind_after(callback: CallbackQuery, state: FSMContext) ->
         )
         await remember_buttoned_message(state, callback.message)
     await callback.answer()
+
+
+@router.callback_query(F.data == SNOOZE_REMINDER)
+async def handle_snooze_reminder(
+    callback: CallbackQuery,
+    state: FSMContext,
+    course: Course,
+    student_record_book: StudentRecordBook,
+    student_identity_store: StudentIdentityStore,
+) -> None:
+    locale = LOCALES[get_language(await state.get_data())]
+    student_id = await student_identity_store.resolve_or_create_student_id(
+        "telegram", str(callback.from_user.id)
+    )
+    async with student_record_book.check_out(student_id) as student_record:
+        result = Tutor(course, student_record).snooze(SNOOZE_INTERVAL)
+        if result is SnoozeResult.already_started:
+            await callback.answer()
+            return
+        reply = (
+            locale.reminder_snoozed
+            if result is SnoozeResult.started
+            else locale.reminder_snooze_not_started
+        )
+        if not isinstance(callback.message, Message):
+            # Telegram no longer gives an old message, so the reply is a toast
+            await callback.answer(reply)
+            return
+        try:
+            await callback.message.edit_reply_markup(reply_markup=None)
+        except TelegramBadRequest as error:
+            if "message is not modified" not in error.message:
+                raise
+        await forget_buttoned_message(state)
+        await callback.message.answer(reply)
+        await callback.answer()
