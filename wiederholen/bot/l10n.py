@@ -141,8 +141,9 @@ class Locale:
     btn_start: str
     # The "Next exercise" button of a reminder, an answer to its question
     btn_study: str
-    # The button of a reminder that asks for it again later
+    # The button that snoozes a reminder
     btn_snooze: str
+    # After a tap that started a snooze
     reminder_snoozed: str
     # After a tap on "Remind me later" when the learner already practiced
     reminder_snooze_not_started: str
