@@ -777,6 +777,19 @@ async def test_a_skip_shows_the_reference_without_a_model_call(
     assert _buttons(reference) == [(RU.btn_next_sentence, NEXT_SENTENCE)]
 
 
+async def test_a_second_fast_skip_doesnt_skip_the_next_sentence(
+    send: Any, state: FSMContext, generate: AsyncMock
+) -> None:
+    await _start(send, state)
+    await send.callback(SKIP)
+
+    requests = await send.callback(SKIP)
+
+    assert _sent(requests) == []
+    assert (await state.get_data())["lesson_recall_position"] == 1
+    assert await state.get_state() == LessonRecallState.reading.state
+
+
 async def test_a_skip_on_an_inaccessible_message_does_nothing(
     send: Any,
     state: FSMContext,
