@@ -512,7 +512,7 @@ async def test_a_generation_result_is_dropped_if_the_chat_moved_on(
     assert len((await state.get_data())[STARTED_AT_KEY]) == 1
 
 
-async def test_a_translation_is_checked_and_the_next_sentence_follows(
+async def test_a_translation_is_checked(
     send: Any, state: FSMContext, generate: AsyncMock, check: AsyncMock, client: Mock
 ) -> None:
     await _start(send, state)
@@ -524,8 +524,20 @@ async def test_a_translation_is_checked_and_the_next_sentence_follows(
     assert args[1] == generate.return_value
     assert args[2:] == (0, "Wir warten.")
     assert kwargs == {"guide": GUIDE}
-    result, sentence = _sent(requests)[-2:]
+    [result] = _sent(requests)
     assert result.text == f"{RU.correct_mark} {RU.correct}"
+
+
+async def test_a_right_translation_waits_for_the_learner(
+    send: Any, state: FSMContext, generate: AsyncMock, check: AsyncMock
+) -> None:
+    await _start(send, state)
+
+    [result] = _sent(await send.message("Wir warten."))
+
+    assert _buttons(result) == [(RU.btn_next_sentence, NEXT_SENTENCE)]
+    assert await state.get_state() == LessonRecallState.reading.state
+    [sentence] = _sent(await send.callback(NEXT_SENTENCE))
     assert sentence.text == "2/2 ✍️ Переведите:\nВторая фраза."
 
 
@@ -672,6 +684,7 @@ async def test_the_last_result_leads_to_the_next_exercise(
 ) -> None:
     await _start(send, state)
     await send.message("Wir warten.")
+    await send.callback(NEXT_SENTENCE)
 
     requests = await send.message("Ich hoffe.")
 
@@ -694,6 +707,7 @@ async def test_a_skip_of_the_last_sentence_leads_to_the_next_exercise(
 ) -> None:
     await _start(send, state)
     await send.callback(SKIP)
+    await send.callback(NEXT_SENTENCE)
 
     requests = await send.callback(SKIP)
 
@@ -735,7 +749,7 @@ async def test_a_failed_check_keeps_the_answer_for_another_try(
     check.side_effect = None
     requests = await send.callback(RESEND)
     assert check.call_args.args[2:] == (0, "Wir warten.")
-    assert _sent(requests)[-1].text == "2/2 ✍️ Переведите:\nВторая фраза."
+    assert _sent(requests)[-1].text == f"{RU.correct_mark} {RU.correct}"
 
 
 async def test_a_resend_without_an_answer_does_nothing(
@@ -757,10 +771,23 @@ async def test_a_skip_shows_the_reference_without_a_model_call(
     requests = await send.callback(SKIP)
 
     check.assert_not_called()
-    reference, sentence = _sent(requests)[-2:]
+    [reference] = _sent(requests)
     assert reference.text == "Вариант перевода:\n<blockquote>Ref 0</blockquote>"
     assert reference.parse_mode == "HTML"
-    assert sentence.text == "2/2 ✍️ Переведите:\nВторая фраза."
+    assert _buttons(reference) == [(RU.btn_next_sentence, NEXT_SENTENCE)]
+
+
+async def test_a_second_fast_skip_doesnt_skip_the_next_sentence(
+    send: Any, state: FSMContext, generate: AsyncMock
+) -> None:
+    await _start(send, state)
+    await send.callback(SKIP)
+
+    requests = await send.callback(SKIP)
+
+    assert _sent(requests) == []
+    assert (await state.get_data())["lesson_recall_position"] == 1
+    assert await state.get_state() == LessonRecallState.reading.state
 
 
 async def test_a_skip_on_an_inaccessible_message_does_nothing(
@@ -1026,7 +1053,7 @@ async def test_the_check_uses_the_language_of_the_start(
 
     requests = await send.message("Wir warten.")
 
-    assert _sent(requests)[-2].text == "✅ Correct!"
+    assert _sent(requests)[-1].text == "✅ Correct!"
 
 
 async def test_the_spans_record_the_generation_and_the_check(
@@ -1263,6 +1290,7 @@ async def test_the_last_sentence_is_recorded_on_the_update_span(
 ) -> None:
     await _start(send, state)
     await send.callback(SKIP)
+    await send.callback(NEXT_SENTENCE)
 
     with patch(
         "wiederholen.bot.commands.lesson_recall.trace", spec=otel_trace
@@ -1395,19 +1423,3 @@ async def test_the_summary_counts_the_right_translations(
     assert summary.text == RU.lesson_recall_summary.format(
         score=format_score(1, 2, "ru")
     )
-
-
-async def test_a_right_translation_with_an_explanation_waits_for_the_learner(
-    send: Any, state: FSMContext, generate: AsyncMock, check: AsyncMock
-) -> None:
-    await _start(send, state)
-    check.return_value = TranslationCheck(
-        is_correct=True, explanation="Верно, warten auf.", correction=None
-    )
-
-    requests = await send.message("Wir warten auf.")
-
-    [result] = _sent(requests)
-    assert result.text == f"{RU.correct_mark} Верно, warten auf."
-    assert _buttons(result) == [(RU.btn_next_sentence, NEXT_SENTENCE)]
-    assert await state.get_state() == LessonRecallState.reading.state
