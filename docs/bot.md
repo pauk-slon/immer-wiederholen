@@ -358,9 +358,11 @@ Usually the streak reminder is a second reminder. It comes after a usual reminde
 
 A reminder can come when the learner can't practice. The "Remind me later" button of a reminder asks for the reminder again after the snooze interval (`SNOOZE_INTERVAL` in [`reminder_settings.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/reminder_settings.py), 1 hour). The snoozed reminder comes up to one poll interval later, because the worker runs every 15 minutes. It has the same text and buttons as a usual reminder, so the learner can snooze again. See [#457](https://github.com/pauk-slon/immer-wiederholen/issues/457) for the data and the evaluation of this feature.
 
-`Tutor.snooze(interval)` stores the end of the snooze as `snoozed_until` in the student record. It doesn't start a snooze when the learner answered after the last reminder, for example in the web app. Then the bot doesn't promise a reminder. When Telegram no longer gives the old message of the reminder, the reply is a short notice on the button instead of a message.
+`Tutor.snooze(interval)` stores the end of the snooze as `snoozed_until` in the student record. It doesn't start a snooze when the learner answered after the last reminder, for example in the web app. Then the bot says that the learner already practiced. When Telegram no longer gives the old message of the reminder, the bot replies with a short notice on the button instead of a message.
 
-A snooze is active until it ends or an answer cancels it. The snoozed reminder is due when the snooze ended, it wasn't sent yet, no answer came after the last reminder, and there's something to practice. Its send makes `last_reminded_at` later than `snoozed_until`. An answer after the last reminder cancels the snooze. Either one ends the snooze, so no code clears `snoozed_until`. When the snooze ended but there's nothing to practice, the snoozed reminder waits until there is. Then it comes as `snoozed`, maybe a day later. The evaluation in [#457](https://github.com/pauk-slon/immer-wiederholen/issues/457) must not count such reminders as snoozed for one hour.
+A snooze is active until it ends or an answer cancels it. The snoozed reminder is due when the snooze ended, it wasn't sent yet, no answer came after the last reminder, and there's something to practice. Its send makes `last_reminded_at` later than `snoozed_until`. An answer after the last reminder cancels the snooze. Either one ends the snooze, so no code clears `snoozed_until`.
+
+When the snooze ends and there's nothing to practice, the snoozed reminder waits. It comes when there's something to practice again, for example the next day. This is rare, and the learner sees the same text as in a usual reminder.
 
 During an active snooze, no other reminder comes, because the learner asked for a reminder at its end. Without this rule, a streak reminder could come during the snooze, and the snoozed reminder less than an hour after it. A snooze that an answer cancelled stops nothing. If it did, it could cover the one-hour window of the streak reminder, and the learner would get no reminder before the streak ends.
 
@@ -368,7 +370,7 @@ The reminder doesn't show the button when the streak ends sooner than the snooze
 
 #### A second tap on the button
 
-A second tap on the same reminder changes nothing and gets no reply, when the first tap was already saved. It removes the buttons, in case the first tap saved the snooze and then failed before its reply. Two taps at almost the same time can both start a snooze, because the two handlers run at the same time and `check_out()` isn't atomic ([#249](https://github.com/pauk-slon/immer-wiederholen/issues/249)). Then the learner gets the reply twice. We accept this, because the snooze itself stays correct.
+A second tap on the same reminder, when the first tap was already saved, doesn't change the snooze and gets no reply. It only removes the buttons, in case the first tap saved the snooze and then failed before its reply. Two taps at almost the same time can both start a snooze, because the two handlers run at the same time and `check_out()` isn't atomic ([#249](https://github.com/pauk-slon/immer-wiederholen/issues/249)). Then the learner gets the reply twice. We accept this, because the snooze itself stays correct.
 
 ### The /reminders setting
 
