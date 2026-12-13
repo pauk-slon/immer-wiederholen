@@ -714,16 +714,12 @@ class Tutor:
         # The end of a snooze whose reminder wasn't sent yet and that no
         # answer cancelled. The send and an answer both end it, so nothing
         # clears snoozed_until
-        last_reminded_at = self._student_record.last_reminded_at
         snoozed_until = self._student_record.snoozed_until
-        if (
-            last_reminded_at is None
-            or snoozed_until is None
-            or not self._has_unanswered_reminder()
-            or snoozed_until <= last_reminded_at
-        ):
+        if snoozed_until is None or not self._has_unanswered_reminder():
             return None
-        return snoozed_until
+        last_reminded_at = self._student_record.last_reminded_at
+        assert last_reminded_at is not None
+        return snoozed_until if snoozed_until > last_reminded_at else None
 
     def _has_unanswered_reminder(self) -> bool:
         # A reminder came, and no answer after it

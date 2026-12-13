@@ -1,16 +1,13 @@
 from datetime import UTC, datetime, timedelta
-from unittest.mock import AsyncMock, patch
 
-from aiogram import Bot
 from aiogram.fsm.context import FSMContext
-from aiogram.fsm.storage.redis import RedisStorage
 from aiogram.methods import (
     AnswerCallbackQuery,
     EditMessageReplyMarkup,
     EditMessageText,
     SendMessage,
 )
-from aiogram.types import Chat, InlineKeyboardMarkup, Message
+from aiogram.types import InlineKeyboardMarkup
 
 from tests.plugins.aiogram import FeedCallbackQuery, FeedMessage
 from tests.plugins.curriculum import make_exercise
@@ -18,13 +15,10 @@ from tests.plugins.student_record_book import ReadStudentRecord, SeedStudentReco
 from wiederholen.bot.commands.reminders import SET_REMIND_AFTER_PREFIX
 from wiederholen.bot.commands.wiederholen import NEXT_EXERCISE, UserState
 from wiederholen.bot.l10n import EN, RU
-from wiederholen.bot.reminder import tick
 from wiederholen.bot.reminder_settings import SNOOZE_INTERVAL, SNOOZE_REMINDER
 from wiederholen.school import (
     Course,
     StudentID,
-    StudentIdentityStore,
-    StudentRecordBook,
 )
 
 
@@ -166,52 +160,8 @@ async def test_a_second_snooze_tap_only_answers_the_callback(
 
     requests = await feed_callback_query(SNOOZE_REMINDER, course=course)
 
-    assert [type(r) for r in requests] == [AnswerCallbackQuery]
-
-
-async def test_a_snoozed_reminder_comes_after_the_snooze(
-    bot: Bot,
-    redis_storage: RedisStorage,
-    student_record_book: StudentRecordBook,
-    student_identity_store: StudentIdentityStore,
-    feed_callback_query: FeedCallbackQuery,
-    seed_student_record: SeedStudentRecord,
-    read_student_record: ReadStudentRecord,
-    student_id: StudentID,
-) -> None:
-    course = Course([make_exercise()])
-    await seed_student_record(student_id, _reminded_record(answered_ago_hours=25))
-    await feed_callback_query(SNOOZE_REMINDER, course=course)
-
-    async def tick_and_get_sent() -> list[SendMessage]:
-        mock_request = AsyncMock(
-            side_effect=lambda bot, method, timeout=None: Message(
-                message_id=1000,
-                date=datetime.now(UTC),
-                chat=Chat(id=1, type="private"),
-            )
-        )
-        with patch.object(bot.session, "make_request", mock_request):
-            await tick(
-                bot, redis_storage, student_record_book, student_identity_store, course
-            )
-        return [
-            call.args[1]
-            for call in mock_request.call_args_list
-            if isinstance(call.args[1], SendMessage)
-        ]
-
-    assert await tick_and_get_sent() == []
-    # The end of the snooze
-    student_record = await read_student_record(student_id)
-    student_record["snoozed_until"] = (
-        datetime.now(UTC) - timedelta(minutes=1)
-    ).isoformat()
-    await seed_student_record(student_id, student_record)
-
-    [sent] = await tick_and_get_sent()
-    assert sent.text == RU.reminder_text
-    assert await tick_and_get_sent() == []
+    # No reply, but the buttons go, in case the first tap failed before them
+    assert [type(r) for r in requests] == [EditMessageReplyMarkup, AnswerCallbackQuery]
 
 
 def test_the_snooze_texts_name_the_snooze_interval() -> None:

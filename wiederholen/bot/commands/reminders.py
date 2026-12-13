@@ -106,14 +106,12 @@ async def handle_snooze_reminder(
     )
     async with student_record_book.check_out(student_id) as student_record:
         result = Tutor(course, student_record).snooze(SNOOZE_INTERVAL)
-        if result is SnoozeResult.already_started:
-            await callback.answer()
-            return
-        reply = (
-            locale.reminder_snoozed
-            if result is SnoozeResult.started
-            else locale.reminder_snooze_not_started
-        )
+        reply = {
+            SnoozeResult.started: locale.reminder_snoozed,
+            SnoozeResult.not_started: locale.reminder_snooze_not_started,
+            # The first tap replied, or failed before it could
+            SnoozeResult.already_started: None,
+        }[result]
         if not isinstance(callback.message, Message):
             # Telegram no longer gives an old message, so the reply is a toast
             await callback.answer(reply)
@@ -124,5 +122,6 @@ async def handle_snooze_reminder(
             if "message is not modified" not in error.message:
                 raise
         await forget_buttoned_message(state)
-        await callback.message.answer(reply)
+        if reply is not None:
+            await callback.message.answer(reply)
         await callback.answer()

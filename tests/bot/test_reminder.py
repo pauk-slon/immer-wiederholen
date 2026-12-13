@@ -15,6 +15,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 from opentelemetry.trace import Tracer
 
 from tests.conftest import TmpYamlFile
+from tests.plugins.aiogram import FeedCallbackQuery
 from tests.plugins.curriculum import ExerciseData, make_exercise, make_exercise_data
 from tests.plugins.student_record_book import ReadStudentRecord, SeedStudentRecord
 from wiederholen.bot.button_styles import RECOMMENDED
@@ -22,7 +23,12 @@ from wiederholen.bot.commands.wiederholen import NEXT_EXERCISE
 from wiederholen.bot.l10n import RU, format_count
 from wiederholen.bot.reminder import POLL_INTERVAL_SECONDS, main, run, tick
 from wiederholen.bot.reminder_settings import SNOOZE_REMINDER
-from wiederholen.school import Course, StudentIdentityStore, StudentRecordBook
+from wiederholen.school import (
+    Course,
+    StudentID,
+    StudentIdentityStore,
+    StudentRecordBook,
+)
 from wiederholen.school.curriculum import TopicGroup
 
 
@@ -740,3 +746,48 @@ async def test_tick_records_the_kind_of_reminder(
     assert span.attributes is not None
     assert span.attributes["reminder.kind"] == "usual"
     assert span.attributes["reminder.sent"] is True
+
+
+async def test_a_snoozed_reminder_comes_after_the_snooze(
+    bot: Bot,
+    redis_storage: RedisStorage,
+    student_record_book: StudentRecordBook,
+    student_identity_store: StudentIdentityStore,
+    feed_callback_query: FeedCallbackQuery,
+    seed_student_record: SeedStudentRecord,
+    read_student_record: ReadStudentRecord,
+    student_id: StudentID,
+) -> None:
+    course = Course([make_exercise()])
+    await seed_student_record(
+        student_id,
+        {
+            "last_exercise": {"answered_at": _stale_answer()},
+            "last_reminded_at": (datetime.now(UTC) - timedelta(minutes=10)).isoformat(),
+        },
+    )
+    await feed_callback_query(SNOOZE_REMINDER, course=course)
+
+    async def tick_and_get_sent() -> list[SendMessage]:
+        mock_request = _make_request_mock()
+        with patch.object(bot.session, "make_request", mock_request):
+            await tick(
+                bot, redis_storage, student_record_book, student_identity_store, course
+            )
+        return [
+            call.args[1]
+            for call in mock_request.call_args_list
+            if isinstance(call.args[1], SendMessage)
+        ]
+
+    assert await tick_and_get_sent() == []
+    # The end of the snooze
+    student_record = await read_student_record(student_id)
+    student_record["snoozed_until"] = (
+        datetime.now(UTC) - timedelta(minutes=1)
+    ).isoformat()
+    await seed_student_record(student_id, student_record)
+
+    [sent] = await tick_and_get_sent()
+    assert sent.text == RU.reminder_text
+    assert await tick_and_get_sent() == []

@@ -100,7 +100,7 @@ async def _remind_chat(
             tutor = Tutor(course, student_record)
             if (kind := tutor.due_reminder(remind_after)) is None:
                 return
-            span.set_attribute("reminder.kind", kind)
+            span.set_attribute("reminder.kind", kind.value)
             try:
                 # Clears whatever button group is still attached to an earlier
                 # message (e.g. a "Следующее задание" prompt the learner never
