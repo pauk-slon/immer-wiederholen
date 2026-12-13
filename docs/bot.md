@@ -326,15 +326,16 @@ For one chat, these steps happen in order:
 
 1. Read the chat's FSM data. Stop if the learner has blocked the bot (see [Blocked chats](#blocked-chats)) or turned reminders off.
 2. Limit the course to the selected topic groups.
-3. Open the student record with `check_out()` and ask `Tutor.should_remind(remind_after)`.
+3. Open the student record with `check_out()` and ask `Tutor.due_reminder(remind_after)`. Its result, the kind of reminder, goes into the `reminder.kind` attribute.
 4. Remove the buttons from the chat's previous message with buttons (see [Pending inline buttons](#pending-inline-buttons)). Send the reminder. If the learner has a streak, the reminder also says how long the streak is and in how many hours it ends. The hours are rounded up, so the last hour shows as 1 hour, not 0. The longest `/reminders` interval is 24 hours. So if the last answer finished a lesson, a streak has at least 12 hours left when the reminder comes. After an answer in an unfinished lesson, the streak can have less time left, because it counts from the last finished lesson.
+   The reminder has the "Let's study" button. Unless the streak ends too soon, it also has the "Remind me later" button (see [Snooze](#snooze)).
 5. If Telegram accepts the message, call `Tutor.record_reminder_sent()`. Only this step changes the student record, so the record is saved only in this case.
 
 If one chat fails, the reminder logs the error and continues with the next chat.
 
 ### When a reminder is due
 
-`Tutor.should_remind(remind_after)` makes the decision, so the rule stays with the rest of the schedule. It returns true for a usual reminder or for a streak reminder. Both need these conditions:
+`Tutor.due_reminder(remind_after)` makes the decision, so the rule stays with the rest of the schedule. It returns the kind of reminder (`usual`, `streak` or `snoozed`, see [Snooze](#snooze)) or `None`. Every reminder needs these conditions:
 
 - **The learner has answered at least once.** A learner who pressed `/start` and never answered never gets a reminder.
 - **There's something to practice.** A review is due, or new material is available. Here the daily limit on new words doesn't count. A learner at the limit who has overdue reviews should still get a reminder. An earlier version checked only for new material and missed such learners.
@@ -347,17 +348,35 @@ A **usual reminder** also needs these conditions:
 A **streak reminder** is for a learner with a streak of at least 2 days. It also needs these conditions:
 
 - **The time is right.** It is the hour after the 24-hour mark since the last finished lesson. So the reminder comes at the time of day of the last session and about 12 hours before the streak ends.
-- **No recent reminder.** The last reminder came at least 6 hours before that mark, or there was none. So two reminders never come close together.
+- **No recent reminder.** The last reminder came at least 6 hours before that mark, or there was none. So two reminders that the learner didn't ask for never come close together. A snoozed reminder comes an hour after the reminder that the learner snoozed (see [Snooze](#snooze)).
 
 Usually the streak reminder is a second reminder. It comes after a usual reminder with a short interval (see [ADR 0025](adr/0025-second-reminder-for-a-streak.md)). With the default interval of 24 hours, the usual reminder comes after the mark, so there's no streak reminder. The streak reminder comes first if the learner answered in an unfinished lesson after the last finished lesson. Then the usual reminder counts from that answer and comes later (see [ADR 0027](adr/0027-streaks-count-finished-lessons.md)).
 
-`should_remind()` changes nothing. The reminder calls `record_reminder_sent()` only after Telegram accepted the message, so a failed send never counts as delivered.
+`due_reminder()` changes nothing. The reminder calls `record_reminder_sent()` only after Telegram accepted the message, so a failed send never counts as delivered.
+
+### Snooze
+
+A reminder can come when the learner can't practice. The "Remind me later" button of a reminder asks for the reminder again after the snooze interval (`SNOOZE_INTERVAL` in [`reminder_settings.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/reminder_settings.py), 1 hour). The snoozed reminder comes up to one poll interval later, because the worker runs every 15 minutes. It has the same text and buttons as a usual reminder, so the learner can snooze again. See [#457](https://github.com/pauk-slon/immer-wiederholen/issues/457) for the data and the evaluation of this feature.
+
+`Tutor.snooze(interval)` stores the end of the snooze as `snoozed_until` in the student record. It doesn't start a snooze when the learner answered after the last reminder, for example in the web app. Then the bot says that the learner already practiced. When Telegram no longer gives the old message of the reminder, the bot replies with a short notice on the button instead of a message.
+
+A snooze is active until it ends or an answer cancels it. The snoozed reminder is due when the snooze ended, it wasn't sent yet, no answer came after the last reminder, and there's something to practice. Its send makes `last_reminded_at` later than `snoozed_until`. An answer after the last reminder cancels the snooze. Either one ends the snooze, so no code clears `snoozed_until`.
+
+When the snooze ends and there's nothing to practice, the snoozed reminder waits. It comes when there's something to practice again, for example the next day. This is rare, and the learner sees the same text as in a usual reminder.
+
+During an active snooze, no other reminder comes, because the learner asked for a reminder at its end. Without this rule, a streak reminder could come during the snooze, and the snoozed reminder less than an hour after it. A snooze that an answer cancelled stops nothing. If it did, it could cover the one-hour window of the streak reminder, and the learner would get no reminder before the streak ends.
+
+The reminder doesn't show the button when the streak ends sooner than the snooze interval plus the poll interval (`Tutor.can_snooze()`). Otherwise the snoozed reminder could come after the end of the streak.
+
+#### A second tap on the button
+
+A second tap on the same reminder, when the first tap was already saved, doesn't change the snooze and gets no reply. It only removes the buttons, in case the first tap saved the snooze and then failed before its reply. Two taps at almost the same time can both start a snooze, because the two handlers run at the same time and `check_out()` isn't atomic ([#249](https://github.com/pauk-slon/immer-wiederholen/issues/249)). Then the learner gets the reply twice. We accept this, because the snooze itself stays correct.
 
 ### The /reminders setting
 
 `/reminders` offers 4, 8, 12 or 24 hours after the last answer, or off. The default is 24 hours. The bot stores the choice as `remind_after_hours`. The value `0` means off, which is different from "never chosen". "Never chosen" means the default. If the stored value is no longer offered, [`reminder_settings.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/reminder_settings.py) uses the default. The interval counts from the last answer and doesn't follow a fixed schedule (see [ADR 0011](adr/0011-remind-after-the-last-session.md)).
 
-The setting is an interval since the last session, not "every N hours" or "N times a day". It gives at most two reminders per period of inactivity, so reminders don't accumulate overnight. An active learner can get several reminders a day, one after each session. The bot doesn't handle time zones. The learner's phone can mute notifications at night.
+The setting is an interval since the last session, not "every N hours" or "N times a day". It gives at most two reminders per period of inactivity that the learner didn't ask for, so reminders don't accumulate overnight. A [snooze](#snooze) adds the reminders that the learner asks for. An active learner can get several reminders a day, one after each session. The bot doesn't handle time zones. The learner's phone can mute notifications at night.
 
 ### Blocked chats
 
@@ -380,7 +399,7 @@ The "next" button is the button with the `NEXT_EXERCISE` callback. Its label dep
 - **"Next exercise"** is only where the next exercise is sure to come, for example under the result of an answer.
 - **"Continue"** is where the button can show the waiting exercise again or continue a lesson in the middle. Examples are `/progress`, `/language` and the message after the learner saves a setting or cancels `/reset`. Each command that ends with a message has this button. Without it, the conversation stops at a message that has no next step.
 - **"Start"** is after the greeting of a new chat and after `/reset`. In both places the learner has nothing to continue.
-- **"Let's study"** is in a reminder. It answers the question of the reminder. The reminder usually comes hours after a finished lesson, so "Continue" would promise something that isn't there.
+- **"Let's study"** is in a reminder. It answers the question of the reminder. The reminder usually comes hours after a finished lesson, so "Continue" would promise something that isn't there. It has the `RECOMMENDED` style when "Remind me later" is next to it (see [Button styles](#button-styles)).
 
 `make_next_button()` has no default label, so each caller must choose the label.
 
@@ -391,6 +410,7 @@ A message with an optional recall puts its two buttons one above the other. In R
 An inline button can have a `style`: `primary`, `success` or `danger`. The style marks the role of the button, and the Telegram app decides how it looks. A button gets a style only if it has that role, so most buttons have none. If every button had a style, a style would say nothing. Older Telegram apps ignore the field. Use the constants of [`button_styles.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/button_styles.py).
 
 - **`RECOMMENDED`** marks the step that we recommend, only where the learner has a choice. A message has at most one such button. A single button gets no style. The button that ends a selection, such as "Done" in `/topics`, is the recommended step. So is "Check again" after a failed check of a translation in a lesson recall. The buttons of the selection itself have no style. An optional step, such as "Drill" or "Try again" of a recall, is never the recommended step. The "next" button beside it has no style either. The learner decides freely, so the bot doesn't push them to the recall or away from it.
+  A reminder is different. "Let's study" next to "Remind me later" is the recommended step, because practice is the purpose of the reminder. The snooze is a way out for a learner who can't practice now. In a recall, both ways are equal.
 - **`DESTRUCTIVE`** marks an action that can't be undone. In a confirmation, the button that cancels comes first, and the `DESTRUCTIVE` button comes after it. So a learner who taps the first button out of habit doesn't do the action.
 - **`success`** would mark an action that confirms a good result. No button has this role now.
 

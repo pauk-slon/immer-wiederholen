@@ -55,7 +55,7 @@ Commands, how a question is rendered, chat settings (`/topics`, `/reminders`, `/
 - `_format_question()` sends HTML: every piece of authored text goes through `html.escape()`.
 - The result of an answer is one message with the buttons. The lesson summary is a message of its own right after it, without buttons before a required recall, and a recall result never repeats it. A multiple-choice answer's reply keyboard is removed by a short message that's deleted at once (see `docs/bot.md`): a message with `ReplyKeyboardRemove` can't get inline buttons, not even by an edit.
 - A new chat setting, or any FSM key that must outlive one exercise, goes into `_LASTING_CHAT_STATE_KEYS`, or it's lost after every exercise.
-- The reminder decision stays in `Tutor.should_remind()` (pure); `record_reminder_sent()` only after Telegram accepted the message.
+- The reminder decision stays in `Tutor.due_reminder()` (pure), and so do the snooze decisions (`snooze()`, `can_snooze()`); `record_reminder_sent()` only after Telegram accepted the message.
 - `/wiederholen` and the "next" (`NEXT_EXERCISE`, whatever its label) and "Study more" buttons during `answering` show the shown exercise again (unless `/topics` deselected its topic), never the next one: otherwise a lesson can be finished without answers.
 - The bot gives `Tutor` the chat's `lesson_size` (`/lesson`, 5 or 7, default 5); the counter and the summary appear only for lessons of 2 or more, so the web app (size 1) shows neither.
 - A `/start` payload (`ru-verb_government-prepositions`: language, then topic groups) applies only to a new chat, one with no FSM data (ADR 0029); record only group ids the course has, never the payload.

@@ -109,6 +109,15 @@ class StudentRecord:
         self._data["last_reminded_at"] = value.isoformat()
 
     @property
+    def snoozed_until(self) -> datetime | None:
+        if (raw_value := self._data.get("snoozed_until")) is not None:
+            return datetime.fromisoformat(raw_value)
+
+    @snoozed_until.setter
+    def snoozed_until(self, value: datetime) -> None:
+        self._data["snoozed_until"] = value.isoformat()
+
+    @property
     def last_lesson_finished_at(self) -> datetime | None:
         if (raw_value := self._data.get("last_lesson_finished_at")) is not None:
             return datetime.fromisoformat(raw_value)

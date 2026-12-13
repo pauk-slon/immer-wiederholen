@@ -4,7 +4,7 @@ This page describes how `wiederholen.school.tutoring` decides what a learner pra
 
 The repetition engine consists of three classes in [`tutoring/`](https://github.com/pauk-slon/immer-wiederholen/tree/main/wiederholen/school/tutoring):
 
-- **`Tutor`** (`session.py`) makes the decisions with `next_exercise()`, `check_answer()`, `request_recall()`, `check_recall()`, `should_remind()`, `progress()`, `streak()` and `get_hint()`. The frontend creates it for each request as `Tutor(course, student_record, lesson=lesson)`. One more method, `record_lesson_recall_mistakes()`, introduces the new pairs of a lesson recall's mistakes (see [Mistakes in a lesson recall](#mistakes-in-a-lesson-recall)).
+- **`Tutor`** (`session.py`) makes the decisions with `next_exercise()`, `check_answer()`, `request_recall()`, `check_recall()`, `due_reminder()`, `snooze()`, `can_snooze()`, `progress()`, `streak()` and `get_hint()`. The frontend creates it for each request as `Tutor(course, student_record, lesson=lesson)`. One more method, `record_lesson_recall_mistakes()`, introduces the new pairs of a lesson recall's mistakes (see [Mistakes in a lesson recall](#mistakes-in-a-lesson-recall)).
 - **`StudentRecord`** (`student_record.py`) reads and writes the learner's record. The record is a plain dict that the frontend loaded from storage (see [Storage and identity](storage.md#student-records)). `StudentRecord` knows nothing about the course.
 - **`Lesson`** (`lesson.py`) reads and writes the learner's current lesson. The lesson is also a plain dict, but it is the frontend's conversation state, not part of the record (see [Lessons](#lessons)).
 
@@ -42,6 +42,7 @@ The record also has these keys:
 | `today_answers` | today's count of answers and correct answers |
 | `new_word_budget` | the extra new words that "Study more" added today |
 | `last_reminded_at` | the time of the last reminder |
+| `snoozed_until` | the end of the last snooze of a reminder (see [Snooze](bot.md#snooze)) |
 | `last_lesson_finished_at` | the time of the last finished lesson (see [Streak](#streak)) |
 | `streak` | the number of days in the current streak and the time of the finished lesson that added the last day (see [Streak](#streak)) |
 
@@ -264,7 +265,7 @@ The bot shows the streak in `/progress`, when the day is done and in the reminde
 
 `/reset` calls `StudentRecord.reset_progress(student_record)`. It deletes the schedule and today's answer counts. Without the reset of the counts, `/progress` would still show today's answers right after a reset.
 
-It keeps the rest of the record, which is today's "Study more" grants, `last_exercise`, `last_reminded_at`, `last_lesson_finished_at` and `streak`. A reset changes the schedule, not the practice habit, so the streak continues.
+It keeps the rest of the record, which is today's "Study more" grants, `last_exercise`, `last_reminded_at`, `snoozed_until`, `last_lesson_finished_at` and `streak`. A reset changes the schedule, not the practice habit, so the streak continues. A reset also doesn't cancel a reminder that the learner asked for with a snooze.
 
 The reminders also count from practice before the reset, because a reset doesn't undo the practice. The usual reminder counts from the last answer in `last_exercise`, and the streak reminder from `last_lesson_finished_at` (see [When a reminder is due](bot.md#when-a-reminder-is-due)). A learner who resets and doesn't practice gets one usual reminder when the interval of `/reminders` has passed since that answer, unless reminders are off (see [#258](https://github.com/pauk-slon/immer-wiederholen/issues/258)).
 

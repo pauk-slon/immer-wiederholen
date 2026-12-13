@@ -8,6 +8,9 @@ DEFAULT_REMIND_AFTER_HOURS: Final = int(Tutor.REMIND_AFTER / timedelta(hours=1))
 # Stored as remind_after_hours=0 rather than None, so "turned off" stays
 # distinguishable from "never chose anything" (which means the default).
 REMINDERS_OFF: Final = 0
+# The texts of a snooze name this interval
+SNOOZE_INTERVAL: Final = timedelta(hours=1)
+SNOOZE_REMINDER: Final = "__snooze_reminder__"
 
 
 def get_remind_after_hours(state: dict[str, Any]) -> int:

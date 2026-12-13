@@ -4,6 +4,8 @@ from wiederholen.school.tutoring.session import (
     LessonProgress,
     Mark,
     Progress,
+    ReminderKind,
+    SnoozeResult,
     Streak,
     Tutor,
 )
@@ -15,6 +17,8 @@ __all__ = [
     "Mark",
     "Progress",
     "RecallMode",
+    "ReminderKind",
+    "SnoozeResult",
     "Streak",
     "StudentRecord",
     "Tutor",

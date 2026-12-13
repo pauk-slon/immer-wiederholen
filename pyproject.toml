@@ -30,7 +30,7 @@ addopts = [
 ]
 
 [tool.coverage.report]
-exclude_also = ["if TYPE_CHECKING:"]
+exclude_also = ["if TYPE_CHECKING:", "assert_never\\("]
 
 [dependency-groups]
 dev = [

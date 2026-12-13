@@ -1,13 +1,17 @@
 import asyncio
 import logging
+from datetime import timedelta
+from typing import Final
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramForbiddenError
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.storage.base import StorageKey
 from aiogram.fsm.storage.redis import RedisStorage
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
-from wiederholen.bot.commands.wiederholen import make_next_button
+from wiederholen.bot.button_styles import RECOMMENDED
+from wiederholen.bot.commands.wiederholen import NEXT_EXERCISE
 from wiederholen.school import (
     Course,
     Language,
@@ -19,14 +23,16 @@ from wiederholen.tracing import configure_tracing, default_tracer, instrument_re
 
 from .bootstrap import load_bot_course_and_storage
 from .chat_membership import is_bot_blocked, mark_bot_blocked
-from .l10n import LOCALES, append_streak_line, get_language
+from .l10n import LOCALES, Locale, append_streak_line, get_language
 from .pending_buttons import clear_stale_buttons, remember_buttoned_message
-from .reminder_settings import get_remind_after
+from .reminder_settings import SNOOZE_INTERVAL, SNOOZE_REMINDER, get_remind_after
 from .topic_selection import restrict_to_selected_groups
 
 logger = logging.getLogger(__name__)
 
-POLL_INTERVAL_SECONDS = 15 * 60
+POLL_INTERVAL_SECONDS: Final = 15 * 60
+# The snoozed reminder can come one poll interval after the end of the snooze
+SNOOZE_MARGIN: Final = SNOOZE_INTERVAL + timedelta(seconds=POLL_INTERVAL_SECONDS)
 
 
 def _format_reminder(tutor: Tutor, language: Language) -> str:
@@ -34,6 +40,17 @@ def _format_reminder(tutor: Tutor, language: Language) -> str:
     return append_streak_line(
         locale.reminder_text, tutor.streak(), language, locale.reminder_streak_text
     )
+
+
+def _make_reminder_buttons(locale: Locale, *, can_snooze: bool) -> InlineKeyboardMarkup:
+    if not can_snooze:
+        study = InlineKeyboardButton(text=locale.btn_study, callback_data=NEXT_EXERCISE)
+        return InlineKeyboardMarkup(inline_keyboard=[[study]])
+    study = InlineKeyboardButton(
+        text=locale.btn_study, callback_data=NEXT_EXERCISE, style=RECOMMENDED
+    )
+    snooze = InlineKeyboardButton(text=locale.btn_snooze, callback_data=SNOOZE_REMINDER)
+    return InlineKeyboardMarkup(inline_keyboard=[[study, snooze]])
 
 
 async def _remind_chat(
@@ -81,8 +98,9 @@ async def _remind_chat(
         course = restrict_to_selected_groups(course, data)
         async with student_record_book.check_out(student_id) as student_record:
             tutor = Tutor(course, student_record)
-            if not tutor.should_remind(remind_after):
+            if (kind := tutor.due_reminder(remind_after)) is None:
                 return
+            span.set_attribute("reminder.kind", kind.value)
             try:
                 # Clears whatever button group is still attached to an earlier
                 # message (e.g. a "Следующее задание" prompt the learner never
@@ -98,7 +116,9 @@ async def _remind_chat(
                 sent = await bot.send_message(
                     chat_id,
                     _format_reminder(tutor, language),
-                    reply_markup=make_next_button(locale.btn_study),
+                    reply_markup=_make_reminder_buttons(
+                        locale, can_snooze=tutor.can_snooze(SNOOZE_MARGIN)
+                    ),
                 )
             except TelegramForbiddenError:
                 # Covers learners who blocked the bot before my_chat_member
