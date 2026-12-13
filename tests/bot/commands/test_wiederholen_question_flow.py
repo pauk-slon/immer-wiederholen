@@ -151,6 +151,26 @@ async def test_shows_shuffled_word_bank_in_parentheses(
     assert sorted(match.group(1).split(" / ")) == sorted(exercise.word_bank)
 
 
+async def test_word_bank_with_distractors_comes_as_options_without_chunks(
+    feed_message: FeedMessage,
+) -> None:
+    exercise = make_exercise(
+        topic="nebensatzkonjunktion_wortstellung",
+        answer="ich krank bin",
+        distractors=["ich bin krank", "bin ich krank"],
+        word_bank=["ich", "krank", "bin"],
+    )
+    requests = await feed_message("/wiederholen", course=Course([exercise]))
+
+    assert len(requests) == 1
+    assert "(" not in requests[0].text
+    assert isinstance(requests[0].reply_markup, ReplyKeyboardMarkup)
+    buttons = [btn.text for row in requests[0].reply_markup.keyboard for btn in row]
+    assert sorted(buttons) == sorted(
+        ["ich krank bin", "ich bin krank", "bin ich krank"]
+    )
+
+
 async def test_omits_description_block_when_absent(
     feed_message: FeedMessage,
 ) -> None:

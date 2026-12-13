@@ -60,11 +60,11 @@ A list of exercises:
 | `topic` | yes | the grammar aspect that the exercise practices |
 | `question` | yes | the text that the learner sees, such as a sentence with a `___` gap or a bare verb to conjugate. Parentheses in it hold only the material of the task (see [Parentheses](#parentheses)) |
 | `answer` | yes | the correct answer, or a list of correct answers (see [Several correct answers](#several-correct-answers)) |
-| `distractors` | yes, may be `[]` | wrong options. If there are any, the learner picks from `distractors` plus every answer, shuffled. If the list is empty, the learner types the answer. With [`show_primary_answer_only`](#several-correct-answers), the primary answer is the only correct option |
+| `distractors` | yes, may be `[]` | wrong options. If there are any, the learner picks from `distractors` plus every answer, shuffled. If the list is empty, the learner types the answer. With [`show_primary_answer_only`](#several-correct-answers), the primary answer is the only correct option. A `word_bank` exercise uses its distractors only in the bot (see [Word order with options](#word-order-with-options)) |
 | `explanation` | yes | `{ru, en}`, shown after every answer, right or wrong |
 | `recalls` | no | follow-up sentences that the learner types in full (see [Recalls](#recalls)) |
 | `description` | no | `{ru, en}`, shown with the question. Usually it's a translation of the sentence, so it's clear which word is meant. An illustration needs it, unless `cue` has a scene (see [`cue_generation`](#illustrations)) |
-| `word_bank` | no | the primary answer split into chunks, in the correct order, for word-order exercises. Other answers must use the same chunks in another order, but a capital letter can move to another chunk, as in `Ich gehe am Montag` for the chunks `Am Montag`, `gehe`, `ich`. The bot shows the chunks shuffled after the question, and the web widget shows them as tiles to arrange. If another order exists, the shuffled order isn't one of the answers. A chunk can be several words (`im Chor`) |
+| `word_bank` | no | the primary answer split into chunks, in the correct order, for word-order exercises. Other answers must use the same chunks in another order, but a capital letter can move to another chunk, as in `Ich gehe am Montag` for the chunks `Am Montag`, `gehe`, `ich`. A frontend shuffles the chunks when it shows them. If another order exists, the shuffled order isn't one of the answers. A chunk can be several words (`im Chor`). See [Word order with options](#word-order-with-options) for how each frontend shows them |
 | `cue` | no | **bot only.** The illustration of a topic with [`cue_generation`](#illustrations). A scene in English, such as `a woman staring in shock at a blank laptop screen`, makes the generator draw this scene instead of `description.en`. The learner never sees the text. `false` turns the illustration off for this exercise, for a sentence that no picture can show, such as a duration with `seit`. The course doesn't load if the exercise's topic has no `cue_generation` |
 | `grammar_classes` | no | **bot only.** Labels for words that behave alike in this topic, such as the Ablaut pattern `i-a-u` shared by `singen` and `trinken` in `partizip_ii`. See [Hints from grammar classes](#hints-from-grammar-classes) |
 
@@ -112,6 +112,31 @@ After a wrong answer, the bot and the web widget show only `Städte`, and `die S
 
 Only the primary answer is used where the course needs one word. `chains_by_answer` schedules the topic for the primary answer, and `word_bank` gives the chunks of the primary answer in the correct order.
 
+### Word order with options
+
+A `word_bank` exercise can also have `distractors`. Each distractor is a wrong order of the same chunks. The frontend chooses how to show the exercise:
+
+- The web widget shows the chunks as tiles to arrange. It doesn't use the distractors.
+- The bot can't show tiles. With distractors, it offers the distractors and the answers as options, so the learner doesn't have to type the whole answer. Without distractors, it shows the chunks after the question, and the learner types the whole answer.
+
+```yaml
+- word: weil
+  topic: nebensatzkonjunktion_wortstellung
+  question: Ich bleibe zu Hause, weil ___.
+  answer: ich krank bin
+  word_bank: [ich, krank, bin]
+  distractors: [ich bin krank, bin ich krank]
+```
+
+A good distractor breaks one rule of the topic, such as the place of the finite verb, so the learner compares orders that differ in this rule only. A random order teaches nothing, because the learner rejects it at once.
+
+When you write distractors for a `word_bank` exercise, check these points:
+
+- The distractor is wrong in the context of the question. German allows many orders with a different emphasis, such as `Ein Buch habe ich gekauft`, and the loader can't check grammar. An order that is correct belongs in `answer`.
+- The distractor has the same capital letters and punctuation as the answer. Otherwise its form gives the answer away.
+- The options are short. A phone shows each option on one line and shortens a long one, so options that differ only near the end look the same. Leave an exercise with a long answer without distractors.
+- If an exercise of the topic has several orders in `answer`, consider `show_primary_answer_only`. Otherwise the learner sees more than one correct option.
+
 ### Recalls
 
 A recall asks the learner to type a whole sentence with the word they just answered. For example, `Wir warten ___ (der Zug).` becomes `Wir warten auf den Zug.`
@@ -156,6 +181,7 @@ A course fails to load if:
 - `answer` is an empty list, has the same answer twice, or has an answer that is one of `distractors`
 - `explanation` or `description` doesn't have exactly the `ru` and `en` keys
 - `word_bank` joined with spaces isn't the primary answer, or another answer isn't an order of the `word_bank` chunks
+- a distractor of a `word_bank` exercise isn't an order of the `word_bank` chunks, or it differs from an answer or from another distractor only in capital letters
 - `grammar_classes` is an empty list (omit the field instead)
 - a recall's `answer` is empty, or its `hint` has keys other than `ru` and `en`
 
@@ -280,3 +306,4 @@ The guide refers to the topics of the course, so it changes with them. A course 
 - [Illustrations are generated ahead of time](adr/0014-cues-generated-ahead.md) (ADR 0014)
 - [Illustrations are keyed by the question's hash](adr/0017-cues-keyed-by-question-hash.md) (ADR 0017)
 - [A model writes a lesson recall and checks the translations](adr/0031-model-writes-and-checks-a-lesson-recall.md) (ADR 0031)
+- [The frontend chooses how to show a word bank](adr/0036-frontend-chooses-how-to-show-a-word-bank.md) (ADR 0036)

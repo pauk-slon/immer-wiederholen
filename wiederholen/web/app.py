@@ -55,7 +55,8 @@ class ExerciseDTO:
     topic: str
     question: str
     # None for a typed-input exercise (no distractors) — the widget should
-    # render a text field instead of multiple-choice buttons.
+    # render a text field instead of multiple-choice buttons. None for a
+    # word_bank exercise too, whose tiles replace the options.
     choices: list[str] | None
     description: str | None
     instruction: str | None
@@ -220,7 +221,8 @@ def _to_exercise_dto(
     exercise: Exercise, course: Course, language: Language
 ) -> ExerciseDTO:
     choices: list[str] | None = None
-    if exercise.distractors:
+    # The widget arranges a word bank as tiles, so its distractors stay unused
+    if exercise.distractors and not exercise.word_bank:
         choices = [*exercise.distractors, *course.shown_answers(exercise)]
         random.shuffle(choices)
     word_bank = (

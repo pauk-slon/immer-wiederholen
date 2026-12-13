@@ -126,12 +126,20 @@ async def clear_exercise_state(state: FSMContext, state_data: dict) -> None:
     )
 
 
-async def has_open_reply_keyboard(state: FSMContext, state_data: dict) -> bool:
-    # The answer options stay open until the learner answers
+def _shows_options(state_data: dict) -> bool:
+    # A card shows a word bank as tiles, even if the exercise has distractors
     shown_exercise = state_data.get("shown_exercise")
     return (
         shown_exercise is not None
         and bool(Exercise.from_dict(shown_exercise).distractors)
+        and state_data.get("shown_card") is None
+    )
+
+
+async def has_open_reply_keyboard(state: FSMContext, state_data: dict) -> bool:
+    # The answer options stay open until the learner answers
+    return (
+        _shows_options(state_data)
         and await state.get_state() == UserState.answering.state
     )
 
@@ -401,7 +409,8 @@ def _format_question(
         position, size = lesson_counter
         prefix = f"{position}/{size} "
     text = f"{prefix}❓ {_render_question(exercise.question)}"
-    if exercise.word_bank and with_word_bank:
+    # With distractors, the learner picks a whole order from the options
+    if exercise.word_bank and with_word_bank and not exercise.distractors:
         # Reconstructs exactly the shape question's own hand-written
         # parenthetical hint used to have (see issue #191) — just shuffled
         # fresh on every render instead of frozen once at authoring time,
@@ -865,7 +874,7 @@ async def handle_answer(
 ) -> None:
     assert message.text is not None and message.bot is not None
     state_data = await state.get_data()
-    has_options = bool(Exercise.from_dict(state_data["shown_exercise"]).distractors)
+    has_options = _shows_options(state_data)
 
     async def deliver(reply: _AnswerReply) -> Message | None:
         if has_options:

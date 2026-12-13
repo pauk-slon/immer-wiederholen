@@ -42,12 +42,13 @@ The date is the day of the decision.
 | [0002](0002-tutoring-events-on-the-current-span.md) | The repetition engine reports events on the current span | 2026-08-23 | Accepted |
 | [0004](0004-links-only-schedule-unstarted-pairs.md) | Topic links only schedule pairs that haven't started | 2026-07-29 | Accepted |
 | [0012](0012-gates-declared-explicitly.md) | Gates are declared explicitly | 2026-07-22 | Accepted |
-| [0013](0013-word-bank-as-data.md) | Word banks are data, not text in the question | 2026-08-26 | Accepted |
+| [0013](0013-word-bank-as-data.md) | Word banks are data, not text in the question | 2026-08-26 | Amended by [0036](0036-frontend-chooses-how-to-show-a-word-bank.md) |
 | [0021](0021-streaks-from-intervals-between-answers.md) | Streaks count intervals between answers, not calendar days | 2026-10-25 | Superseded by [0027](0027-streaks-count-finished-lessons.md) |
 | [0022](0022-several-equal-answers.md) | An exercise can have several equal answers | 2026-10-25 | Amended by [0024](0024-primary-answer-per-topic.md) |
 | [0024](0024-primary-answer-per-topic.md) | A topic can show only the primary answer | 2026-10-29 | Accepted |
 | [0027](0027-streaks-count-finished-lessons.md) | Streaks count finished lessons, not answers | 2026-11-14 | Accepted |
 | [0028](0028-lessons-expire-after-two-idle-hours.md) | A lesson expires after two hours without activity, not at the end of a day | 2026-11-14 | Accepted |
+| [0036](0036-frontend-chooses-how-to-show-a-word-bank.md) | The frontend chooses how to show a word bank | 2026-12-13 | Accepted |
 
 ### Storage and identity
 

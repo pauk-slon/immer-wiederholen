@@ -97,7 +97,12 @@
   question: Am Morgen ___.
   answer: hat er nur einen Tee getrunken
   word_bank: [hat, er, nur, einen Tee, getrunken]
-  distractors: []
+  # With distractors, the bot offers whole orders to pick from, while the web
+  # widget still shows the tiles. Each one is an order of the same chunks
+  # that breaks one rule.
+  distractors:
+    - er hat nur einen Tee getrunken
+    - hat er nur getrunken einen Tee
   explanation:
     ru: "После Am Morgen спрягаемый глагол (hat) стоит вторым, подлежащее — за ним, а Partizip II — в конце."
     en: "After Am Morgen the finite verb (hat) comes second, the subject follows it, and the Partizip II goes last."

@@ -82,9 +82,9 @@ class TestExerciseValidation:
         tmp_path: Path,
         tmp_yaml_file: TmpYamlFile,
     ) -> None:
-        exercise_data = make_exercise_data(answer="sie wohnt in Hamburg") | {
-            "word_bank": ["sie", "wohnt", "in Hamburg"]
-        }
+        exercise_data = make_exercise_data(
+            answer="sie wohnt in Hamburg", distractors=[]
+        ) | {"word_bank": ["sie", "wohnt", "in Hamburg"]}
         with tmp_yaml_file([exercise_data], filename="exercises.yaml"):
             course = Course.load(tmp_path)
         assert course.exercises[0].word_bank == ["sie", "wohnt", "in Hamburg"]
@@ -250,6 +250,63 @@ class TestExerciseValidation:
         ) | {"word_bank": ["sie", "wohnt", "in Hamburg"]}
         with (
             pytest.raises(ValueError, match="must be an order of word_bank"),
+            tmp_yaml_file([exercise_data], filename="exercises.yaml"),
+        ):
+            Course.load(tmp_path)
+
+    def test_word_bank_with_distractors_in_another_order_loads(
+        self,
+        tmp_path: Path,
+        tmp_yaml_file: TmpYamlFile,
+    ) -> None:
+        exercise_data = make_exercise_data(
+            answer="ich krank bin", distractors=["ich bin krank", "bin ich krank"]
+        ) | {"word_bank": ["ich", "krank", "bin"]}
+        with tmp_yaml_file([exercise_data], filename="exercises.yaml"):
+            course = Course.load(tmp_path)
+        assert course.exercises[0].distractors == ["ich bin krank", "bin ich krank"]
+
+    def test_word_bank_distractor_with_another_chunk_raises(
+        self,
+        tmp_path: Path,
+        tmp_yaml_file: TmpYamlFile,
+    ) -> None:
+        exercise_data = make_exercise_data(
+            answer="ich krank bin", distractors=["ich bin krank", "ich krank war"]
+        ) | {"word_bank": ["ich", "krank", "bin"]}
+        with (
+            pytest.raises(
+                ValueError, match="distractor 'ich krank war' must be an order"
+            ),
+            tmp_yaml_file([exercise_data], filename="exercises.yaml"),
+        ):
+            Course.load(tmp_path)
+
+    def test_word_bank_distractor_that_is_an_answer_in_another_case_raises(
+        self,
+        tmp_path: Path,
+        tmp_yaml_file: TmpYamlFile,
+    ) -> None:
+        exercise_data = make_exercise_data(
+            answer=["Am Montag gehe ich", "Ich gehe am Montag"],
+            distractors=["ich gehe am Montag"],
+        ) | {"word_bank": ["Am Montag", "gehe", "ich"]}
+        with (
+            pytest.raises(ValueError, match="must not be an answer in another case"),
+            tmp_yaml_file([exercise_data], filename="exercises.yaml"),
+        ):
+            Course.load(tmp_path)
+
+    def test_word_bank_distractor_repeated_in_another_case_raises(
+        self,
+        tmp_path: Path,
+        tmp_yaml_file: TmpYamlFile,
+    ) -> None:
+        exercise_data = make_exercise_data(
+            answer="ich krank bin", distractors=["ich bin krank", "Ich bin krank"]
+        ) | {"word_bank": ["ich", "krank", "bin"]}
+        with (
+            pytest.raises(ValueError, match="must not repeat an order"),
             tmp_yaml_file([exercise_data], filename="exercises.yaml"),
         ):
             Course.load(tmp_path)

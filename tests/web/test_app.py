@@ -157,6 +157,29 @@ async def test_next_exercise_returns_a_shuffled_word_bank(
     assert sorted(body["word_bank"]) == sorted(exercise.word_bank)
 
 
+async def test_next_exercise_gives_a_word_bank_with_distractors_as_tiles_only(
+    web_app_factory: WebAppFactory,
+) -> None:
+    exercise = make_exercise(
+        word="weil",
+        topic="nebensatzkonjunktion_wortstellung",
+        answer="ich krank bin",
+        distractors=["ich bin krank", "bin ich krank"],
+        word_bank=["ich", "krank", "bin"],
+    )
+    app = web_app_factory(Course([exercise]))
+
+    async with AsyncTestClient(app=app, base_url="https://testserver.local") as client:
+        response = await client.post(
+            "/api/exercise/next",
+            json={"topics": ["nebensatzkonjunktion_wortstellung"]},
+        )
+
+    body = response.json()
+    assert body["choices"] is None
+    assert sorted(body["word_bank"]) == ["bin", "ich", "krank"]
+
+
 async def test_next_exercise_word_bank_for_a_single_chunk_answer_is_unshuffled(
     web_app_factory: WebAppFactory,
 ) -> None:
