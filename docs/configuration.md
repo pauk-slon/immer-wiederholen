@@ -13,7 +13,7 @@ The registry keeps the images of the 30 newest published versions. After each pu
 | Process | Command | What it does |
 |---|---|---|
 | bot | `python -m wiederholen.bot` (the image's default) | the Telegram bot. It uses long polling, so it needs no open port |
-| reminder | `python -m wiederholen.bot.reminder` | sends a reminder when a learner hasn't answered for the time set in `/reminders`. It checks every 15 minutes |
+| reminder | `python -m wiederholen.bot.reminder` | sends a reminder when a learner hasn't answered for the time set in `/reminders`, or for 7 days. It checks every 15 minutes |
 | web | `python -m wiederholen.web` | the web widget, the web app and their API on port 8000 (see [Web frontend](web-frontend.md)) |
 | cue generator | `python -m wiederholen.school.authoring.cues` | a one-off run that generates missing illustrations (see [Illustrations](#illustrations)) |
 
