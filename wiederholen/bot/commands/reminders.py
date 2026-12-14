@@ -112,7 +112,7 @@ async def handle_snooze_reminder(
                 next_label = locale.btn_study
             case SnoozeResult.not_started:
                 reply = locale.reminder_snooze_not_started
-                # Possibly nothing is left for today
+                # The learner practiced after the reminder
                 next_label = locale.btn_continue
             case SnoozeResult.already_started:
                 # The first tap replied, or failed before it could
