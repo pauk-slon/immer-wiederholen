@@ -7,7 +7,6 @@ from typing import Final, Self
 
 from anthropic import AnthropicError, AsyncAnthropic
 from anthropic.types import Message, TextBlockParam, ToolParam, ToolUseBlock
-from opentelemetry import trace
 
 from wiederholen.school.authoring.errors import AIGenerationError
 from wiederholen.school.curriculum import Exercise, Pair
@@ -266,25 +265,6 @@ def _without_angle_brackets(answer: str) -> str:
     return answer.replace("<", "‹").replace(">", "›")
 
 
-def _record_usage(response: Message) -> None:
-    span = trace.get_current_span()
-    if not span.is_recording():
-        return
-    usage = response.usage
-    span.set_attributes(
-        {
-            "lesson_recall.input_tokens": usage.input_tokens,
-            "lesson_recall.output_tokens": usage.output_tokens,
-            "lesson_recall.cache_read_input_tokens": (
-                usage.cache_read_input_tokens or 0
-            ),
-            "lesson_recall.cache_creation_input_tokens": (
-                usage.cache_creation_input_tokens or 0
-            ),
-        }
-    )
-
-
 async def _call_tool(
     client: AsyncAnthropic,
     *,
@@ -310,7 +290,6 @@ async def _call_tool(
         )
     except AnthropicError as e:
         raise AIGenerationError("Anthropic API call failed") from e
-    _record_usage(response)
     if response.stop_reason == "max_tokens":
         raise AIGenerationError("the reply was cut off at max_tokens")
     tool_use = next(

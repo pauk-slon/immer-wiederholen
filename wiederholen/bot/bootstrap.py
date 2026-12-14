@@ -87,7 +87,16 @@ def load_anthropic_client() -> AsyncAnthropic | None:
     api_key = os.environ.get("ANTHROPIC_API_KEY")
     if not api_key:
         return None
-    return AsyncAnthropic(api_key=api_key)
+    return AsyncAnthropic(
+        api_key=api_key,
+        # Set in code, so no ANTHROPIC_OPEN_TELEMETRY_* variable can put a
+        # learner's translation into a span. No service of ours receives the
+        # requests, so the trace context stays here
+        open_telemetry={
+            "traces": {"content_mode": "metadata_only"},
+            "propagation": False,
+        },
+    )
 
 
 def _load_bot_yaml() -> dict | None:
