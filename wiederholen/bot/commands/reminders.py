@@ -127,5 +127,8 @@ async def handle_snooze_reminder(
                 raise
         await forget_buttoned_message(state)
         if reply is not None:
-            await callback.message.answer(reply)
+            sent = await callback.message.answer(
+                reply, reply_markup=make_next_button(locale.btn_study)
+            )
+            await remember_buttoned_message(state, sent)
         await callback.answer()

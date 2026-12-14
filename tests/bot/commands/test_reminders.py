@@ -129,9 +129,14 @@ async def test_snooze_removes_the_buttons_and_promises_a_reminder(
     assert edits[0].reply_markup is None
     replies = [r for r in requests if isinstance(r, SendMessage)]
     assert [reply.text for reply in replies] == [RU.reminder_snoozed]
-    assert replies[0].reply_markup is None
+    [[button]] = replies[0].reply_markup.inline_keyboard
+    assert (button.text, button.callback_data, button.style) == (
+        RU.btn_study,
+        NEXT_EXERCISE,
+        None,
+    )
     assert [r for r in requests if isinstance(r, AnswerCallbackQuery)]
-    assert (await state.get_data())["last_buttoned_message_id"] is None
+    assert (await state.get_data())["last_buttoned_message_id"] not in (None, 1)
     assert "snoozed_until" in await read_student_record(student_id)
 
 
@@ -150,6 +155,12 @@ async def test_snooze_after_practice_promises_nothing(
     assert [r for r in requests if isinstance(r, EditMessageReplyMarkup)]
     replies = [r for r in requests if isinstance(r, SendMessage)]
     assert [reply.text for reply in replies] == [RU.reminder_snooze_not_started]
+    [[button]] = replies[0].reply_markup.inline_keyboard
+    assert (button.text, button.callback_data, button.style) == (
+        RU.btn_study,
+        NEXT_EXERCISE,
+        None,
+    )
     assert "snoozed_until" not in await read_student_record(student_id)
 
 
