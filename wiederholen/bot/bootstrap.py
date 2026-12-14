@@ -90,7 +90,8 @@ def load_anthropic_client() -> AsyncAnthropic | None:
     return AsyncAnthropic(
         api_key=api_key,
         # Set in code, so no ANTHROPIC_OPEN_TELEMETRY_* variable can put a
-        # learner's translation into a span
+        # learner's translation into a span. No service of ours receives the
+        # requests, so the trace context stays here
         open_telemetry={
             "traces": {"content_mode": "metadata_only"},
             "propagation": False,

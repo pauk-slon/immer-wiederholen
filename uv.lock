@@ -1657,7 +1657,7 @@ dev = [
 requires-dist = [
     { name = "aioboto3", specifier = ">=15.5.0" },
     { name = "aiogram", extras = ["redis"], specifier = ">=3.32.0" },
-    { name = "anthropic", specifier = ">=2.3.0" },
+    { name = "anthropic", specifier = ">=2.8.0" },
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "litestar", extras = ["standard"], specifier = ">=2.25.0" },
     { name = "opentelemetry-api", specifier = ">=1.45.2" },
