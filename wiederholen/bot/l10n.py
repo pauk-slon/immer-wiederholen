@@ -139,7 +139,8 @@ class Locale:
     # can show the waiting exercise again
     btn_continue: str
     # The "Next exercise" button where the learner has nothing to continue:
-    # after the greeting of a new chat, after a reset and in a reminder
+    # after the greeting of a new chat, after a reset, in a reminder and in
+    # the reply to a started snooze
     btn_start: str
     # The button that snoozes a reminder
     btn_snooze: str

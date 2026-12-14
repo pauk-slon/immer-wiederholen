@@ -143,7 +143,7 @@ The limit counts words, not pairs. If the learner starts `sprechen` in two topic
 
 A word counts as new today if it has at least one introduced topic and all its introduced topics were introduced today. A word that the learner started days ago doesn't count, even if another of its topics gets its first answer today. A word with only a queued entry and no answer doesn't count either. Without the first condition, such a word would count, because "all its introduced dates are today" is true for an empty set.
 
-When the limit is the only reason that no more material is shown, the bot's "One more lesson" button calls `Tutor.grant_new_word_budget()`. This adds 3 words to today's limit (`NEW_WORD_BUDGET_GRANT`). Grants add up, because a learner who taps the button again explicitly wants more. A tap does nothing if the limit isn't reached. Telegram keeps old buttons active, and a tap on yesterday's button shouldn't raise today's limit. `/reset` doesn't change today's grants, because they expire the next day.
+When the limit is the only reason that no more material is shown, the bot's "One more lesson" button calls `Tutor.grant_new_word_budget()`. This adds 3 words to today's limit (`NEW_WORD_BUDGET_GRANT`). Grants add up, because a learner who taps the button again explicitly wants more. A tap does nothing unless new words wait over the limit (`has_new_words_over_limit()`), because then a grant gives nothing. Telegram keeps old buttons active, and a tap on yesterday's button shouldn't raise today's limit. `/reset` doesn't change today's grants, because they expire the next day.
 
 ### Avoiding repeats
 
@@ -162,7 +162,7 @@ It drops an exclusion if the exclusion would leave nothing to pick.
 - **`nothing_available`.** Nothing is due, and nothing new is available. The learner has answered all exercises, or the rest are locked behind gates.
 - **`daily_cap_reached`.** Only new words are left, and the limit is used up.
 
-In both cases the bot says that the day is done. Only in the second case it shows "One more lesson". `Tutor.has_new_words_over_limit()` tells the cases apart, because `next_exercise()` returns no reason (see [ADR 0002](adr/0002-tutoring-events-on-the-current-span.md)). In the first case, a grant gives nothing, and the button would only bring the same message back.
+In both cases the bot says that the day is done. Only in the second case it shows "One more lesson". `Tutor.has_new_words_over_limit()` tells the cases apart after `next_exercise()` returned `None`. Without this precondition, its answer says nothing about the reason. `next_exercise()` itself returns no reason (see [ADR 0002](adr/0002-tutoring-events-on-the-current-span.md)). In the first case, a grant gives nothing, and the button would only bring the same message back.
 
 ## Linked topics
 

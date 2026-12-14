@@ -1534,6 +1534,20 @@ class TestNewWordBudget:
         exercise = tutor.next_exercise()
         assert exercise is None
 
+    def test_grant_is_a_noop_when_no_new_words_are_left(self) -> None:
+        today = datetime.now(UTC).date()
+        capped_exercises = [
+            make_exercise(word=f"introduced{i}") for i in range(Tutor.NEW_WORDS_PER_DAY)
+        ]
+        state = {
+            "word_schedule": _introduced_today_schedule(Tutor.NEW_WORDS_PER_DAY, today),
+        }
+        tutor = Tutor(Course(capped_exercises), state)
+
+        tutor.grant_new_word_budget()
+
+        assert "new_word_budget" not in state
+
     def test_grant_is_a_noop_when_the_cap_is_not_currently_reached(self) -> None:
         exercise = make_exercise(word="warten")
         state: dict = {}
