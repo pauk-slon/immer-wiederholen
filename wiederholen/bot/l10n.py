@@ -240,7 +240,7 @@ RU: Final = Locale(
     btn_study="Позаниматься",
     btn_snooze="Напомнить позже",
     reminder_snoozed="⏰ Хорошо, напомню через час",
-    reminder_snooze_not_started="👍 Вы уже позанимались",
+    reminder_snooze_not_started="👍 Вы уже занимались",
     progress_text=(
         "📊 Ваш прогресс\n"
         "\n"
