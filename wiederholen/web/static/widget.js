@@ -469,7 +469,7 @@ function questionHtml(question) {
 // frontends. Change them together.
 const STRINGS = {
   ru: {
-    nothingAvailable:"🎉 На сегодня всё! Загляните завтра за новыми заданиями.",
+    nothingAvailable:"🎉 На сегодня всё! Загляните завтра.",
     somethingWrong: "Что-то пошло не так",
     tryAgain: "Попробовать снова",
     next: "Дальше",
@@ -493,7 +493,7 @@ const STRINGS = {
     recallInstruction: "Напишите фразу целиком",
   },
   en: {
-    nothingAvailable: "🎉 That's all for today! Come back tomorrow for more.",
+    nothingAvailable: "🎉 That's all for today! Come back tomorrow.",
     somethingWrong: "Something went wrong",
     tryAgain: "Try again",
     next: "Next",
