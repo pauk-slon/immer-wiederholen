@@ -141,7 +141,8 @@ class Locale:
     # The "Next exercise" button after the greeting of a new chat and after
     # a reset
     btn_start: str
-    # The "Next exercise" button of a reminder, an answer to its question
+    # The "Next exercise" button of a reminder. A reminder always starts a new
+    # lesson, because it comes after the last lesson expired
     btn_study: str
     # The button that snoozes a reminder
     btn_snooze: str
@@ -204,7 +205,7 @@ RU: Final = Locale(
     btn_recall="Закрепить",
     btn_recall_retry="Попробовать ещё раз",
     btn_recall_skip="Пропустить",
-    btn_study_more="Позаниматься ещё",
+    btn_study_more="Ещё урок",
     cmd_language="Сменить язык",
     cmd_progress="Прогресс",
     cmd_reset="Сбросить прогресс",
@@ -237,7 +238,7 @@ RU: Final = Locale(
     reminder_turn_off_hint="Если напоминания мешают, их можно выключить: /reminders",
     btn_continue="Продолжить",
     btn_start="Начать",
-    btn_study="Позаниматься",
+    btn_study="Начать",
     btn_snooze="Напомнить позже",
     reminder_snoozed="⏰ Хорошо, напомню через час",
     reminder_snooze_not_started="👍 Вы уже занимались",
