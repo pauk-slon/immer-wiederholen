@@ -240,7 +240,7 @@ RU: Final = Locale(
     btn_study="Позаниматься",
     btn_snooze="Напомнить позже",
     reminder_snoozed="⏰ Хорошо, напомню через час",
-    reminder_snooze_not_started="Вы уже позанимались после этого напоминания",
+    reminder_snooze_not_started="👍 Вы уже позанимались, так что сейчас напоминать не буду",
     progress_text=(
         "📊 Ваш прогресс\n"
         "\n"
@@ -332,7 +332,7 @@ EN: Final = Locale(
     btn_study="Let's study",
     btn_snooze="Remind me later",
     reminder_snoozed="⏰ OK, I'll remind you in an hour",
-    reminder_snooze_not_started="You've already practiced since this reminder",
+    reminder_snooze_not_started="👍 You've already practiced, so I won't remind you this time",
     progress_text=(
         "📊 Your progress\n"
         "\n"
