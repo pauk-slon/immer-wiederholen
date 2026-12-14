@@ -109,7 +109,7 @@ async def handle_snooze_reminder(
         match result:
             case SnoozeResult.started:
                 reply = locale.reminder_snoozed
-                next_label = locale.btn_start
+                next_label = locale.btn_start_now
             case SnoozeResult.not_started:
                 reply = locale.reminder_snooze_not_started
                 # The learner practiced after the reminder
