@@ -253,7 +253,7 @@ RU: Final = Locale(
         "📈 В процессе: {learning}\n"
         "✅ Выучено: {mastered}"
     ),
-    nothing_due_text="🎉 На сегодня всё! Загляните завтра за новыми заданиями.",
+    nothing_due_text="🎉 На сегодня всё! Загляните завтра.",
     daily_limit_text="🎉 На сегодня всё!",
     unexpected_message=(
         "Я не отвечаю на сообщения, только даю задания и проверяю ответы. "
@@ -345,7 +345,7 @@ EN: Final = Locale(
         "📈 Learning: {learning}\n"
         "✅ Mastered: {mastered}"
     ),
-    nothing_due_text="🎉 That's all for today! Come back tomorrow for more.",
+    nothing_due_text="🎉 That's all for today! Come back tomorrow.",
     daily_limit_text="🎉 That's all for today!",
     unexpected_message=(
         "I don't answer messages, I only give exercises and check your answers. "
