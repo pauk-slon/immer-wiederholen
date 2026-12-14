@@ -131,7 +131,7 @@ async def test_snooze_removes_the_buttons_and_promises_a_reminder(
     assert [reply.text for reply in replies] == [RU.reminder_snoozed]
     [[button]] = replies[0].reply_markup.inline_keyboard
     assert (button.text, button.callback_data, button.style) == (
-        RU.btn_start,
+        RU.btn_start_now,
         NEXT_EXERCISE,
         None,
     )

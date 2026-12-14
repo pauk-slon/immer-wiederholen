@@ -139,9 +139,11 @@ class Locale:
     # can show the waiting exercise again
     btn_continue: str
     # The "Next exercise" button where the learner has nothing to continue:
-    # after the greeting of a new chat, after a reset, in a reminder and in
-    # the reply to a started snooze
+    # after the greeting of a new chat, after a reset and in a reminder
     btn_start: str
+    # The "Next exercise" button in the reply to a started snooze, for a
+    # learner who changes their mind
+    btn_start_now: str
     # The button that snoozes a reminder
     btn_snooze: str
     # After a tap that started a snooze
@@ -238,6 +240,7 @@ RU: Final = Locale(
     reminder_turn_off_hint="Если напоминания мешают, их можно выключить: /reminders",
     btn_continue="Продолжить",
     btn_start="Начать",
+    btn_start_now="Начать сейчас",
     btn_snooze="Напомнить позже",
     reminder_snoozed="⏰ Хорошо, напомню через час",
     reminder_snooze_not_started="👍 Вы уже занимались",
@@ -330,6 +333,7 @@ EN: Final = Locale(
     reminder_turn_off_hint="If reminders bother you, you can turn them off: /reminders",
     btn_continue="Continue",
     btn_start="Start",
+    btn_start_now="Start now",
     btn_snooze="Remind me later",
     reminder_snoozed="⏰ OK, I'll remind you in an hour",
     reminder_snooze_not_started="👍 You've already practiced",
