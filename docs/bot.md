@@ -416,7 +416,7 @@ The "next" button is the button with the `NEXT_EXERCISE` callback. Its label dep
 - **"Next exercise"** is only where the next exercise is sure to come, for example under the result of an answer.
 - **"Continue"** is where the button can show the waiting exercise again or continue a lesson in the middle. Examples are `/progress`, `/language`, the message after the learner saves a setting or cancels `/reset`, and the reply to "Remind me later" when the learner already practiced. Each command that ends with a message has this button. Without it, the conversation stops at a message that has no next step.
 - **"Start"** is where the learner has nothing to continue. This is after the greeting of a new chat, after `/reset` and in a reminder. A reminder comes at least 4 hours after the last answer, and a lesson expires after 2 hours without activity, so a tap on a reminder always starts a new lesson. "Continue" would promise something that isn't there. In a reminder, "Start" has the `RECOMMENDED` style when "Remind me later" is next to it (see [Button styles](#button-styles)).
-- **"Start now"** is in the reply to a started snooze (see [Snooze](#snooze)). It starts a new lesson like "Start". The learner just put the practice off, so "now" tells that the button is for a change of mind.
+- **"Start now"** is in the reply to a started snooze (see [Snooze](#snooze)). It starts a new lesson like "Start". The learner just put the practice off, and "Start" alone doesn't show that the button is for a learner who changes their mind. "Now", against "in an hour" of the reply, shows it.
 
 `make_next_button()` has no default label, so each caller must choose the label.
 
