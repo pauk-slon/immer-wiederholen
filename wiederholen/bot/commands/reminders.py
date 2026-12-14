@@ -109,11 +109,15 @@ async def handle_snooze_reminder(
         match result:
             case SnoozeResult.started:
                 reply = locale.reminder_snoozed
+                next_label = locale.btn_study
             case SnoozeResult.not_started:
                 reply = locale.reminder_snooze_not_started
+                # The learner practiced after the reminder
+                next_label = locale.btn_continue
             case SnoozeResult.already_started:
                 # The first tap replied, or failed before it could
                 reply = None
+                next_label = None
             case _:
                 assert_never(result)
         if not isinstance(callback.message, Message):
@@ -126,6 +130,9 @@ async def handle_snooze_reminder(
             if "message is not modified" not in error.message:
                 raise
         await forget_buttoned_message(state)
-        if reply is not None:
-            await callback.message.answer(reply)
+        if reply is not None and next_label is not None:
+            sent = await callback.message.answer(
+                reply, reply_markup=make_next_button(next_label)
+            )
+            await remember_buttoned_message(state, sent)
         await callback.answer()
