@@ -47,13 +47,13 @@ def _format_reminder(tutor: Tutor, kind: ReminderKind, language: Language) -> st
 
 def _make_reminder_buttons(locale: Locale, *, can_snooze: bool) -> InlineKeyboardMarkup:
     if not can_snooze:
-        study = InlineKeyboardButton(text=locale.btn_study, callback_data=NEXT_EXERCISE)
-        return InlineKeyboardMarkup(inline_keyboard=[[study]])
-    study = InlineKeyboardButton(
-        text=locale.btn_study, callback_data=NEXT_EXERCISE, style=RECOMMENDED
+        start = InlineKeyboardButton(text=locale.btn_start, callback_data=NEXT_EXERCISE)
+        return InlineKeyboardMarkup(inline_keyboard=[[start]])
+    start = InlineKeyboardButton(
+        text=locale.btn_start, callback_data=NEXT_EXERCISE, style=RECOMMENDED
     )
     snooze = InlineKeyboardButton(text=locale.btn_snooze, callback_data=SNOOZE_REMINDER)
-    return InlineKeyboardMarkup(inline_keyboard=[[study, snooze]])
+    return InlineKeyboardMarkup(inline_keyboard=[[start, snooze]])
 
 
 async def _remind_chat(

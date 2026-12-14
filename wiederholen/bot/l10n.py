@@ -138,11 +138,10 @@ class Locale:
     # The "Next exercise" button outside the result of an answer, where it
     # can show the waiting exercise again
     btn_continue: str
-    # The "Next exercise" button after the greeting of a new chat and after
-    # a reset
+    # The "Next exercise" button where the learner has nothing to continue:
+    # after the greeting of a new chat, after a reset, in a reminder and in
+    # the reply to a started snooze
     btn_start: str
-    # The "Next exercise" button of a reminder, an answer to its question
-    btn_study: str
     # The button that snoozes a reminder
     btn_snooze: str
     # After a tap that started a snooze
@@ -151,6 +150,8 @@ class Locale:
     reminder_snooze_not_started: str
     progress_text: str
     nothing_due_text: str
+    # Nothing is due, but new words wait over the daily limit
+    daily_limit_text: str
     unexpected_message: str
     streak_text: str
     lesson_summary: str
@@ -204,7 +205,7 @@ RU: Final = Locale(
     btn_recall="Закрепить",
     btn_recall_retry="Попробовать ещё раз",
     btn_recall_skip="Пропустить",
-    btn_study_more="Позаниматься ещё",
+    btn_study_more="Ещё урок",
     cmd_language="Сменить язык",
     cmd_progress="Прогресс",
     cmd_reset="Сбросить прогресс",
@@ -237,7 +238,6 @@ RU: Final = Locale(
     reminder_turn_off_hint="Если напоминания мешают, их можно выключить: /reminders",
     btn_continue="Продолжить",
     btn_start="Начать",
-    btn_study="Позаниматься",
     btn_snooze="Напомнить позже",
     reminder_snoozed="⏰ Хорошо, напомню через час",
     reminder_snooze_not_started="👍 Вы уже занимались",
@@ -254,6 +254,7 @@ RU: Final = Locale(
         "✅ Выучено: {mastered}"
     ),
     nothing_due_text="🎉 На сегодня всё! Загляните завтра за новыми заданиями.",
+    daily_limit_text="🎉 На сегодня всё!",
     unexpected_message=(
         "Я не отвечаю на сообщения, только даю задания и проверяю ответы. "
         "Нажмите кнопку, чтобы продолжить."
@@ -296,7 +297,7 @@ EN: Final = Locale(
     btn_recall="Drill",
     btn_recall_retry="Try again",
     btn_recall_skip="Skip",
-    btn_study_more="Study more",
+    btn_study_more="One more lesson",
     cmd_language="Change language",
     cmd_progress="Progress",
     cmd_reset="Reset progress",
@@ -329,7 +330,6 @@ EN: Final = Locale(
     reminder_turn_off_hint="If reminders bother you, you can turn them off: /reminders",
     btn_continue="Continue",
     btn_start="Start",
-    btn_study="Let's study",
     btn_snooze="Remind me later",
     reminder_snoozed="⏰ OK, I'll remind you in an hour",
     reminder_snooze_not_started="👍 You've already practiced",
@@ -346,6 +346,7 @@ EN: Final = Locale(
         "✅ Mastered: {mastered}"
     ),
     nothing_due_text="🎉 That's all for today! Come back tomorrow for more.",
+    daily_limit_text="🎉 That's all for today!",
     unexpected_message=(
         "I don't answer messages, I only give exercises and check your answers. "
         "Tap the button to continue."
