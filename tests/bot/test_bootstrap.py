@@ -41,6 +41,18 @@ def test_load_anthropic_client_builds_a_client_when_configured(monkeypatch) -> N
     assert isinstance(client, AsyncAnthropic)
 
 
+def test_the_anthropic_client_never_records_content(monkeypatch) -> None:
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    monkeypatch.setenv("ANTHROPIC_OPEN_TELEMETRY_TRACES_CONTENT_MODE", "content")
+    monkeypatch.setenv("ANTHROPIC_OPEN_TELEMETRY_PROPAGATION", "true")
+
+    client = load_anthropic_client()
+
+    assert client is not None
+    assert client.open_telemetry["traces"]["content_mode"] == "metadata_only"
+    assert client.open_telemetry["propagation"] is False
+
+
 def test_load_cue_store_is_none_when_unset(monkeypatch) -> None:
     monkeypatch.delenv("R2_ACCOUNT_ID", raising=False)
 
