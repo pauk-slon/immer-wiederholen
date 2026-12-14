@@ -9,7 +9,7 @@ Each command has its own module under [`wiederholen/bot/commands/`](https://gith
 | Command | Module | What it does |
 |---|---|---|
 | `/start` | `start` | greets the learner with the `greeting` of the course's `bot.yaml`, or with a greeting of its own (see [Course format](course-format.md#botyaml)). In a new chat, it also does the onboarding, which sets the language, the topic groups of a link and `boarded_at` (see [Onboarding](#onboarding)) |
-| `/wiederholen` | `wiederholen` | shows the next exercise, or the current one again if it has no answer yet. The same module handles answers, recalls and the "next" and "study more" buttons |
+| `/wiederholen` | `wiederholen` | shows the next exercise, or the current one again if it has no answer yet. The same module handles answers, recalls and the "next" and "one more lesson" buttons |
 | `/progress` | `progress` | shows today's counts (due, new, answered), how many words the learner is learning or has mastered and, if there is one, the streak (see [Repetition schedule](repetition-schedule.md)) |
 | `/topics` | `topics` | lets the learner choose the topic groups to practice (see [Topic selection](#topic-selection)) |
 | `/lesson` | `lesson` | lets the learner choose the size of a lesson (see [The /lesson setting](#the-lesson-setting)) |
@@ -45,7 +45,7 @@ If the topic has illustrations, the exercise doesn't have `cue: false` and the q
 
 ### Showing a waiting exercise again
 
-If the learner sends `/wiederholen` while the bot waits for an answer, the bot shows the same exercise again. The "next" and "Study more" buttons do the same. Otherwise, with lessons of several exercises, a learner could skip all exercises of a lesson and get a streak day without answers (see [#325](https://github.com/pauk-slon/immer-wiederholen/issues/325)). Such a button can come while the bot waits for an answer, for example in a reminder. Its label then doesn't promise a new exercise (see [Button labels and layout](#button-labels-and-layout)).
+If the learner sends `/wiederholen` while the bot waits for an answer, the bot shows the same exercise again. The "next" and "One more lesson" buttons do the same. Otherwise, with lessons of several exercises, a learner could skip all exercises of a lesson and get a streak day without answers (see [#325](https://github.com/pauk-slon/immer-wiederholen/issues/325)). Such a button can come while the bot waits for an answer, for example in a reminder. Its label then doesn't promise a new exercise (see [Button labels and layout](#button-labels-and-layout)).
 
 The bot shows the next exercise instead in these cases:
 
@@ -64,7 +64,7 @@ The next step depends on the exercise's recalls (see [Recalls](course-format.md#
 
 A recall that the learner asked for, with "Drill" or "Try again", has a "Skip" button. The learner can't see the sentence before the tap, so they must be able to change their mind. Only the first attempt of a required recall has no "Skip". "Skip" works as the "next" button after a wrong recall answer. It shows the next exercise. `recall_is_skippable` in the FSM data keeps the choice, so the bot can show the recall again with the same button.
 
-When nothing is left for today, `/wiederholen` and the "next" button reply that the day is done. If the learner has a streak, the reply also shows its length (see [Repetition schedule](repetition-schedule.md#streak)). The reply has a "Study more" button. It raises today's limit on new words by 3 (`Tutor.grant_new_word_budget()`, see [Repetition schedule](repetition-schedule.md)) and shows the next exercise. If the learner has answered all available exercises, the limit isn't the reason. In this case the limit stays the same, and the reply says again that the day is done.
+When nothing is left for today, `/wiederholen` and the "next" button reply that the day is done. If the learner has a streak, the reply also shows its length (see [Repetition schedule](repetition-schedule.md#streak)). The reply has a "One more lesson" button. It raises today's limit on new words by 3 (`Tutor.grant_new_word_budget()`, see [Repetition schedule](repetition-schedule.md)) and shows the next exercise. If the learner has answered all available exercises, the limit isn't the reason. In this case the limit stays the same, and the reply says again that the day is done.
 
 ### Removing the options keyboard
 
@@ -306,7 +306,7 @@ The delayed offer comes only after a lesson, not with a reminder. The app langua
 
 In `/topics`, a checked box shows that the exercises come from this group. So with an empty selection, "All topics" and every group are checked. A tap on a group then unchecks only this group, and the others stay, so a check never disappears without a tap on it. A selection of every group is stored as an empty selection, from `/topics` and from a [link](#topic-groups-from-a-link) alike. A group that the course gets later is then also included. The last checked group can't be unchecked, because an empty selection would give all topics again. The bot says so in a short notice. A choice of one option, such as `/lesson` or `/reminders`, uses different marks from a choice of several, such as `/topics`, so the learner sees whether one or several options can be chosen.
 
-The bot applies the selection where it picks something to show. These places are `/wiederholen`, the "next" and "study more" buttons, and the reminder, so no learner gets a reminder about groups that they deselected. The bot intentionally doesn't apply the selection in two places:
+The bot applies the selection where it picks something to show. These places are `/wiederholen`, the "next" and "one more lesson" buttons, and the reminder, so no learner gets a reminder about groups that they deselected. The bot intentionally doesn't apply the selection in two places:
 
 - **`/progress`.** It shows the learner's progress in all topics, not only today's focus.
 - **Answer checks.** The bot checks an exercise that it already showed against the full course, so a chain into an unselected group still schedules progress there.
@@ -331,7 +331,7 @@ For one chat, these steps happen in order:
 2. Limit the course to the selected topic groups.
 3. Open the student record with `check_out()` and ask `Tutor.due_reminder(remind_after)`. Its result, the kind of reminder, goes into the `reminder.kind` attribute.
 4. Remove the buttons from the chat's previous message with buttons (see [Pending inline buttons](#pending-inline-buttons)). Send the reminder. If the learner has a streak, the reminder also says how long the streak is and in how many hours it ends. The hours are rounded up, so the last hour shows as 1 hour, not 0. The longest `/reminders` interval is 24 hours. So if the last answer finished a lesson, a streak has at least 12 hours left when the reminder comes. After an answer in an unfinished lesson, the streak can have less time left, because it counts from the last finished lesson.
-   The reminder has the "Let's study" button. Unless the streak ends too soon, it also has the "Remind me later" button (see [Snooze](#snooze)).
+   The reminder has the "Start" button. Unless the streak ends too soon, it also has the "Remind me later" button (see [Snooze](#snooze)).
 5. If Telegram accepts the message, call `Tutor.record_reminder_sent()`. Only this step changes the student record, so the record is saved only in this case.
 
 If one chat fails, the reminder logs the error and continues with the next chat.
@@ -375,7 +375,7 @@ A reminder can come when the learner can't practice. The "Remind me later" butto
 
 `Tutor.snooze(interval)` stores the end of the snooze as `snoozed_until` in the student record. It doesn't start a snooze when the learner answered after the last reminder, for example in the web app. Then the bot says that the learner already practiced, and starts no snooze. When Telegram no longer gives the old message of the reminder, the bot replies with a short notice on the button instead of a message.
 
-The reply message has the ["next" button](#button-labels-and-layout), so a learner who changes their mind can start without a command. After a started snooze, its label is "Let's study", as in the reminder. After a snooze that didn't start, its label is "Continue", because the learner practiced after the reminder and the button continues this practice. A tap doesn't cancel the snooze. Only an answer does.
+The reply message has the ["next" button](#button-labels-and-layout), so a learner who changes their mind can start without a command. After a started snooze, its label is "Start", as in the reminder. After a snooze that didn't start, its label is "Continue", because the learner practiced after the reminder and the button continues this practice. A tap doesn't cancel the snooze. Only an answer does.
 
 A snooze is active until it ends or an answer cancels it. The snoozed reminder is due when the snooze ended, it wasn't sent yet, no answer came after the last reminder, and there's something to practice. Its send makes `last_reminded_at` later than `snoozed_until`. An answer after the last reminder cancels the snooze. Either one ends the snooze, so no code clears `snoozed_until`.
 
@@ -415,8 +415,7 @@ The "next" button is the button with the `NEXT_EXERCISE` callback. Its label dep
 
 - **"Next exercise"** is only where the next exercise is sure to come, for example under the result of an answer.
 - **"Continue"** is where the button can show the waiting exercise again or continue a lesson in the middle. Examples are `/progress`, `/language`, the message after the learner saves a setting or cancels `/reset`, and the reply to "Remind me later" when the learner already practiced. Each command that ends with a message has this button. Without it, the conversation stops at a message that has no next step.
-- **"Start"** is after the greeting of a new chat and after `/reset`. In both places the learner has nothing to continue.
-- **"Let's study"** is in a reminder and in the reply to a started snooze. It answers the question of the reminder. The reminder usually comes hours after a finished lesson, so "Continue" would promise something that isn't there. It has the `RECOMMENDED` style when "Remind me later" is next to it (see [Button styles](#button-styles)).
+- **"Start"** is where the learner has nothing to continue. This is after the greeting of a new chat, after `/reset`, in a reminder and in the reply to a started snooze. A reminder comes at least 4 hours after the last answer, and a lesson expires after 2 hours without activity, so a tap on a reminder always starts a new lesson. "Continue" would promise something that isn't there. In a reminder, "Start" has the `RECOMMENDED` style when "Remind me later" is next to it (see [Button styles](#button-styles)).
 
 `make_next_button()` has no default label, so each caller must choose the label.
 
@@ -427,13 +426,13 @@ A message with an optional recall puts its two buttons one above the other. In R
 An inline button can have a `style`: `primary`, `success` or `danger`. The style marks the role of the button, and the Telegram app decides how it looks. A button gets a style only if it has that role, so most buttons have none. If every button had a style, a style would say nothing. Older Telegram apps ignore the field. Use the constants of [`button_styles.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/button_styles.py).
 
 - **`RECOMMENDED`** marks the step that we recommend, only where the learner has a choice. A message has at most one such button. A single button gets no style. The button that ends a selection, such as "Done" in `/topics`, is the recommended step. So is "Check again" after a failed check of a translation in a lesson recall. The buttons of the selection itself have no style. An optional step, such as "Drill" or "Try again" of a recall, is never the recommended step. The "next" button beside it has no style either. The learner decides freely, so the bot doesn't push them to the recall or away from it.
-  A reminder is different. "Let's study" next to "Remind me later" is the recommended step, because practice is the purpose of the reminder. The snooze is a way out for a learner who can't practice now. In a recall, both ways are equal.
+  A reminder is different. "Start" next to "Remind me later" is the recommended step, because practice is the purpose of the reminder. The snooze is a way out for a learner who can't practice now. In a recall, both ways are equal.
 - **`DESTRUCTIVE`** marks an action that can't be undone. In a confirmation, the button that cancels comes first, and the `DESTRUCTIVE` button comes after it. So a learner who taps the first button out of habit doesn't do the action.
 - **`success`** would mark an action that confirms a good result. No button has this role now.
 
 ## Pending inline buttons
 
-A tap on an inline button (the "next" button, "Drill", "Study more" and others) removes that button, because the callback handler edits its own message. A typed command doesn't remove buttons, because Telegram never tells the bot which earlier message a command replaces. Without extra work, old buttons would stay on their messages forever.
+A tap on an inline button (the "next" button, "Drill", "One more lesson" and others) removes that button, because the callback handler edits its own message. A typed command doesn't remove buttons, because Telegram never tells the bot which earlier message a command replaces. Without extra work, old buttons would stay on their messages forever.
 
 [`pending_buttons.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/pending_buttons.py) tracks one message id per chat in FSM data, `last_buttoned_message_id`. A chat has at most one active set of buttons at a time. The module has three functions:
 

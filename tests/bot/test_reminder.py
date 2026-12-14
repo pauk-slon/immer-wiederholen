@@ -133,7 +133,7 @@ async def test_tick_sends_reminder_with_study_and_snooze_buttons(
     assert sent[0].reply_markup is not None
     [[study, snooze]] = sent[0].reply_markup.inline_keyboard
     assert (study.text, study.callback_data, study.style) == (
-        RU.btn_study,
+        RU.btn_start,
         NEXT_EXERCISE,
         RECOMMENDED,
     )

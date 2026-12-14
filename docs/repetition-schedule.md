@@ -40,7 +40,7 @@ The record also has these keys:
 |---|---|
 | `last_exercise` | the last answered exercise, with its question, word, topic, time, the recall shown for it and the number of recalls. `Tutor` uses it to avoid repeats and to decide on reminders |
 | `today_answers` | today's count of answers and correct answers |
-| `new_word_budget` | the extra new words that "Study more" added today |
+| `new_word_budget` | the extra new words that "One more lesson" added today |
 | `last_reminded_at` | the time of the last reminder |
 | `snoozed_until` | the end of the last snooze of a reminder (see [Snooze](bot.md#snooze)) |
 | `last_lesson_finished_at` | the time of the last finished lesson (see [Streak](#streak)) |
@@ -135,7 +135,7 @@ A lesson isn't part of the student record. Each frontend keeps its own lesson ne
 
 ### The daily limit on new words
 
-A learner gets at most 7 new **words** a day (`NEW_WORDS_PER_DAY`). In the code, today's remaining limit is the `budget` that `select_word()` gets. A "Study more" grant is `NEW_WORD_BUDGET_GRANT`. When the limit is used up, `Tutor` emits the `daily_cap_reached` event.
+A learner gets at most 7 new **words** a day (`NEW_WORDS_PER_DAY`). In the code, today's remaining limit is the `budget` that `select_word()` gets. A "One more lesson" grant is `NEW_WORD_BUDGET_GRANT`. When the limit is used up, `Tutor` emits the `daily_cap_reached` event.
 
 **Reviews have no limit.** A learner who comes back after a week gets all overdue reviews at once. Only new words are limited.
 
@@ -143,7 +143,7 @@ The limit counts words, not pairs. If the learner starts `sprechen` in two topic
 
 A word counts as new today if it has at least one introduced topic and all its introduced topics were introduced today. A word that the learner started days ago doesn't count, even if another of its topics gets its first answer today. A word with only a queued entry and no answer doesn't count either. Without the first condition, such a word would count, because "all its introduced dates are today" is true for an empty set.
 
-When the limit is the only reason that no more material is shown, the bot's "Study more" button calls `Tutor.grant_new_word_budget()`. This adds 3 words to today's limit (`NEW_WORD_BUDGET_GRANT`). Grants add up, because a learner who taps the button again explicitly wants more. A tap does nothing if the limit isn't reached. Telegram keeps old buttons active, and a tap on yesterday's button shouldn't raise today's limit. `/reset` doesn't change today's grants, because they expire the next day.
+When the limit is the only reason that no more material is shown, the bot's "One more lesson" button calls `Tutor.grant_new_word_budget()`. This adds 3 words to today's limit (`NEW_WORD_BUDGET_GRANT`). Grants add up, because a learner who taps the button again explicitly wants more. A tap does nothing if the limit isn't reached. Telegram keeps old buttons active, and a tap on yesterday's button shouldn't raise today's limit. `/reset` doesn't change today's grants, because they expire the next day.
 
 ### Avoiding repeats
 
@@ -162,7 +162,7 @@ It drops an exclusion if the exclusion would leave nothing to pick.
 - **`nothing_available`.** Nothing is due, and nothing new is available. The learner has answered all exercises, or the rest are locked behind gates.
 - **`daily_cap_reached`.** Only new words are left, and the limit is used up.
 
-In both cases the bot says that the day is done and shows "Study more".
+In both cases the bot says that the day is done and shows "One more lesson".
 
 ## Linked topics
 
@@ -265,7 +265,7 @@ The bot shows the streak in `/progress`, when the day is done and in the reminde
 
 `/reset` calls `StudentRecord.reset_progress(student_record)`. It deletes the schedule and today's answer counts. Without the reset of the counts, `/progress` would still show today's answers right after a reset.
 
-It keeps the rest of the record, which is today's "Study more" grants, `last_exercise`, `last_reminded_at`, `snoozed_until`, `last_lesson_finished_at` and `streak`. A reset changes the schedule, not the practice habit, so the streak continues. A reset also doesn't cancel a reminder that the learner asked for with a snooze.
+It keeps the rest of the record, which is today's "One more lesson" grants, `last_exercise`, `last_reminded_at`, `snoozed_until`, `last_lesson_finished_at` and `streak`. A reset changes the schedule, not the practice habit, so the streak continues. A reset also doesn't cancel a reminder that the learner asked for with a snooze.
 
 The reminders also count from practice before the reset, because a reset doesn't undo the practice. The usual and comeback reminders count from the last answer in `last_exercise`, and the streak reminder from `last_lesson_finished_at` (see [When a reminder is due](bot.md#when-a-reminder-is-due)). A learner who resets and doesn't practice gets one usual reminder when the interval of `/reminders` has passed since that answer, unless reminders are off (see [#258](https://github.com/pauk-slon/immer-wiederholen/issues/258)).
 
