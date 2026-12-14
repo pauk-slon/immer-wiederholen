@@ -181,6 +181,14 @@ class Tutor:
     def _get_effective_cap(self) -> int:
         return self.NEW_WORDS_PER_DAY + self._student_record.get_new_word_budget()
 
+    def has_new_words_over_limit(self) -> bool:
+        if len(self._get_words_introduced_today()) < self._get_effective_cap():
+            return False
+        return bool(
+            self._get_available_not_scheduled_pairs()
+            or self._get_due_pairs(is_introduced=False)
+        )
+
     def grant_new_word_budget(self) -> None:
         if len(self._get_words_introduced_today()) < self._get_effective_cap():
             # Likely a stale "study more" tap after the cap already reset —

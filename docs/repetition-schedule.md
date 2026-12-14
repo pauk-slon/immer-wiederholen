@@ -162,7 +162,7 @@ It drops an exclusion if the exclusion would leave nothing to pick.
 - **`nothing_available`.** Nothing is due, and nothing new is available. The learner has answered all exercises, or the rest are locked behind gates.
 - **`daily_cap_reached`.** Only new words are left, and the limit is used up.
 
-In both cases the bot says that the day is done and shows "One more lesson".
+In both cases the bot says that the day is done. Only in the second case it shows "One more lesson". `Tutor.has_new_words_over_limit()` tells the cases apart, because `next_exercise()` returns no reason (see [ADR 0002](adr/0002-tutoring-events-on-the-current-span.md)). In the first case, a grant gives nothing, and the button would only bring the same message back.
 
 ## Linked topics
 

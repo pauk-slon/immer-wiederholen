@@ -149,6 +149,8 @@ class Locale:
     reminder_snooze_not_started: str
     progress_text: str
     nothing_due_text: str
+    # Nothing is due, but new words wait over the daily limit
+    daily_limit_text: str
     unexpected_message: str
     streak_text: str
     lesson_summary: str
@@ -251,6 +253,7 @@ RU: Final = Locale(
         "✅ Выучено: {mastered}"
     ),
     nothing_due_text="🎉 На сегодня всё! Загляните завтра за новыми заданиями.",
+    daily_limit_text="🎉 На сегодня всё!",
     unexpected_message=(
         "Я не отвечаю на сообщения, только даю задания и проверяю ответы. "
         "Нажмите кнопку, чтобы продолжить."
@@ -342,6 +345,7 @@ EN: Final = Locale(
         "✅ Mastered: {mastered}"
     ),
     nothing_due_text="🎉 That's all for today! Come back tomorrow for more.",
+    daily_limit_text="🎉 That's all for today!",
     unexpected_message=(
         "I don't answer messages, I only give exercises and check your answers. "
         "Tap the button to continue."

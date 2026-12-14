@@ -190,11 +190,24 @@ def _make_study_more_button(locale: Locale) -> InlineKeyboardMarkup:
     )
 
 
-def _format_nothing_due(tutor: Tutor, language: Language) -> str:
+async def _send_nothing_due(
+    message: Message, state: FSMContext, tutor: Tutor, language: Language
+) -> None:
     locale = LOCALES[language]
-    return append_streak_line(
-        locale.nothing_due_text, tutor.streak(), language, locale.streak_text
+    # Without new words over the limit, "One more lesson" would bring this
+    # message back
+    if tutor.has_new_words_over_limit():
+        text, markup = locale.daily_limit_text, _make_study_more_button(locale)
+    else:
+        text, markup = locale.nothing_due_text, None
+    sent = await message.answer(
+        append_streak_line(text, tutor.streak(), language, locale.streak_text),
+        reply_markup=markup,
     )
+    if markup is None:
+        await forget_buttoned_message(state)
+    else:
+        await remember_buttoned_message(state, sent)
 
 
 def _make_recall_buttons(label: str, next_label: str) -> InlineKeyboardMarkup:
@@ -674,7 +687,6 @@ async def command_wiederholen(
     await clear_stale_buttons(message.bot, message.chat.id, state)
     data = await state.get_data()
     language = get_language(data)
-    locale = LOCALES[language]
     course = restrict_to_selected_groups(course, data)
     pending_exercise = await _get_pending_exercise(state, data, course)
     if pending_exercise is not None:
@@ -702,11 +714,7 @@ async def command_wiederholen(
         )
         exercise = tutor.next_exercise()
         if exercise is None:
-            sent = await message.answer(
-                _format_nothing_due(tutor, language),
-                reply_markup=_make_study_more_button(locale),
-            )
-            await remember_buttoned_message(state, sent)
+            await _send_nothing_due(message, state, tutor, language)
             return
         hint_word = tutor.get_hint(exercise)
         lesson_counter = _get_lesson_counter(tutor)
@@ -1111,11 +1119,7 @@ async def _respond_with_next_exercise(
     if exercise is None:
         if isinstance(callback.message, Message):
             await callback.message.edit_reply_markup(reply_markup=None)
-            sent = await callback.message.answer(
-                _format_nothing_due(tutor, language),
-                reply_markup=_make_study_more_button(locale),
-            )
-            await remember_buttoned_message(state, sent)
+            await _send_nothing_due(callback.message, state, tutor, language)
         await callback.answer()
         return
     hint_word = tutor.get_hint(exercise)

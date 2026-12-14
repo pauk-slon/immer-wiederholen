@@ -1448,6 +1448,37 @@ class TestNewWordDailyCap:
         assert entry["introduced_at"] == today.isoformat()
 
 
+class TestNewWordsOverLimit:
+    def test_new_words_wait_when_the_limit_is_used_up(self) -> None:
+        today = datetime.now(UTC).date()
+        capped_exercises = [
+            make_exercise(word=f"introduced{i}") for i in range(Tutor.NEW_WORDS_PER_DAY)
+        ]
+        state = {
+            "word_schedule": _introduced_today_schedule(Tutor.NEW_WORDS_PER_DAY, today),
+        }
+        tutor = Tutor(Course([*capped_exercises, make_exercise(word="warten")]), state)
+
+        assert tutor.has_new_words_over_limit()
+
+    def test_no_new_words_wait_when_all_are_introduced(self) -> None:
+        today = datetime.now(UTC).date()
+        capped_exercises = [
+            make_exercise(word=f"introduced{i}") for i in range(Tutor.NEW_WORDS_PER_DAY)
+        ]
+        state = {
+            "word_schedule": _introduced_today_schedule(Tutor.NEW_WORDS_PER_DAY, today),
+        }
+        tutor = Tutor(Course(capped_exercises), state)
+
+        assert not tutor.has_new_words_over_limit()
+
+    def test_no_new_words_wait_below_the_limit(self) -> None:
+        tutor = Tutor(Course([make_exercise(word="warten")]), {})
+
+        assert not tutor.has_new_words_over_limit()
+
+
 class TestNewWordBudget:
     def test_grant_lifts_the_cap_for_a_genuinely_new_word(self) -> None:
         today = datetime.now(UTC).date()

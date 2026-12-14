@@ -342,7 +342,7 @@ class TestNextExerciseButton:
         )
 
         send_message = next(r for r in requests if hasattr(r, "text"))
-        assert send_message.text == RU.nothing_due_text
+        assert send_message.text == RU.daily_limit_text
         assert isinstance(send_message.reply_markup, InlineKeyboardMarkup)
         buttons = [
             btn.callback_data

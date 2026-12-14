@@ -376,7 +376,7 @@ async def test_shows_nothing_due_message_once_daily_new_word_cap_is_reached(
     )
 
     assert len(requests) == 1
-    assert requests[0].text == RU.nothing_due_text
+    assert requests[0].text == RU.daily_limit_text
     assert await state.get_state() is None
     assert isinstance(requests[0].reply_markup, InlineKeyboardMarkup)
     buttons = [
@@ -514,6 +514,37 @@ async def test_shows_the_streak_when_the_day_is_done(
     assert len(requests) == 1
     streak_line = RU.streak_text.format(days=format_count(5, "days", "ru"))
     assert requests[0].text == f"{RU.nothing_due_text}\n\n{streak_line}"
+
+
+async def test_without_new_words_the_day_done_message_has_no_button(
+    state: FSMContext,
+    feed_message: FeedMessage,
+    seed_student_record: SeedStudentRecord,
+    student_id: StudentID,
+) -> None:
+    exercise = make_exercise(word="warten")
+    today = datetime.now(UTC).date()
+    await seed_student_record(
+        student_id,
+        {
+            "word_schedule": {
+                "warten": {
+                    "government": {
+                        "repetition_interval": 1,
+                        "due_date": (today + timedelta(days=30)).isoformat(),
+                        "introduced_at": today.isoformat(),
+                    },
+                },
+            },
+        },
+    )
+    await state.update_data(last_buttoned_message_id=1)
+
+    requests = await feed_message("/wiederholen", course=Course([exercise]))
+
+    assert requests[-1].text == RU.nothing_due_text
+    assert requests[-1].reply_markup is None
+    assert (await state.get_data())["last_buttoned_message_id"] is None
 
 
 async def test_shows_the_same_exercise_again_while_waiting_for_an_answer(
