@@ -1,0 +1,95 @@
+import random
+from collections import Counter
+from collections.abc import Mapping
+
+import pytest
+
+from wiederholen.school.tutoring.selection import SelectablePairs
+
+
+def _fresh(*words: str) -> SelectablePairs:
+    return SelectablePairs(
+        due_introduced=set(),
+        due_not_introduced=set(),
+        not_scheduled={(word, "partizip_ii") for word in words},
+    )
+
+
+def _pick_counts(
+    pairs: SelectablePairs,
+    budget: int,
+    word_levels: Mapping[str, float],
+    runs: int = 7000,
+) -> Counter[str | None]:
+    picks: Counter[str | None] = Counter()
+    for seed in range(runs):
+        random.seed(seed)
+        picks[pairs.select_word(set(), budget, None, word_levels)] += 1
+    return picks
+
+
+def test_a_limit_of_one_takes_words_in_the_ratio_of_their_weights() -> None:
+    # The weight halves with each half level above the base: 1, 0.5, 0.25,
+    # and 1 for a word without a level
+    pairs = _fresh("gehen", "fahren", "graben", "machen")
+    word_levels = {"gehen": 1, "fahren": 1.5, "graben": 2}
+
+    picks = _pick_counts(pairs, 1, word_levels)
+
+    total_weight = 1 + 0.5 + 0.25 + 1
+    for word, weight in [
+        ("gehen", 1),
+        ("fahren", 0.5),
+        ("graben", 0.25),
+        ("machen", 1),
+    ]:
+        assert picks[word] / 7000 == pytest.approx(weight / total_weight, abs=0.02)
+
+
+def test_the_base_is_the_lowest_level_of_the_fresh_words() -> None:
+    # Once the A1 words are met, the A2 words have the weight 1
+    pairs = _fresh("graben", "wider")
+    word_levels = {"graben": 2, "wider": 3}
+
+    picks = _pick_counts(pairs, 1, word_levels)
+
+    assert picks["graben"] / 7000 == pytest.approx(0.8, abs=0.02)
+
+
+def test_a_larger_limit_takes_a_lower_level_at_least_as_often() -> None:
+    # The pick is an equal choice among the taken words, so it follows how
+    # often each word is in the sample
+    words = [f"word{i}" for i in range(5)]
+    word_levels = {word: 1 + index * 0.5 for index, word in enumerate(words)}
+
+    picks = _pick_counts(_fresh(*words), 2, word_levels, runs=10000)
+
+    counts = [picks[word] for word in words]
+    assert counts == sorted(counts, reverse=True)
+
+
+def test_a_queued_word_is_taken_whatever_its_level() -> None:
+    pairs = SelectablePairs(
+        due_introduced=set(),
+        due_not_introduced={("wider", "preposition_meaning")},
+        not_scheduled={("für", "preposition_meaning"), ("mit", "preposition_meaning")},
+    )
+    word_levels = {"wider": 5, "für": 1, "mit": 1}
+
+    for seed in range(200):
+        random.seed(seed)
+        assert pairs.select_word(set(), 1, None, word_levels) == "wider"
+
+
+def test_without_levels_the_choices_are_the_same_as_an_equal_sample() -> None:
+    pairs = _fresh(*(f"word{i}" for i in range(30)))
+    # The same sets that select_word() builds, so the order is the same too
+    free, _queued, fresh = pairs._get_word_tiers(set())
+    fresh_words = list(fresh)
+
+    for seed in range(200):
+        random.seed(seed)
+        candidates = free | set() | set(random.sample(fresh_words, 7))
+        expected = random.choice(list(candidates))
+        random.seed(seed)
+        assert pairs.select_word(set(), 7, None, {}) == expected

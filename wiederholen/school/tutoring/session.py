@@ -276,6 +276,18 @@ class Tutor:
             return None
         return (word, topic)
 
+    def _get_word_levels(self, pairs: set[tuple[str, str]]) -> dict[str, float]:
+        # The lowest pair level of each word. For the new, available pairs
+        # this is the word level of a fresh word, whose pairs are all there
+        pair_levels = self._course.pair_levels
+        word_levels: dict[str, float] = {}
+        for pair in pairs:
+            if (level := pair_levels.get(pair)) is None:
+                continue
+            word = pair[0]
+            word_levels[word] = min(word_levels.get(word, level), level)
+        return word_levels
+
     def _select_lesson_exercises(self) -> list[Exercise]:
         # The single-exercise pick, repeated: each exercise counts as the
         # last answer for the next pick, a pair is taken at most once, and
@@ -304,7 +316,10 @@ class Tutor:
                     emit(NoExerciseAvailable(reason="nothing_available"))
                 break
             selected_word = selectable_pairs.select_word(
-                introduced_words, budget, last_pair
+                introduced_words,
+                budget,
+                last_pair,
+                self._get_word_levels(selectable_pairs.not_scheduled),
             )
             if selected_word is None:
                 if not selected:

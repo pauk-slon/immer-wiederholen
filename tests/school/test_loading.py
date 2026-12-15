@@ -325,6 +325,49 @@ class TestExerciseValidation:
         assert Exercise.from_dict(saved) == exercise
 
 
+class TestLevelValidation:
+    @pytest.mark.parametrize("level", [["A1"], ["A2", "B1"], ["C1", "C2"]])
+    def test_level_loads(
+        self,
+        tmp_path: Path,
+        tmp_yaml_file: TmpYamlFile,
+        level: list[str],
+    ) -> None:
+        with tmp_yaml_file(
+            [make_exercise_data(level=level)], filename="exercises.yaml"
+        ):
+            course = Course.load(tmp_path)
+        assert course.exercises[0].level == level
+
+    @pytest.mark.parametrize("level", [["A0"], ["a1"], [], ["A1", "A2", "B1"], "A1"])
+    def test_unknown_level_raises(
+        self,
+        tmp_path: Path,
+        tmp_yaml_file: TmpYamlFile,
+        level: object,
+    ) -> None:
+        with (
+            pytest.raises(ValueError, match="level must be a list"),
+            tmp_yaml_file(
+                [make_exercise_data() | {"level": level}], filename="exercises.yaml"
+            ),
+        ):
+            Course.load(tmp_path)
+
+    @pytest.mark.parametrize("level", [["A1", "B1"], ["B1", "A2"], ["A1", "A1"]])
+    def test_levels_that_arent_adjacent_raise(
+        self,
+        tmp_path: Path,
+        tmp_yaml_file: TmpYamlFile,
+        level: list[str],
+    ) -> None:
+        with (
+            pytest.raises(ValueError, match="must be two adjacent levels"),
+            tmp_yaml_file([make_exercise_data(level=level)], filename="exercises.yaml"),
+        ):
+            Course.load(tmp_path)
+
+
 def _grouped(topics: dict) -> dict:
     return {"group": {"title": {"ru": "Группа", "en": "Group"}, "topics": topics}}
 

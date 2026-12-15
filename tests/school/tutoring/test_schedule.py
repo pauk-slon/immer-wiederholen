@@ -408,6 +408,32 @@ def test_a_due_word_is_not_swamped_by_a_large_fresh_word_pool() -> None:
     assert abs(observed_review_share - expected_review_share) < 0.03
 
 
+def test_fresh_words_with_a_lower_level_come_first_most_of_the_time() -> None:
+    # The word level is the lowest level of its new pairs: "sein" is A1
+    # through partizip_ii, though it is B1 in konjunktiv_ii
+    a1_words = [
+        make_exercise(word=f"a1_{i}", topic="partizip_ii", level=["A1"])
+        for i in range(20)
+    ]
+    sein = [
+        make_exercise(word="sein", topic="partizip_ii", level=["A1"]),
+        make_exercise(word="sein", topic="konjunktiv_ii", level=["B1"]),
+    ]
+    b1_words = [
+        make_exercise(word=f"b1_{i}", topic="partizip_ii", level=["B1"])
+        for i in range(20)
+    ]
+    tutor = Tutor(Course([*a1_words, *sein, *b1_words]), {})
+
+    random.seed(1234)
+    words = [_next(tutor).word for _ in range(2000)]
+
+    b1_share = sum(word.startswith("b1_") for word in words) / len(words)
+    assert b1_share < 0.1
+    a1_share_per_word = (1 - b1_share) / 21
+    assert words.count("sein") / len(words) > a1_share_per_word / 2
+
+
 def test_queued_words_take_priority_and_can_exhaust_the_entire_budget() -> None:
     # Words with an expedited-but-never-answered entry (e.g. via a
     # chain/gate) fill the daily budget before any genuinely untouched word

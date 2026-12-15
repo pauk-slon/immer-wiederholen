@@ -24,6 +24,7 @@ class ExerciseData(TypedDict):
     word_bank: NotRequired[list[str]]
     grammar_classes: NotRequired[list[str]]
     cue: NotRequired[str | Literal[False]]
+    level: NotRequired[list[str]]
 
 
 class RecallKwargs(TypedDict, total=False):
@@ -43,6 +44,7 @@ class ExerciseDataKwargs(TypedDict, total=False):
     word_bank: list[str]
     grammar_classes: list[str]
     cue: str | Literal[False]
+    level: list[str]
 
 
 def _make_recall_data(recall_kwargs: RecallKwargs) -> RecallData:
@@ -76,6 +78,8 @@ def make_exercise_data(**kwargs: Unpack[ExerciseDataKwargs]) -> ExerciseData:
         exercise_data["grammar_classes"] = kwargs.pop("grammar_classes")
     if "cue" in kwargs:
         exercise_data["cue"] = kwargs.pop("cue")
+    if "level" in kwargs:
+        exercise_data["level"] = kwargs.pop("level")
     return exercise_data
 
 
