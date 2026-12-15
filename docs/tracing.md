@@ -45,7 +45,7 @@ The Anthropic SDK makes the `anthropic.messages.create` span of each model call.
 
 `lesson_recall.finished` and `lesson_recall.generate` show how many learners stay to the end of a lesson recall. Divide the number of updates with `lesson_recall.finished` by the number of `lesson_recall.generate` spans without `lesson_recall.failure`.
 
-`exercise.answer_input` shows how the learner answered an exercise. It is `option` when the answer is one of the options that the bot showed, `typed_over_options` when the bot showed options but the learner typed other text, and `typed` when the exercise has no options. The bot compares the answer with the options and records only the result, never the text. With `is_correct` of `ExerciseAnswered`, it shows whether new learners give wrong answers because they don't use the options, or because the exercises are too hard for them.
+`exercise.answer_input` shows how the learner answered an exercise. It is `option` when the answer is one of the options that the bot showed, `typed_over_options` when the bot showed options but the learner typed other text, and `typed` when the exercise has no options. An answer on a word-order card comes as `telegram.widget_query` and has no such attribute. The bot compares the answer with the options and records only the result, never the text. With `is_correct` of `ExerciseAnswered`, it shows whether new learners give wrong answers because they don't use the options, or because the exercises are too hard for them.
 
 `lesson_recall.limit_reached` shows how often learners reach the daily limit. If many learners reach it, the limit is too low for them.
 

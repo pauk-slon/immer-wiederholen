@@ -158,11 +158,12 @@ def _get_options(exercise: Exercise, course: Course) -> list[str]:
     return [*exercise.distractors, *course.shown_answers(exercise)]
 
 
-def _get_answer_input(state_data: dict, course: Course, answer_text: str) -> str:
+def _get_answer_input(
+    exercise: Exercise, course: Course, answer_text: str, *, has_options: bool
+) -> str:
     # Tells a tap on an option from typed text without recording the text
-    if not _shows_options(state_data):
+    if not has_options:
         return "typed"
-    exercise = Exercise.from_dict(state_data["shown_exercise"])
     if answer_text in _get_options(exercise, course):
         return "option"
     return "typed_over_options"
@@ -897,9 +898,13 @@ async def handle_answer(
     assert message.text is not None and message.bot is not None
     state_data = await state.get_data()
     has_options = _shows_options(state_data)
-    trace.get_current_span().set_attribute(
-        "exercise.answer_input", _get_answer_input(state_data, course, message.text)
+    answer_input = _get_answer_input(
+        Exercise.from_dict(state_data["shown_exercise"]),
+        course,
+        message.text,
+        has_options=has_options,
     )
+    trace.get_current_span().set_attribute("exercise.answer_input", answer_input)
 
     async def deliver(reply: _AnswerReply) -> Message | None:
         if has_options:
