@@ -125,9 +125,9 @@ A lesson is shorter when fewer exercises are available, for example at the end o
 
 The options have these reasons:
 
+- **3 is for a short session.** The learner gets to the [lesson recall](#lesson-recall) after 3 answers. A lesson of 3 still gets a lesson recall, so the [daily limit](#the-daily-limit) ends after 9 exercises. The lessons after the limit work without a lesson recall.
 - **5 is the default.** A day of the [streak](repetition-schedule.md#streak) needs a finished lesson. A longer lesson makes this bar higher for every learner, also for a learner who has only a few minutes.
 - **7 is for a learner who wants more practice in one lesson.** The learner chooses it and accepts the higher bar for a streak day.
-- **There is no smaller option, such as 3.** A lesson of 3 gets a [lesson recall](#lesson-recall), so a lesson recall would come after every 3 answers. The [daily limit](#the-daily-limit) would then end after 9 exercises.
 - **There is no larger option, such as 10.** A guide usually asks for one to three sentences in a lesson recall. After a lesson of 10, the lesson recall practices a small part of the lesson.
 
 ## Lesson recall
