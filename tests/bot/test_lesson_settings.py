@@ -1,8 +1,8 @@
-from wiederholen.bot.lesson_settings import get_lesson_size
+from wiederholen.bot.lesson_settings import DEFAULT_LESSON_SIZE, get_lesson_size
 
 
-def test_defaults_to_5_when_never_chosen() -> None:
-    assert get_lesson_size({}) == 5
+def test_uses_the_default_when_never_chosen() -> None:
+    assert get_lesson_size({}) == DEFAULT_LESSON_SIZE
 
 
 def test_returns_the_chosen_size() -> None:
@@ -10,4 +10,4 @@ def test_returns_the_chosen_size() -> None:
 
 
 def test_falls_back_to_the_default_for_an_unoffered_value() -> None:
-    assert get_lesson_size({"lesson_size": 10}) == 5
+    assert get_lesson_size({"lesson_size": 10}) == DEFAULT_LESSON_SIZE

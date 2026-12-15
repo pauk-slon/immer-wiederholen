@@ -1,7 +1,7 @@
 from typing import Any, Final
 
 LESSON_SIZE_OPTIONS: Final = (3, 5, 7)
-DEFAULT_LESSON_SIZE: Final = 5
+DEFAULT_LESSON_SIZE: Final = 3
 
 
 def get_lesson_size(state: dict[str, Any]) -> int:
