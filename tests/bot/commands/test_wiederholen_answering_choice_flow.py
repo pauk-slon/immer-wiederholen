@@ -12,6 +12,7 @@ from aiogram.exceptions import (
 from aiogram.fsm.context import FSMContext
 from aiogram.methods import DeleteMessage, SendMessage
 from aiogram.types import InlineKeyboardMarkup, ReplyKeyboardMarkup, ReplyKeyboardRemove
+from opentelemetry import trace as otel_trace
 
 from tests.plugins.aiogram import FeedCallbackQuery, FeedMessage
 from tests.plugins.curriculum import make_exercise
@@ -137,6 +138,35 @@ class TestHandleAnswer:
         requests = await feed_message("an", course=course)
 
         assert requests[-1].text.startswith(RU.correct_mark)
+
+    @pytest.mark.parametrize(
+        ("distractors", "answer", "answer_input"),
+        [
+            (["für", "an", "um"], "auf", "option"),
+            (["für", "an", "um"], "an", "option"),
+            (["für", "an", "um"], "zu", "typed_over_options"),
+            ([], "auf", "typed"),
+        ],
+    )
+    async def test_the_way_of_answering_is_recorded_on_the_update_span(
+        self,
+        state: FSMContext,
+        feed_message: FeedMessage,
+        distractors: list[str],
+        answer: str,
+        answer_input: str,
+    ) -> None:
+        exercise = make_exercise(distractors=distractors)
+        await state.set_state(UserState.answering)
+        await state.update_data(shown_exercise=exercise.to_dict())
+
+        with patch(
+            "wiederholen.bot.commands.wiederholen.trace", spec=otel_trace
+        ) as mock_trace:
+            await feed_message(answer, course=Course([exercise]))
+
+        set_attribute = mock_trace.get_current_span.return_value.set_attribute
+        set_attribute.assert_any_call("exercise.answer_input", answer_input)
 
 
 class TestNextExerciseButton:
