@@ -31,7 +31,11 @@ async def test_marks_the_default_size_when_never_chosen(
 
     assert len(requests) == 1
     assert requests[0].text == RU.lesson_size_prompt
-    assert _button_texts(requests[0].reply_markup) == ["● 5 заданий", "○ 7 заданий"]
+    assert _button_texts(requests[0].reply_markup) == [
+        "○ 3 задания",
+        "● 5 заданий",
+        "○ 7 заданий",
+    ]
 
 
 async def test_marks_the_chosen_size(
@@ -42,7 +46,11 @@ async def test_marks_the_chosen_size(
     requests = await feed_message("/lesson")
 
     assert requests[0].text == EN.lesson_size_prompt
-    assert _button_texts(requests[0].reply_markup) == ["○ 5 exercises", "● 7 exercises"]
+    assert _button_texts(requests[0].reply_markup) == [
+        "○ 3 exercises",
+        "○ 5 exercises",
+        "● 7 exercises",
+    ]
 
 
 async def test_clears_a_stale_button_left_from_wiederholen(

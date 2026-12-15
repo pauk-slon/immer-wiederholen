@@ -109,7 +109,7 @@ During a recall, the bot shows the recall again and doesn't use the fallback. Th
 
 ## Lessons
 
-The bot gives lessons of 5 or 7 exercises, as the learner chooses (see [The /lesson setting](#the-lesson-setting)). The web app keeps lessons of one exercise, so it shows no counter and no summary (see [Lessons](repetition-schedule.md#lessons) and [#325](https://github.com/pauk-slon/immer-wiederholen/issues/325)). A day of the streak needs a finished lesson (see [Repetition schedule](repetition-schedule.md#streak)).
+The bot gives lessons of 3, 5 or 7 exercises, as the learner chooses (see [The /lesson setting](#the-lesson-setting)). The web app keeps lessons of one exercise, so it shows no counter and no summary (see [Lessons](repetition-schedule.md#lessons) and [#325](https://github.com/pauk-slon/immer-wiederholen/issues/325)). A day of the streak needs a finished lesson (see [Repetition schedule](repetition-schedule.md#streak)).
 
 In a lesson of several exercises, the learner sees these things:
 
@@ -121,7 +121,7 @@ A lesson is shorter when fewer exercises are available, for example at the end o
 
 ### The /lesson setting
 
-`/lesson` offers lessons of 5 or 7 exercises. The default is 5. The bot stores the choice in the FSM key `lesson_size`. If the stored value is no longer offered, [`lesson_settings.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/lesson_settings.py) uses the default. The bot gives the size to `Tutor` as the parameter `lesson_size`. `Tutor` uses the parameter only when it starts a lesson, because the lesson stores its own size. So a new size applies from the next lesson, and the counter of the current lesson stays correct.
+`/lesson` offers lessons of 3, 5 or 7 exercises. The default is 5. The bot stores the choice in the FSM key `lesson_size`. If the stored value is no longer offered, [`lesson_settings.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/lesson_settings.py) uses the default. The bot gives the size to `Tutor` as the parameter `lesson_size`. `Tutor` uses the parameter only when it starts a lesson, because the lesson stores its own size. So a new size applies from the next lesson, and the counter of the current lesson stays correct.
 
 The options have these reasons:
 
