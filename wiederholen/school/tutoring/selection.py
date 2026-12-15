@@ -1,5 +1,24 @@
+import heapq
 import random
+from collections.abc import Mapping
 from dataclasses import dataclass
+
+
+def _sample_by_level(
+    words: list[str], count: int, word_levels: Mapping[str, float]
+) -> list[str]:
+    # A weighted sample without replacement by the method of Efraimidis and
+    # Spirakis. Each word gets the key random() ** (1 / weight), and the largest keys win.
+    # The lowest level is the base with the weight 1, and the weight halves
+    # with each half level above it. A word without a level has the weight 1
+    base = min(word_levels[word] for word in words if word in word_levels)
+
+    def key(word: str) -> float:
+        level = word_levels.get(word, base)
+        weight = 2 ** (-2 * (level - base))
+        return random.random() ** (1 / weight)
+
+    return heapq.nlargest(count, words, key=key)
 
 
 @dataclass(frozen=True)
@@ -49,7 +68,11 @@ class SelectablePairs:
         introduced_words: set[str],
         budget: int,
         last_pair: tuple[str, str] | None,
+        word_levels: Mapping[str, float],
     ) -> str | None:
+        # word_levels has the word level of each fresh word, which is the
+        # lowest level among its new, available pairs. Without a level for
+        # any fresh word, the sample is equal, as for a course without levels
         free_words, queued_words, fresh_words = self._get_word_tiers(introduced_words)
         queued_list = list(queued_words)
         taken_queued = (
@@ -59,11 +82,12 @@ class SelectablePairs:
         )
         remaining_budget = max(budget - len(taken_queued), 0)
         fresh_list = list(fresh_words)
-        taken_fresh = (
-            fresh_list
-            if len(fresh_list) <= remaining_budget
-            else random.sample(fresh_list, remaining_budget)
-        )
+        if len(fresh_list) <= remaining_budget:
+            taken_fresh = fresh_list
+        elif any(word in word_levels for word in fresh_list):
+            taken_fresh = _sample_by_level(fresh_list, remaining_budget, word_levels)
+        else:
+            taken_fresh = random.sample(fresh_list, remaining_budget)
         candidates = free_words | set(taken_queued) | set(taken_fresh)
         if last_pair is not None:
             last_word, _ = last_pair

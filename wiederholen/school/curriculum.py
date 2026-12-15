@@ -13,6 +13,8 @@ from wiederholen.school.i18n import LANGUAGES, Language
 
 type Topic = str
 
+CEFR_LEVELS: Final = ("A1", "A2", "B1", "B2", "C1", "C2")
+
 
 def fold_case(text: str) -> str:
     # casefold() is Unicode caseless matching. Unlike lower(), it also
@@ -76,6 +78,24 @@ def _is_arrangement(text: str, chunks: Sequence[str]) -> bool:
     return False
 
 
+def _check_level(level: object) -> None:
+    if level is None:
+        return
+    if (
+        not isinstance(level, list)
+        or not 1 <= len(level) <= 2
+        or not all(item in CEFR_LEVELS for item in level)
+    ):
+        raise ValueError(
+            f"level must be a list of one or two of {CEFR_LEVELS}, got {level!r}"
+        )
+    if (
+        len(level) == 2
+        and CEFR_LEVELS.index(level[1]) != CEFR_LEVELS.index(level[0]) + 1
+    ):
+        raise ValueError(f"level {level} must be two adjacent levels in order")
+
+
 @dataclass(frozen=True)
 class Recall:
     question: str
@@ -126,9 +146,14 @@ class Exercise:
     # description, a scene in English for one drawn from the scene, or False
     # for no illustration
     cue: str | Literal[False] | None = None
+    # The CEFR estimate of what the exercise tests: one level, or two
+    # adjacent levels for a point between them. Only the course has it (see
+    # to_dict()), so it doesn't take part in a comparison either
+    level: list[str] | None = field(default=None, compare=False)
 
     def __post_init__(self) -> None:
         _check_task_material(self.question)
+        _check_level(self.level)
         _check_answer_type(self.answer)
         if len(self.answer) == 0:
             raise ValueError("answer must not be empty")
@@ -195,6 +220,11 @@ class Exercise:
         # exercises that the bot and the web app store
         if d["cue"] is None:
             del d["cue"]
+        # Never with the level: the selection reads it from the course, so a
+        # stored copy doesn't need it. content_key stays the same when the
+        # course gets levels, and a version before the field can still read
+        # the stored exercises
+        del d["level"]
         return d
 
     @classmethod
@@ -211,6 +241,16 @@ class Exercise:
         # chains_by_answer and word_bank, and the only answer shown with
         # the topic setting show_primary_answer_only
         return self.answer[0]
+
+    @property
+    def level_key(self) -> float | None:
+        # A number for sorting: A1 is 1, C2 is 6, and two levels get their
+        # mean
+        if self.level is None:
+            return None
+        return sum(CEFR_LEVELS.index(level) + 1 for level in self.level) / len(
+            self.level
+        )
 
     @property
     def cue_key(self) -> str:
@@ -462,6 +502,19 @@ class Course:
                 exercise for exercise in self.exercises if exercise.topic in allowed
             ],
         )
+
+    @cached_property
+    def pair_levels(self) -> Mapping[tuple[str, str], float]:
+        # The lowest level key among the exercises of each pair, for the
+        # pairs that have a level. Computed once for each Course object, so a
+        # restricted_to() view computes it again
+        levels: dict[tuple[str, str], float] = {}
+        for exercise in self.exercises:
+            if (level_key := exercise.level_key) is None:
+                continue
+            pair = (exercise.word, exercise.topic)
+            levels[pair] = min(levels.get(pair, level_key), level_key)
+        return levels
 
     def shown_answers(self, exercise: Exercise) -> list[str]:
         # The answers a frontend shows: as options of a multiple-choice

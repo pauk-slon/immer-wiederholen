@@ -129,6 +129,49 @@ def test_content_key_changes_with_the_cue() -> None:
     assert make_exercise().content_key != make_exercise(cue=False).content_key
 
 
+def test_to_dict_leaves_out_the_level() -> None:
+    # A stored copy is read by a version before the field too
+    assert "level" not in make_exercise(level=["A1"]).to_dict()
+
+
+def test_content_key_doesnt_change_with_the_level() -> None:
+    # So the lessons that started before the course got levels keep their
+    # exercises
+    assert make_exercise(level=["A2", "B1"]).content_key == make_exercise().content_key
+
+
+def test_a_stored_copy_equals_the_exercise_with_a_level() -> None:
+    exercise = make_exercise(level=["A1"])
+
+    assert Exercise.from_dict(exercise.to_dict()) == exercise
+
+
+@pytest.mark.parametrize(
+    ("level", "level_key"),
+    [(None, None), (["A1"], 1), (["C2"], 6), (["A2", "B1"], 2.5)],
+)
+def test_level_key(level: list[str] | None, level_key: float | None) -> None:
+    exercise = make_exercise() if level is None else make_exercise(level=level)
+
+    assert exercise.level_key == level_key
+
+
+def test_pair_levels_take_the_lowest_level_of_a_pair() -> None:
+    course = Course(
+        [
+            make_exercise(word="gegenüber", topic="meaning", level=["B1"]),
+            make_exercise(word="gegenüber", topic="meaning", level=["A2"]),
+            make_exercise(word="gegenüber", topic="government", level=["B1", "B2"]),
+            make_exercise(word="wider", topic="meaning"),
+        ]
+    )
+
+    assert course.pair_levels == {
+        ("gegenüber", "meaning"): 2,
+        ("gegenüber", "government"): 3.5,
+    }
+
+
 def test_shuffle_word_bank_returns_a_permutation_of_the_input() -> None:
     word_bank = ["sie", "wohnt", "in Hamburg"]
 

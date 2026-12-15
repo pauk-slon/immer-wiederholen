@@ -276,6 +276,26 @@ class Tutor:
             return None
         return (word, topic)
 
+    def _get_word_levels(self, pairs: set[tuple[str, str]]) -> dict[str, float]:
+        # The lowest pair level of each word. For the new, available pairs,
+        # this is the word level of a fresh word
+        pair_levels = self._course.pair_levels
+        word_levels: dict[str, float] = {}
+        for pair in pairs:
+            if (level := pair_levels.get(pair)) is None:
+                continue
+            word = pair[0]
+            word_levels[word] = min(word_levels.get(word, level), level)
+        return word_levels
+
+    def _get_level_key(self, exercise: Exercise) -> float | None:
+        # A frontend answers with its stored copy, which never has the level
+        if (
+            in_course := self._exercises_by_content_key.get(exercise.content_key)
+        ) is None:
+            return None
+        return in_course.level_key
+
     def _select_lesson_exercises(self) -> list[Exercise]:
         # The single-exercise pick, repeated: each exercise counts as the
         # last answer for the next pick, a pair is taken at most once, and
@@ -283,6 +303,9 @@ class Tutor:
         due_introduced = self._get_due_pairs(is_introduced=True)
         due_not_introduced = self._get_due_pairs(is_introduced=False)
         not_scheduled = self._get_available_not_scheduled_pairs()
+        # Once per lesson. A word taken into the lesson is no longer fresh,
+        # so its level isn't needed after that
+        word_levels = self._get_word_levels(not_scheduled)
         introduced_words = self._student_record.get_words_already_introduced()
         budget = max(
             self._get_effective_cap() - len(self._get_words_introduced_today()),
@@ -304,7 +327,10 @@ class Tutor:
                     emit(NoExerciseAvailable(reason="nothing_available"))
                 break
             selected_word = selectable_pairs.select_word(
-                introduced_words, budget, last_pair
+                introduced_words,
+                budget,
+                last_pair,
+                word_levels,
             )
             if selected_word is None:
                 if not selected:
@@ -354,6 +380,7 @@ class Tutor:
                 topic=exercise.topic,
                 question=exercise.question,
                 is_new=(exercise.word, exercise.topic) not in introduced_pairs,
+                level=exercise.level_key,
             )
         )
         return exercise
@@ -494,6 +521,7 @@ class Tutor:
                 recall_mode=recall_mode,
                 prev_repetition_interval=prev_repetition_interval,
                 next_repetition_interval=next_repetition_interval,
+                level=self._get_level_key(exercise),
             )
         )
         self._schedule_linked_topics(exercise)

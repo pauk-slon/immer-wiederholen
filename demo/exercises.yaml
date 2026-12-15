@@ -7,9 +7,11 @@
 # Typed input (no distractors), several recalls (one shown at random after a
 # correct answer), one of them with a hint. grammar_classes: singen and
 # trinken share the i-a-u Ablaut pattern, so once one of them is learned, the
-# other's question gets a "Same as for …" hint.
+# other's question gets a "Same as for …" hint. level: the CEFR level of
+# what the exercise tests, so the easy new words come first.
 - word: singen
   topic: partizip_ii
+  level: [A1]
   question: singen
   answer: gesungen
   distractors: []
@@ -28,6 +30,7 @@
 
 - word: trinken
   topic: partizip_ii
+  level: [A1]
   question: trinken
   answer: getrunken
   distractors: []
@@ -39,9 +42,11 @@
     - question: Er hat einen Kaffee ___.
       answer: [Er hat einen Kaffee getrunken.]
 
-# A list in answer: every form in it counts as correct.
+# A list in answer: every form in it counts as correct. level: two adjacent
+# CEFR levels, for a point between them.
 - word: senden
   topic: partizip_ii
+  level: [A2, B1]
   question: senden
   answer: [gesendet, gesandt]
   distractors: []
@@ -56,6 +61,7 @@
 # illustration.
 - word: singen
   topic: partizip_ii_meaning
+  level: [A1]
   question: Auf der Hochzeit hat die ganze Familie bis Mitternacht ___.
   answer: gesungen
   distractors: []
@@ -69,6 +75,7 @@
 
 - word: trinken
   topic: partizip_ii_meaning
+  level: [A1]
   question: Nach dem langen Lauf hat sie eine ganze Flasche Wasser ___.
   answer: getrunken
   distractors: []
@@ -84,6 +91,7 @@
 # into answer.
 - word: singen
   topic: perfekt_wortstellung
+  level: [A1]
   question: Gestern ___.
   answer: haben wir im Chor gesungen
   word_bank: [haben, wir, im Chor, gesungen]
@@ -94,6 +102,7 @@
 
 - word: trinken
   topic: perfekt_wortstellung
+  level: [A2]
   question: Am Morgen ___.
   answer: hat er nur einen Tee getrunken
   word_bank: [hat, er, nur, einen Tee, getrunken]
@@ -110,6 +119,7 @@
 # Multiple choice: the answer is shown together with the distractors.
 - word: warten
   topic: verb_preposition
+  level: [A2]
   question: Wir warten schon zehn Minuten ___ den Zug.
   answer: auf
   distractors: [für, an, um]
@@ -124,6 +134,7 @@
 # answer (chains_by_answer in topics.yaml).
 - word: auf
   topic: preposition_meaning
+  level: [A1]
   question: Die Katze schläft ___ dem Sofa.
   answer: auf
   distractors: []
@@ -136,6 +147,7 @@
 
 - word: seit
   topic: preposition_meaning
+  level: [A2]
   question: Ich lerne ___ zwei Jahren Deutsch.
   answer: seit
   distractors: []

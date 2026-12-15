@@ -90,6 +90,15 @@ A word is free after the learner answers any of its topics. For example, if the 
 
 `SelectablePairs.select_word()` takes as many queued words as today's remaining limit allows. It fills the rest with a random sample of fresh words. Then it picks with equal chance among the free words and the taken words. The sample of fresh words is limited *before* the pick, so a course with hundreds of untouched words doesn't lower the chance of a few due words.
 
+The sample of fresh words prefers easy words, so new material comes in about the order of a textbook ([#474](https://github.com/pauk-slon/immer-wiederholen/issues/474)). An exercise can have a CEFR [`level`](course-format.md#exercisesyaml). `Course.pair_levels` has the lowest level key of the exercises of each pair, with A1 as 1, C2 as 6 and the mean for two levels, such as 2.5 for `[A2, B1]`. The **word level** of a fresh word is the lowest key among its new, available pairs. `Tutor` gives the word levels to `select_word()`. The sample is weighted and without replacement, by the method of Efraimidis and Spirakis. Each word gets the key `random() ** (1 / weight)`, and the words with the largest keys are taken.
+
+- The lowest word level among the fresh words is the base. A word at the base has the weight 1, and the weight halves with each 0.5 above it. So easy words come first most of the time, and a harder word can still come.
+- The base moves up by itself. When the learner has met the A1 words, the A2 words are the easiest fresh words.
+- A word without a level has the weight 1, the same as the easiest words, so a new exercise without a level doesn't wait at the end.
+- When no fresh word has a level, the sample is equal, as with `random.sample()`. So a course without levels gives the same choices for the same seed as before.
+
+The level affects only the sample of fresh words. Reviews, queued words, `select_topic()` and the choice of an exercise in a pair don't use it. So a word that comes early because of an easy topic can bring a harder topic with it.
+
 `select_topic()` then prefers a topic of the chosen word that is **due for review**, which means that the learner answered it before and it is due today. If there is no such topic, it picks among the new topics of the word. These include the topics that a link scheduled on an earlier day and that the learner hasn't answered yet. A review has a deadline, and new material doesn't.
 
 ### Lessons
@@ -103,7 +112,7 @@ A word is free after the learner answers any of its topics. For example, if the 
 - A new word uses today's limit as soon as it is taken, so a lesson never has more new words than the limit allows.
 - The lesson can be shorter than the size, if less material is available. If nothing is available, there's no lesson, and `next_exercise()` returns `None`.
 
-A lesson stores `Exercise.content_key` values, a SHA-256 hash of all fields of each exercise. An unset `cue` isn't part of the hash, because `Exercise.to_dict()` leaves it out. So an exercise without `cue` keeps the key that it had before the field (ADR 0030). Before it takes the next key, `next_exercise()` removes the keys that the course doesn't have, and the lesson size becomes smaller by their number. Such an exercise was edited or removed, or the learner no longer selects its topic. So the size counts only the exercises that the learner gets, and "3/5" and the summary stay correct.
+A lesson stores `Exercise.content_key` values, a SHA-256 hash of all fields of each exercise. An unset `cue` isn't part of the hash, because `Exercise.to_dict()` leaves it out. So an exercise without `cue` keeps the key that it had before the field (ADR 0030). `to_dict()` never has `level`, because the selection reads the level from the course. So an exercise keeps its key when it gets a level, and a version before the field can read the stored exercises. Before it takes the next key, `next_exercise()` removes the keys that the course doesn't have, and the lesson size becomes smaller by their number. Such an exercise was edited or removed, or the learner no longer selects its topic. So the size counts only the exercises that the learner gets, and "3/5" and the summary stay correct.
 
 A lesson expires after 2 hours without activity (`Lesson.EXPIRES_AFTER`). Activity is the start of the lesson, an exercise that it gives and an answer. An expired lesson gives no more exercises, and its pairs that the learner didn't answer come back as due reviews. The time doesn't depend on the UTC day, so a lesson can continue after midnight (see [ADR 0028](adr/0028-lessons-expire-after-two-idle-hours.md)). A lesson saved before ADR 0028 has `date` instead of `active_at` and counts as expired.
 
