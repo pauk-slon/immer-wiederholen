@@ -71,8 +71,8 @@ A `telegram.flood_wait` event marks a wait after a flood limit of the Bot API (s
 
 | Event | When | Attributes |
 |---|---|---|
-| `ExerciseSelected` | `next_exercise()` takes an exercise from the lesson | `word`, `topic`, `question` (the question text from the course), `is_new` (the learner never answered this pair) |
-| `ExerciseAnswered` | every `check_answer()` | `word`, `topic`, `is_correct`, `is_new`, `recall_mode` (`none`, `optional`, `required`), `prev_repetition_interval` (not set on a pair's first answer), `next_repetition_interval` |
+| `ExerciseSelected` | `next_exercise()` takes an exercise from the lesson | `word`, `topic`, `question` (the question text from the course), `is_new` (the learner never answered this pair), `level` (the level key of the exercise, see [Repetition schedule](repetition-schedule.md#picking-the-next-exercise). It is not set for an exercise without a level) |
+| `ExerciseAnswered` | every `check_answer()` | `word`, `topic`, `is_correct`, `is_new`, `recall_mode` (`none`, `optional`, `required`), `prev_repetition_interval` (not set on a pair's first answer), `next_repetition_interval`, `level` (as in `ExerciseSelected`, from the exercise in the course) |
 | `TopicUnlocked` | `Tutor` schedules a linked topic for a word (see [Course format](course-format.md#linking-topics)) | `source_topic`, `dependent_topic`, `via` (`chain` or `gate`) |
 | `NoExerciseAvailable` | `next_exercise()` finds nothing to show | `reason` (`daily_cap_reached` when only new words are left and today's limit is used up, otherwise `nothing_available`) |
 | `StreakExtended` | a finished lesson adds a day to the streak or starts a new one (see [Repetition schedule](repetition-schedule.md#streak)) | `days`, the new length. It is 1 for a new streak |

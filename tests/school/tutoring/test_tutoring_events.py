@@ -6,7 +6,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 from opentelemetry.trace import Tracer
 
 from tests.plugins.curriculum import make_exercise
-from wiederholen.school.curriculum import Course, Pair
+from wiederholen.school.curriculum import Course, Exercise, Pair
 from wiederholen.school.tutoring import Tutor
 
 
@@ -628,3 +628,42 @@ def test_lesson_recall_mistakes_report_only_the_words_and_topics_of_the_course(
             {"in_course": False, "introduced": False, "introduces": False},
         ),
     ]
+
+
+def test_events_report_the_level_of_the_exercise_in_the_course(
+    tracer: Tracer,
+    exporter: InMemorySpanExporter,
+) -> None:
+    tutor = Tutor(Course([make_exercise(word="warten", level=["A2", "B1"])]), {})
+
+    with tracer.start_as_current_span("test-span"):
+        exercise = tutor.next_exercise()
+        assert exercise is not None
+        # A frontend answers with its stored copy, which has no level
+        stored_copy = Exercise.from_dict(exercise.to_dict())
+        tutor.check_answer(stored_copy, "auf")
+
+    span = exporter.get_finished_spans()[0]
+    levels = {
+        name: attributes.get("level")
+        for name, attributes in _events(span)
+        if name in {"ExerciseSelected", "ExerciseAnswered"}
+    }
+    assert levels == {"ExerciseSelected": 2.5, "ExerciseAnswered": 2.5}
+
+
+def test_an_answer_to_an_exercise_no_longer_in_the_course_reports_no_level(
+    tracer: Tracer,
+    exporter: InMemorySpanExporter,
+) -> None:
+    # The course was edited after the exercise was shown
+    shown = make_exercise(word="warten", answer="auf")
+    edited = make_exercise(word="warten", answer="auf", level=["A2"], recalls=True)
+
+    with tracer.start_as_current_span("test-span"):
+        Tutor(Course([edited]), {}).check_answer(shown, "auf")
+
+    span = exporter.get_finished_spans()[0]
+    name, attributes = _events(span)[0]
+    assert name == "ExerciseAnswered"
+    assert "level" not in attributes

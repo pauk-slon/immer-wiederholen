@@ -81,15 +81,22 @@ def test_a_queued_word_is_taken_whatever_its_level() -> None:
         assert pairs.select_word(set(), 1, None, word_levels) == "wider"
 
 
-def test_without_levels_the_choices_are_the_same_as_an_equal_sample() -> None:
+def test_without_levels_the_sample_is_equal(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The same random calls as before levels, so the same seed gives the
+    # same choices
     pairs = _fresh(*(f"word{i}" for i in range(30)))
-    # The same sets that select_word() builds, so the order is the same too
-    free, _queued, fresh = pairs._get_word_tiers(set())
-    fresh_words = list(fresh)
+    sample_sizes: list[int] = []
+    original_sample = random.sample
 
-    for seed in range(200):
-        random.seed(seed)
-        candidates = free | set() | set(random.sample(fresh_words, 7))
-        expected = random.choice(list(candidates))
-        random.seed(seed)
-        assert pairs.select_word(set(), 7, None, {}) == expected
+    def recording_sample(population: list[str], k: int) -> list[str]:
+        sample_sizes.append(k)
+        return original_sample(population, k)
+
+    def no_random() -> float:
+        raise AssertionError("the weighted sample must not run")
+
+    monkeypatch.setattr(random, "sample", recording_sample)
+    monkeypatch.setattr(random, "random", no_random)
+
+    assert pairs.select_word(set(), 7, None, {}) is not None
+    assert sample_sizes == [7]

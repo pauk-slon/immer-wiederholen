@@ -506,7 +506,8 @@ class Course:
     @cached_property
     def pair_levels(self) -> Mapping[tuple[str, str], float]:
         # The lowest level key among the exercises of each pair, for the
-        # pairs that have a level
+        # pairs that have a level. Computed once for each Course object, so a
+        # restricted_to() view computes it again
         levels: dict[tuple[str, str], float] = {}
         for exercise in self.exercises:
             if (level_key := exercise.level_key) is None:

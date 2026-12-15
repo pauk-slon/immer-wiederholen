@@ -20,6 +20,8 @@ class ExerciseAnswered:
     recall_mode: RecallMode
     prev_repetition_interval: int | None
     next_repetition_interval: int
+    # The level key of the exercise in the course, None without a level
+    level: float | None = None
 
 
 @dataclass(frozen=True)
@@ -30,6 +32,7 @@ class ExerciseSelected:
     # Authored text, never what the learner typed
     question: str
     is_new: bool
+    level: float | None = None
 
 
 @dataclass(frozen=True)
