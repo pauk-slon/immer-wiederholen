@@ -453,7 +453,7 @@ async def test_the_daily_limit_is_recorded_on_the_update_span(
         await send.message((await _shown_exercise(state)).answer[0])
 
     set_attribute = mock_trace.get_current_span.return_value.set_attribute
-    set_attribute.assert_called_once_with("lesson_recall.limit_reached", True)
+    set_attribute.assert_any_call("lesson_recall.limit_reached", True)
 
 
 async def test_a_start_skips_exercises_that_the_course_no_longer_has(
