@@ -1,6 +1,6 @@
 from typing import Any, Final
 
-LESSON_SIZE_OPTIONS: Final = (5, 7)
+LESSON_SIZE_OPTIONS: Final = (3, 5, 7)
 DEFAULT_LESSON_SIZE: Final = 5
 
 
