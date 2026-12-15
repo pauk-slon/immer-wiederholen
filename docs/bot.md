@@ -121,13 +121,12 @@ A lesson is shorter when fewer exercises are available, for example at the end o
 
 ### The /lesson setting
 
-`/lesson` offers lessons of 3, 5 or 7 exercises. The default is 5. The bot stores the choice in the FSM key `lesson_size`. If the stored value is no longer offered, [`lesson_settings.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/lesson_settings.py) uses the default. The bot gives the size to `Tutor` as the parameter `lesson_size`. `Tutor` uses the parameter only when it starts a lesson, because the lesson stores its own size. So a new size applies from the next lesson, and the counter of the current lesson stays correct.
+`/lesson` offers lessons of 3, 5 or 7 exercises. The default is 3. The bot stores the choice in the FSM key `lesson_size`. If the stored value is no longer offered, [`lesson_settings.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/lesson_settings.py) uses the default. The bot gives the size to `Tutor` as the parameter `lesson_size`. `Tutor` uses the parameter only when it starts a lesson, because the lesson stores its own size. So a new size applies from the next lesson, and the counter of the current lesson stays correct.
 
 The options have these reasons:
 
-- **3 is for a short session.** The learner gets to the [lesson recall](#lesson-recall) after 3 answers. So the [daily limit](#the-daily-limit) ends after 9 exercises, and the lessons after it work without a lesson recall.
-- **5 is the default.** A day of the [streak](repetition-schedule.md#streak) needs a finished lesson. A longer lesson makes this bar higher for every learner, also for a learner who has only a few minutes.
-- **7 is for a learner who wants more practice in one lesson.** The learner chooses it and accepts the higher bar for a streak day.
+- **3 is the default.** A short lesson gives a little new material, and the [lesson recall](#lesson-recall) practices it in translation right after 3 answers. A day of the [streak](repetition-schedule.md#streak) needs a finished lesson, so a short lesson also keeps this bar low for a learner who has only a few minutes. The [daily limit](#the-daily-limit) of lesson recalls ends after 9 exercises, and the lessons after it work without a lesson recall.
+- **5 and 7 are for a learner who wants more practice in one lesson.** The learner chooses one and accepts the higher bar for a streak day.
 - **There is no larger option, such as 10.** A guide usually asks for one to three sentences in a lesson recall. After a lesson of 10, the lesson recall practices a small part of the lesson.
 
 ## Lesson recall

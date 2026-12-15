@@ -15,13 +15,16 @@ from wiederholen.bot.commands.wiederholen import (
     UserState,
 )
 from wiederholen.bot.l10n import RU, format_score
+from wiederholen.bot.lesson_settings import DEFAULT_LESSON_SIZE
 from wiederholen.school import Course, Exercise
-
-_WORDS = ("warten", "hoffen", "denken", "achten", "zählen")
 
 
 def _course(*words: str, recalls: bool = False) -> Course:
     return Course([make_exercise(word=word, recalls=recalls) for word in words])
+
+
+def _course_longer_than_a_lesson() -> Course:
+    return _course(*(f"wort{i}" for i in range(DEFAULT_LESSON_SIZE + 1)))
 
 
 def _button_texts(request: Any) -> list[str]:
@@ -43,14 +46,14 @@ async def _shown_exercise(state: FSMContext) -> Exercise:
     return Exercise.from_dict((await state.get_data())["shown_exercise"])
 
 
-async def test_a_lesson_has_five_exercises_with_a_counter(
+async def test_a_lesson_has_the_default_size_with_a_counter(
     state: FSMContext,
     feed_message: FeedMessage,
     feed_callback_query: FeedCallbackQuery,
 ) -> None:
-    course = _course(*_WORDS, "glauben")
+    course = _course_longer_than_a_lesson()
     questions = []
-    for position in range(1, 6):
+    for position in range(1, DEFAULT_LESSON_SIZE + 1):
         if position == 1:
             requests = await feed_message("/wiederholen", course=course)
         else:
@@ -60,11 +63,8 @@ async def test_a_lesson_has_five_exercises_with_a_counter(
         await feed_message(exercise.answer[0], course=course)
 
     assert [question.split(" ")[0] for question in questions] == [
-        "1/5",
-        "2/5",
-        "3/5",
-        "4/5",
-        "5/5",
+        f"{position}/{DEFAULT_LESSON_SIZE}"
+        for position in range(1, DEFAULT_LESSON_SIZE + 1)
     ]
 
 
@@ -184,14 +184,14 @@ async def test_a_next_button_shows_the_exercise_that_waits_for_an_answer(
     feed_message: FeedMessage,
     feed_callback_query: FeedCallbackQuery,
 ) -> None:
-    course = _course(*_WORDS)
+    course = _course_longer_than_a_lesson()
     first = await feed_message("/wiederholen", course=course)
     data = await state.get_data()
 
     again = await feed_callback_query(button, course=course)
 
     assert again[-2].text == first[-1].text
-    assert first[-1].text.startswith("1/5")
+    assert first[-1].text.startswith(f"1/{DEFAULT_LESSON_SIZE}")
     assert await state.get_data() == data | {"last_buttoned_message_id": None}
 
 

@@ -8,7 +8,8 @@ from tests.plugins.aiogram import FeedCallbackQuery, FeedMessage
 from tests.plugins.curriculum import make_exercise
 from wiederholen.bot.commands.lesson import SET_LESSON_SIZE_PREFIX
 from wiederholen.bot.commands.wiederholen import NEXT_EXERCISE, UserState
-from wiederholen.bot.l10n import EN, RU
+from wiederholen.bot.l10n import EN, RU, format_count
+from wiederholen.bot.lesson_settings import DEFAULT_LESSON_SIZE
 from wiederholen.school import Course, Exercise
 
 _WORDS = ("warten", "hoffen", "denken", "achten", "zählen", "glauben", "bitten")
@@ -31,11 +32,10 @@ async def test_marks_the_default_size_when_never_chosen(
 
     assert len(requests) == 1
     assert requests[0].text == RU.lesson_size_prompt
-    assert _button_texts(requests[0].reply_markup) == [
-        "○ 3 задания",
-        "● 5 заданий",
-        "○ 7 заданий",
+    marked = [
+        text for text in _button_texts(requests[0].reply_markup) if text[0] == "●"
     ]
+    assert marked == [f"● {format_count(DEFAULT_LESSON_SIZE, 'exercises', 'ru')}"]
 
 
 async def test_marks_the_chosen_size(
@@ -84,7 +84,9 @@ async def test_an_unoffered_size_is_reported_as_the_default(
     requests = await feed_callback_query(f"{SET_LESSON_SIZE_PREFIX}10")
 
     edits = [r for r in requests if isinstance(r, EditMessageText)]
-    assert edits[0].text == "✅ В уроке будет 5 заданий, начиная со следующего урока"
+    assert edits[0].text == RU.lesson_size_set.format(
+        count=format_count(DEFAULT_LESSON_SIZE, "exercises", "ru")
+    )
 
 
 async def test_choice_survives_answering_an_exercise(
@@ -119,10 +121,17 @@ async def test_a_new_size_applies_from_the_next_lesson(
     await feed_message("/wiederholen", course=course)
     await feed_callback_query(f"{SET_LESSON_SIZE_PREFIX}7", course=course)
     counters = []
-    for _ in range(6):
+    for _ in range(DEFAULT_LESSON_SIZE + 1):
         shown = Exercise.from_dict((await state.get_data())["shown_exercise"])
         await feed_message(shown.answer[0], course=course)
         requests = await feed_callback_query(NEXT_EXERCISE, course=course)
         counters.append(_question(requests).split(" ")[0])
 
-    assert counters == ["2/5", "3/5", "4/5", "5/5", "1/7", "2/7"]
+    assert counters == [
+        *(
+            f"{position}/{DEFAULT_LESSON_SIZE}"
+            for position in range(2, DEFAULT_LESSON_SIZE + 1)
+        ),
+        "1/7",
+        "2/7",
+    ]

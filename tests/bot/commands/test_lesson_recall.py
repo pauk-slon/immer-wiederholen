@@ -69,6 +69,12 @@ def _lesson_recall(*texts: str, language: Any = "ru") -> LessonRecall:
     )
 
 
+@pytest.fixture(autouse=True)
+async def lesson_of_every_word(state: FSMContext) -> None:
+    # 4, the number of WORDS, isn't an option of /lesson
+    await state.update_data(lesson_size=5)
+
+
 @pytest.fixture
 def flags() -> dict[str, frozenset[int]]:
     return {}
