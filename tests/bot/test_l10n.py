@@ -129,7 +129,7 @@ def test_append_streak_line_leaves_the_text_without_a_streak() -> None:
 def test_append_streak_line_rounds_the_hours_up_to_at_least_one(
     breaks_in: timedelta, hours: int
 ) -> None:
-    streak = Streak(days=3, breaks_at=datetime.now(UTC) + breaks_in)
+    streak = Streak(days=3, breaks_at=datetime.now(UTC) + breaks_in, practice_days=0)
 
     text = append_streak_line("text", streak, "ru", RU.reminder_streak_text)
 

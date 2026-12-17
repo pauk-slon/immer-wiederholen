@@ -28,7 +28,13 @@ from wiederholen.bot.commands.wiederholen import (
     send_result,
     show_typing_while,
 )
-from wiederholen.bot.l10n import LOCALES, Locale, format_score, get_language
+from wiederholen.bot.l10n import (
+    LOCALES,
+    Locale,
+    format_count,
+    format_score,
+    get_language,
+)
 from wiederholen.bot.lesson_recall_limit import count_lesson_recall
 from wiederholen.bot.pending_buttons import (
     clear_stale_buttons,
@@ -69,6 +75,10 @@ _POSITION_KEY: Final = "lesson_recall_position"
 _ANSWER_KEY: Final = "lesson_recall_answer"
 _CORRECT_KEY: Final = "lesson_recall_correct"
 _WAITING_SINCE_KEY: Final = "lesson_recall_waiting_since"
+# Set after the first answered sentence, with the streak with practice that
+# it gave, None after a break of the streak
+_PRACTICED_KEY: Final = "lesson_recall_practiced"
+_PRACTICE_DAYS_KEY: Final = "lesson_recall_practice_days"
 
 # Longer than any model call, so a wait this long lost its handler,
 # for example to a restart of the bot
@@ -151,8 +161,24 @@ async def _is_still_current(
 
 
 async def _report_failed_generation(
-    message: Message, state: FSMContext, locale: Locale
+    message: Message,
+    state: FSMContext,
+    locale: Locale,
+    course: Course,
+    student_record_book: StudentRecordBook,
+    student_identity_store: StudentIdentityStore,
 ) -> None:
+    # The learner had nothing to practice with, so the day keeps the streak
+    # with practice. Its mark must not cost the learner the message
+    try:
+        student_id = await student_identity_store.resolve_or_create_student_id(
+            "telegram", str(message.chat.id)
+        )
+        async with student_record_book.check_out(student_id) as student_record:
+            Tutor(course, student_record).record_lesson_recall_failure()
+    except Exception as error:
+        trace.get_current_span().record_exception(error)
+        logger.warning("Failed to record a failed lesson recall", exc_info=True)
     await state.set_state(None)
     sent = await message.answer(
         locale.lesson_recall_generation_failed,
@@ -253,12 +279,17 @@ async def _send_result_and_go_on(
         return
     trace.get_current_span().set_attribute("lesson_recall.finished", True)
     await clear_exercise_state(state, data)
+    summary = locale.lesson_recall_summary.format(
+        score=format_score(data.get(_CORRECT_KEY, 0), size, lesson_recall.language)
+    )
+    if (practice_days := data.get(_PRACTICE_DAYS_KEY)) is not None:
+        summary += "\n" + locale.lesson_recall_practice_streak_text.format(
+            days=format_count(practice_days, "days", lesson_recall.language)
+        )
     sent = await send_result(
         message,
         result_html,
-        locale.lesson_recall_summary.format(
-            score=format_score(data.get(_CORRECT_KEY, 0), size, lesson_recall.language)
-        ),
+        summary,
         _keyboard(
             [
                 InlineKeyboardButton(
@@ -290,6 +321,8 @@ async def _start(
     message: Message,
     state: FSMContext,
     course: Course,
+    student_record_book: StudentRecordBook,
+    student_identity_store: StudentIdentityStore,
     anthropic_client: AsyncAnthropic | None,
     lesson_recall_id: str,
 ) -> None:
@@ -300,7 +333,14 @@ async def _start(
     locale = LOCALES[language]
     exercises = _lesson_exercises(course, finished_lesson)
     if not exercises:
-        await _report_failed_generation(message, state, locale)
+        await _report_failed_generation(
+            message,
+            state,
+            locale,
+            course,
+            student_record_book,
+            student_identity_store,
+        )
         return
     client, guide = _require_setup(anthropic_client, course)
     wrong_exercise_keys = frozenset(finished_lesson.get("wrong_exercise_keys", []))
@@ -335,7 +375,14 @@ async def _start(
     ):
         return
     if lesson_recall is None:
-        await _report_failed_generation(message, state, locale)
+        await _report_failed_generation(
+            message,
+            state,
+            locale,
+            course,
+            student_record_book,
+            student_identity_store,
+        )
         return
     await state.update_data(
         {_LESSON_RECALL_KEY: lesson_recall.to_dict(), _POSITION_KEY: 0}
@@ -388,12 +435,27 @@ async def handle_start(
     # id comes with the state, or a late result of an older start would pass
     # _is_still_current()
     lesson_recall_id = uuid.uuid4().hex
-    await state.update_data({_ID_KEY: lesson_recall_id, _CORRECT_KEY: 0})
+    await state.update_data(
+        {
+            _ID_KEY: lesson_recall_id,
+            _CORRECT_KEY: 0,
+            _PRACTICED_KEY: False,
+            _PRACTICE_DAYS_KEY: None,
+        }
+    )
     await _start_waiting(state, LessonRecallState.generating)
     await message.edit_reply_markup(reply_markup=None)
     await forget_buttoned_message(state)
     await callback.answer()
-    await _start(message, state, course, anthropic_client, lesson_recall_id)
+    await _start(
+        message,
+        state,
+        course,
+        student_record_book,
+        student_identity_store,
+        anthropic_client,
+        lesson_recall_id,
+    )
 
 
 def _record_exercises(
@@ -412,26 +474,45 @@ def _record_exercises(
         )
 
 
-async def _record_mistakes(
+async def _record_answer(
     span: Span,
-    check: TranslationCheck,
+    state: FSMContext,
+    check: TranslationCheck | None,
     course: Course,
     student_record_book: StudentRecordBook,
     student_identity_store: StudentIdentityStore,
     chat_id: int,
 ) -> None:
-    span.set_attribute("lesson_recall.mistakes", len(check.mistakes))
-    if not check.mistakes:
+    # The answer is practice even if its check failed: the learner answered.
+    # Only the first answered sentence of a lesson recall and mistakes need
+    # the student record
+    mistakes = check.mistakes if check is not None else []
+    if check is not None:
+        span.set_attribute("lesson_recall.mistakes", len(mistakes))
+    practiced = (await state.get_data()).get(_PRACTICED_KEY, False)
+    if practiced and not mistakes:
         return
     try:
         student_id = await student_identity_store.resolve_or_create_student_id(
             "telegram", str(chat_id)
         )
         async with student_record_book.check_out(student_id) as student_record:
-            Tutor(course, student_record).record_lesson_recall_mistakes(check.mistakes)
+            tutor = Tutor(course, student_record)
+            streak = None if practiced else tutor.record_lesson_recall_answer()
+            if mistakes:
+                tutor.record_lesson_recall_mistakes(mistakes)
+        if not practiced:
+            await state.update_data(
+                {
+                    _PRACTICED_KEY: True,
+                    _PRACTICE_DAYS_KEY: streak.practice_days
+                    if streak is not None
+                    else None,
+                }
+            )
     except Exception as error:
         span.record_exception(error)
-        logger.warning("Failed to record lesson recall mistakes", exc_info=True)
+        logger.warning("Failed to record a lesson recall answer", exc_info=True)
 
 
 async def _check(
@@ -481,9 +562,10 @@ async def _check(
         is_current = await _is_still_current(
             state, lesson_recall_id, LessonRecallState.checking, position=position
         )
-        if check is not None and is_current:
-            await _record_mistakes(
+        if is_current:
+            await _record_answer(
                 span,
+                state,
                 check,
                 # A mistake doesn't bring back a topic that the learner
                 # deselected in /topics
@@ -649,7 +731,13 @@ async def handle_old_button(callback: CallbackQuery) -> None:
 
 @router.message(LessonRecallState.generating, ~F.text.startswith("/"))
 @router.message(LessonRecallState.checking, ~F.text.startswith("/"))
-async def handle_while_waiting(message: Message, state: FSMContext) -> None:
+async def handle_while_waiting(
+    message: Message,
+    state: FSMContext,
+    course: Course,
+    student_record_book: StudentRecordBook,
+    student_identity_store: StudentIdentityStore,
+) -> None:
     data = await state.get_data()
     is_generating = await state.get_state() == LessonRecallState.generating.state
     # There is no lesson recall yet to take the language from
@@ -659,6 +747,13 @@ async def handle_while_waiting(message: Message, state: FSMContext) -> None:
     if not _wait_is_lost(data):
         await message.answer(locale.lesson_recall_wait)
     elif is_generating:
-        await _report_failed_generation(message, state, locale)
+        await _report_failed_generation(
+            message,
+            state,
+            locale,
+            course,
+            student_record_book,
+            student_identity_store,
+        )
     else:
         await _offer_check_retry(message, state, locale)

@@ -133,6 +133,8 @@ class Locale:
     reset_cancelled: str
     reminder_text: str
     reminder_streak_text: str
+    # The streak reminder of a streak with practice of 1 or more days
+    reminder_practice_streak_text: str
     reminder_comeback_text: str
     reminder_turn_off_hint: str
     # The "Next exercise" button outside the result of an answer, where it
@@ -169,6 +171,7 @@ class Locale:
     language_offer: str
     btn_language_offer: str
     lesson_recall_summary: str
+    lesson_recall_practice_streak_text: str
     lesson_recall_sentence: str
     btn_lesson_recall_skip: str
     lesson_recall_reference: str
@@ -236,6 +239,7 @@ RU: Final = Locale(
     reset_cancelled="Отменено",
     reminder_text="👋 Позанимаемся? Займёт всего несколько минут",
     reminder_streak_text="🔥 Серия: {days}. Прервётся через {hours} ч",
+    reminder_practice_streak_text="🔥 Серия: {days}, с практикой: {practice_days}. Прервётся через {hours} ч",
     reminder_comeback_text="👋 Давно не виделись! Позанимаемся? Займёт всего несколько минут",
     reminder_turn_off_hint="Если напоминания мешают, их можно выключить: /reminders",
     btn_continue="Продолжить",
@@ -262,7 +266,7 @@ RU: Final = Locale(
         "Я не отвечаю на сообщения, только даю задания и проверяю ответы. "
         "Нажмите кнопку, чтобы продолжить."
     ),
-    streak_text="🔥 Серия: {days}",
+    streak_text="🔥 Серия: {days}, с практикой: {practice_days}",
     lesson_summary="📝 {score} верно",
     lesson_recall_limit_text="⏳ Практика снова будет доступна через {wait}",
     btn_next_lesson="Следующий урок",
@@ -274,6 +278,7 @@ RU: Final = Locale(
     language_offer="🌐 Можно заниматься и на русском",
     btn_language_offer="Заниматься на русском",
     lesson_recall_summary="🏁 {score} верно",
+    lesson_recall_practice_streak_text="🔥 Серия с практикой: {days}",
     lesson_recall_sentence="{position}/{size} ✍️ Переведите:\n{text}",
     btn_lesson_recall_skip="Пропустить",
     lesson_recall_reference="Вариант перевода:\n{reference}",
@@ -329,6 +334,7 @@ EN: Final = Locale(
     reset_cancelled="Cancelled",
     reminder_text="👋 Shall we study? It only takes a few minutes",
     reminder_streak_text="🔥 Streak: {days}. It ends in {hours} h",
+    reminder_practice_streak_text="🔥 Streak: {days}, with practice: {practice_days}. It ends in {hours} h",
     reminder_comeback_text="👋 It's been a while! Shall we study? It only takes a few minutes",
     reminder_turn_off_hint="If reminders bother you, you can turn them off: /reminders",
     btn_continue="Continue",
@@ -355,7 +361,7 @@ EN: Final = Locale(
         "I don't answer messages, I only give exercises and check your answers. "
         "Tap the button to continue."
     ),
-    streak_text="🔥 Streak: {days}",
+    streak_text="🔥 Streak: {days}, with practice: {practice_days}",
     lesson_summary="📝 {score} correct",
     lesson_recall_limit_text="⏳ Practice will be available again in {wait}",
     btn_next_lesson="Next lesson",
@@ -367,6 +373,7 @@ EN: Final = Locale(
     language_offer="🌐 You can also learn in English",
     btn_language_offer="Learn in English",
     lesson_recall_summary="🏁 {score} correct",
+    lesson_recall_practice_streak_text="🔥 Streak with practice: {days}",
     lesson_recall_sentence="{position}/{size} ✍️ Translate:\n{text}",
     btn_lesson_recall_skip="Skip",
     lesson_recall_reference="A possible translation:\n{reference}",
@@ -390,7 +397,7 @@ NEW_CHAT_LANGUAGE: Final[Language] = "en"
 def append_streak_line(
     text: str, streak: Streak | None, language: Language, line: str
 ) -> str:
-    # line is streak_text or reminder_streak_text. Without a streak, the
+    # line is streak_text or a reminder's streak text. Without a streak, the
     # message has no streak line at all
     if streak is None:
         return text
@@ -400,7 +407,8 @@ def append_streak_line(
         math.ceil((streak.breaks_at - datetime.now(UTC)).total_seconds() / 3600), 1
     )
     days = format_count(streak.days, "days", language)
-    return f"{text}\n\n{line.format(days=days, hours=hours)}"
+    line = line.format(days=days, hours=hours, practice_days=streak.practice_days)
+    return f"{text}\n\n{line}"
 
 
 def get_language_code(user: User | None) -> str | None:

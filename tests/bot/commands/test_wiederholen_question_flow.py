@@ -512,7 +512,9 @@ async def test_shows_the_streak_when_the_day_is_done(
     requests = await feed_message("/wiederholen", course=Course([exercise]))
 
     assert len(requests) == 1
-    streak_line = RU.streak_text.format(days=format_count(5, "days", "ru"))
+    streak_line = RU.streak_text.format(
+        days=format_count(5, "days", "ru"), practice_days=0
+    )
     assert requests[0].text == f"{RU.nothing_due_text}\n\n{streak_line}"
 
 

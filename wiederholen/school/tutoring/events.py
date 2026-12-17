@@ -63,6 +63,20 @@ class StreakBroken:
 
 
 @dataclass(frozen=True)
+class PracticeStreakExtended:
+    # Reported by the first answered sentence of a lesson recall in a day of
+    # the streak
+    days: int
+
+
+@dataclass(frozen=True)
+class PracticeStreakBroken:
+    # Reported when a closed day without practice resets it, or by the
+    # first finished lesson after the streak broke. Never for 0 days
+    days: int
+
+
+@dataclass(frozen=True)
 class LessonStarted:
     # The number of exercises in the lesson, at most the lesson size
     size: int
@@ -120,6 +134,8 @@ TutoringEvent = (
     | NoExerciseAvailable
     | StreakExtended
     | StreakBroken
+    | PracticeStreakExtended
+    | PracticeStreakBroken
     | LessonStarted
     | LessonFinished
     | RecallRequested

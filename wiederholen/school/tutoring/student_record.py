@@ -45,12 +45,22 @@ class StreakEntry(TypedDict):
     counted_at: str
 
 
+class PracticeStreakEntry(TypedDict):
+    days: int
+    # The marks of the current day of the streak, cleared when the next day
+    # starts
+    practiced: bool
+    lesson_recall_offered: bool
+    lesson_recall_failed: bool
+
+
 class StudentRecord:
     _SCHEDULE_ENTRY_ADAPTER: Final = TypeAdapter(_ScheduleEntry)
     _WORD_SCHEDULE_KEY: Final = "word_schedule"
     _TODAY_ANSWERS_KEY: Final = "today_answers"
     _NEW_WORD_BUDGET_KEY: Final = "new_word_budget"
     _STREAK_KEY: Final = "streak"
+    _PRACTICE_STREAK_KEY: Final = "practice_streak"
 
     def __init__(self, data: dict, *, today: date | None = None) -> None:
         self._data = data
@@ -135,6 +145,20 @@ class StudentRecord:
         self._data[self._STREAK_KEY] = StreakEntry(
             days=days, counted_at=counted_at.isoformat()
         )
+
+    def get_practice_streak(self) -> PracticeStreakEntry:
+        # A copy. A record from before the streak with practice has 0 and no
+        # marks
+        stored = self._data.get(self._PRACTICE_STREAK_KEY, {})
+        return PracticeStreakEntry(
+            days=stored.get("days", 0),
+            practiced=stored.get("practiced", False),
+            lesson_recall_offered=stored.get("lesson_recall_offered", False),
+            lesson_recall_failed=stored.get("lesson_recall_failed", False),
+        )
+
+    def set_practice_streak(self, entry: PracticeStreakEntry) -> None:
+        self._data[self._PRACTICE_STREAK_KEY] = entry
 
     def _get_self_expiring(self, key: str) -> dict | None:
         # Stale (not-today) values are simply treated as absent — no

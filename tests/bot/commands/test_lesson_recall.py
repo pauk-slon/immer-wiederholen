@@ -697,8 +697,10 @@ async def test_the_last_result_leads_to_the_next_exercise(
     result, summary = _sent(requests)
     assert result.text == f"{RU.correct_mark} {RU.correct}"
     assert result.reply_markup is None
-    assert summary.text == RU.lesson_recall_summary.format(
-        score=format_score(2, 2, "ru")
+    assert summary.text == (
+        RU.lesson_recall_summary.format(score=format_score(2, 2, "ru"))
+        + "\n"
+        + RU.lesson_recall_practice_streak_text.format(days="1 день")
     )
     assert _buttons(summary) == [NEXT_LESSON]
     assert await state.get_state() is None
@@ -1163,6 +1165,7 @@ async def test_the_check_records_the_mistakes_and_introduces_new_pairs(
     (span,) = exporter.get_finished_spans()
     assert (span.attributes or {})["lesson_recall.mistakes"] == 3
     assert [(event.name, dict(event.attributes or {})) for event in span.events] == [
+        ("PracticeStreakExtended", {"days": 1}),
         (
             "LessonRecallMistake",
             {
@@ -1426,6 +1429,152 @@ async def test_the_summary_counts_the_right_translations(
 
     result, summary = _sent(requests)
     assert result.text == f"{RU.correct_mark} Отлично, hoffen auf."
-    assert summary.text == RU.lesson_recall_summary.format(
-        score=format_score(1, 2, "ru")
+    assert summary.text == (
+        RU.lesson_recall_summary.format(score=format_score(1, 2, "ru"))
+        + "\n"
+        + RU.lesson_recall_practice_streak_text.format(days="1 день")
     )
+
+
+async def test_an_answered_sentence_adds_a_day_to_the_streak_with_practice(
+    send: Any,
+    state: FSMContext,
+    generate: AsyncMock,
+    check: AsyncMock,
+    read_student_record: ReadStudentRecord,
+    student_id: StudentID,
+) -> None:
+    await _start(send, state)
+
+    await send.message("Wir warten.")
+
+    practice = (await read_student_record(student_id))["practice_streak"]
+    assert (practice["days"], practice["practiced"]) == (1, True)
+
+
+async def test_a_finished_lesson_with_a_lesson_recall_marks_it_offered(
+    send: Any,
+    state: FSMContext,
+    read_student_record: ReadStudentRecord,
+    student_id: StudentID,
+) -> None:
+    await _finish_lesson(send, state)
+
+    practice = (await read_student_record(student_id))["practice_streak"]
+    assert practice["lesson_recall_offered"] is True
+
+
+async def test_a_finished_lesson_after_the_daily_limit_isnt_marked_offered(
+    send: Any,
+    state: FSMContext,
+    read_student_record: ReadStudentRecord,
+    student_id: StudentID,
+) -> None:
+    await state.update_data({STARTED_AT_KEY: [time.time()] * DAILY_LESSON_RECALLS})
+
+    await _finish_lesson(send, state)
+
+    practice = (await read_student_record(student_id))["practice_streak"]
+    assert practice["lesson_recall_offered"] is False
+
+
+async def test_an_answer_whose_check_failed_is_practice(
+    send: Any,
+    state: FSMContext,
+    generate: AsyncMock,
+    check: AsyncMock,
+    read_student_record: ReadStudentRecord,
+    student_id: StudentID,
+) -> None:
+    await _start(send, state)
+    check.side_effect = AIGenerationError("boom")
+
+    await send.message("Wir warten.")
+
+    practice = (await read_student_record(student_id))["practice_streak"]
+    assert (practice["days"], practice["practiced"]) == (1, True)
+
+
+async def test_an_answer_left_during_the_check_isnt_practice(
+    send: Any,
+    state: FSMContext,
+    generate: AsyncMock,
+    check: AsyncMock,
+    read_student_record: ReadStudentRecord,
+    student_id: StudentID,
+) -> None:
+    await _start(send, state)
+
+    async def move_on(*args, **kwargs) -> TranslationCheck:
+        await state.set_state(None)
+        raise AIGenerationError("boom")
+
+    check.side_effect = move_on
+
+    await send.message("Wir warten.")
+
+    practice = (await read_student_record(student_id))["practice_streak"]
+    assert (practice["days"], practice["practiced"]) == (0, False)
+
+
+async def test_the_summary_of_a_skipped_lesson_recall_has_no_streak_with_practice(
+    send: Any, state: FSMContext, generate: AsyncMock
+) -> None:
+    await _start(send, state)
+    await send.callback(SKIP)
+    await send.callback(NEXT_SENTENCE)
+
+    requests = await send.callback(SKIP)
+
+    assert _sent(requests)[-1].text == RU.lesson_recall_summary.format(
+        score=format_score(0, 2, "ru")
+    )
+
+
+async def test_a_failed_generation_is_marked(
+    send: Any,
+    state: FSMContext,
+    generate: AsyncMock,
+    read_student_record: ReadStudentRecord,
+    student_id: StudentID,
+) -> None:
+    generate.side_effect = AIGenerationError("boom")
+
+    await _start(send, state)
+
+    practice = (await read_student_record(student_id))["practice_streak"]
+    assert practice["lesson_recall_failed"] is True
+
+
+async def test_a_lost_generation_is_marked(
+    send: Any,
+    state: FSMContext,
+    generate: AsyncMock,
+    read_student_record: ReadStudentRecord,
+    student_id: StudentID,
+) -> None:
+    await _finish_lesson(send, state)
+    await state.set_state(LessonRecallState.generating)
+    await state.update_data({_WAITING_SINCE_KEY: time.time() - 120})
+
+    await send.message("Hallo?")
+
+    practice = (await read_student_record(student_id))["practice_streak"]
+    assert practice["lesson_recall_failed"] is True
+
+
+async def test_a_failure_to_mark_a_failed_generation_keeps_the_message(
+    send: Any,
+    state: FSMContext,
+    generate: AsyncMock,
+    student_record_book: StudentRecordBook,
+) -> None:
+    await _finish_lesson(send, state)
+    generate.side_effect = AIGenerationError("boom")
+
+    with patch.object(
+        student_record_book, "check_out", side_effect=ConnectionError("down")
+    ):
+        requests = await send.callback(LESSON_RECALL)
+
+    assert _sent(requests)[-1].text == RU.lesson_recall_generation_failed

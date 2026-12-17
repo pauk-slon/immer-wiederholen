@@ -259,6 +259,7 @@ def _get_finished_lesson(tutor: Tutor, mark: Mark) -> dict | None:
         "size": finished_lesson.size,
         "correct": finished_lesson.correct,
         "streak_days": streak.days if streak is not None else None,
+        "practice_days": streak.practice_days if streak is not None else None,
         "exercise_keys": list(finished_lesson.given_exercise_keys),
         "wrong_exercise_keys": list(finished_lesson.wrong_exercise_keys),
     }
@@ -317,7 +318,9 @@ def _format_lesson_summary(
     )
     if finished_lesson["streak_days"] is not None:
         days = format_count(finished_lesson["streak_days"], "days", language)
-        summary += "\n" + locale.streak_text.format(days=days)
+        summary += "\n" + locale.streak_text.format(
+            days=days, practice_days=finished_lesson["practice_days"]
+        )
     if seconds_until_practice is not None:
         wait = format_wait(seconds_until_practice, language)
         summary += "\n" + locale.lesson_recall_limit_text.format(wait=wait)
@@ -803,20 +806,22 @@ async def _check_answer(
         "telegram", telegram_id
     )
     lesson = dict(state_data.get("lesson") or {})
+    lesson_counter = state_data.get("shown_lesson_counter")
+    seconds_until_practice = seconds_until_lesson_recall(
+        feature_flags, chat_id, state_data
+    )
+    lesson_recall_left = seconds_until_practice is None
+    has_lesson_recall = lesson_recall_left and _lesson_recall_is_on(
+        anthropic_client, lesson_counter[1] if lesson_counter else None
+    )
     async with student_record_book.check_out(student_id) as student_record:
         tutor = Tutor(course, student_record, lesson=lesson)
-        mark = tutor.check_answer(shown_exercise, answer_text)
+        mark = tutor.check_answer(
+            shown_exercise, answer_text, lesson_recall_offered=has_lesson_recall
+        )
         finished_lesson = _get_finished_lesson(tutor, mark)
         await state.update_data(lesson=lesson, finished_lesson=finished_lesson)
         next_label = _get_next_label(finished_lesson, language)
-        lesson_counter = state_data.get("shown_lesson_counter")
-        seconds_until_practice = seconds_until_lesson_recall(
-            feature_flags, chat_id, state_data
-        )
-        lesson_recall_left = seconds_until_practice is None
-        has_lesson_recall = lesson_recall_left and _lesson_recall_is_on(
-            anthropic_client, lesson_counter[1] if lesson_counter else None
-        )
         limit_reached = (
             not lesson_recall_left
             and finished_lesson is not None

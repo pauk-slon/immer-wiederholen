@@ -179,5 +179,7 @@ async def test_reflects_the_streak(
         answered_count=0,
         correct_today=0,
     )
-    streak_line = RU.streak_text.format(days=format_count(2, "days", "ru"))
+    streak_line = RU.streak_text.format(
+        days=format_count(2, "days", "ru"), practice_days=0
+    )
     assert requests[0].text == f"{progress_text}\n\n{streak_line}"

@@ -40,9 +40,14 @@ def _format_reminder(tutor: Tutor, kind: ReminderKind, language: Language) -> st
     locale = LOCALES[language]
     if kind is ReminderKind.comeback:
         return f"{locale.reminder_comeback_text}\n\n{locale.reminder_turn_off_hint}"
-    return append_streak_line(
-        locale.reminder_text, tutor.streak(), language, locale.reminder_streak_text
+    streak = tutor.streak()
+    # "With practice: 0" would read as a reproach
+    line = (
+        locale.reminder_practice_streak_text
+        if streak is not None and streak.practice_days > 0
+        else locale.reminder_streak_text
     )
+    return append_streak_line(locale.reminder_text, streak, language, line)
 
 
 def _make_reminder_buttons(locale: Locale, *, can_snooze: bool) -> InlineKeyboardMarkup:
