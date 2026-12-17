@@ -14,6 +14,8 @@ from wiederholen.school.tutoring.events import (
     LessonRecallMistake,
     LessonStarted,
     NoExerciseAvailable,
+    PracticeStreakBroken,
+    PracticeStreakExtended,
     RecallAnswered,
     RecallMode,
     RecallRequested,
@@ -24,7 +26,11 @@ from wiederholen.school.tutoring.events import (
 )
 from wiederholen.school.tutoring.lesson import Lesson
 from wiederholen.school.tutoring.selection import SelectablePairs
-from wiederholen.school.tutoring.student_record import LastExercise, StudentRecord
+from wiederholen.school.tutoring.student_record import (
+    LastExercise,
+    PracticeStreakEntry,
+    StudentRecord,
+)
 
 
 @dataclass(frozen=True)
@@ -69,6 +75,9 @@ class Progress:
 class Streak:
     days: int
     breaks_at: datetime
+    # The last days of the streak, in a row, with an answered sentence of a
+    # lesson recall. Never more than days
+    practice_days: int
 
 
 class ReminderKind(StrEnum):
@@ -239,7 +248,11 @@ class Tutor:
         if datetime.now(UTC) > breaks_at:
             return None
         days, _counted_at = stored_streak
-        return Streak(days=days, breaks_at=breaks_at)
+        return Streak(
+            days=days,
+            breaks_at=breaks_at,
+            practice_days=self._student_record.get_practice_streak()["days"],
+        )
 
     def _update_streak(
         self, previous_practiced_at: datetime | None, practiced_at: datetime
@@ -256,15 +269,78 @@ class Tutor:
         ):
             if stored_streak is not None:
                 emit(StreakBroken(days=stored_streak[0]))
+            self._break_practice_streak()
             self._student_record.set_streak(1, practiced_at)
             emit(StreakExtended(days=1))
             return True
         days, counted_at = stored_streak
         if practiced_at - counted_at < self.STREAK_DAY_AFTER:
             return False
+        self._close_practice_streak_day()
         self._student_record.set_streak(days + 1, practiced_at)
         emit(StreakExtended(days=days + 1))
         return True
+
+    def _close_practice_streak_day(self) -> None:
+        # A day without practice resets the streak with practice, unless the
+        # learner had no lesson recall to practice with: none was offered,
+        # or its generation failed
+        practice = self._student_record.get_practice_streak()
+        if (
+            practice["lesson_recall_offered"]
+            and not practice["practiced"]
+            and not practice["lesson_recall_failed"]
+        ):
+            self._break_practice_streak()
+        else:
+            self._start_practice_streak_day(practice["days"])
+
+    def _break_practice_streak(self) -> None:
+        if (days := self._student_record.get_practice_streak()["days"]) > 0:
+            emit(PracticeStreakBroken(days=days))
+        self._start_practice_streak_day(0)
+
+    def _start_practice_streak_day(self, days: int) -> None:
+        self._student_record.set_practice_streak(
+            PracticeStreakEntry(
+                days=days,
+                practiced=False,
+                lesson_recall_offered=False,
+                lesson_recall_failed=False,
+            )
+        )
+
+    def record_lesson_recall_offered(self) -> None:
+        # The frontend decides whether a finished lesson gets a lesson
+        # recall, and calls this in the same write as check_answer()
+        if self.streak() is None:
+            return
+        practice = self._student_record.get_practice_streak()
+        practice["lesson_recall_offered"] = True
+        self._student_record.set_practice_streak(practice)
+
+    def record_lesson_recall_answer(self) -> Streak | None:
+        # An answered sentence makes the current day of the streak a day
+        # with practice, whatever the verdict. After a break it counts for
+        # no streak
+        if self.streak() is None:
+            return None
+        practice = self._student_record.get_practice_streak()
+        if not practice["practiced"]:
+            practice["days"] += 1
+            practice["practiced"] = True
+            self._student_record.set_practice_streak(practice)
+            emit(PracticeStreakExtended(days=practice["days"]))
+        return self.streak()
+
+    def record_lesson_recall_failure(self) -> None:
+        # A failed generation leaves the learner nothing to practice with,
+        # so the current day can't reset the streak with practice
+        if self.streak() is None:
+            return
+        practice = self._student_record.get_practice_streak()
+        practice["lesson_recall_failed"] = True
+        self._student_record.set_practice_streak(practice)
 
     def _get_last_pair(self) -> tuple[str, str] | None:
         last_exercise = self._student_record.get_last_exercise()

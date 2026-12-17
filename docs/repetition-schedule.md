@@ -4,7 +4,7 @@ This page describes how `wiederholen.school.tutoring` decides what a learner pra
 
 The repetition engine consists of three classes in [`tutoring/`](https://github.com/pauk-slon/immer-wiederholen/tree/main/wiederholen/school/tutoring):
 
-- **`Tutor`** (`session.py`) makes the decisions with `next_exercise()`, `check_answer()`, `request_recall()`, `check_recall()`, `due_reminder()`, `snooze()`, `can_snooze()`, `progress()`, `streak()` and `get_hint()`. The frontend creates it for each request as `Tutor(course, student_record, lesson=lesson)`. One more method, `record_lesson_recall_mistakes()`, introduces the new pairs of a lesson recall's mistakes (see [Mistakes in a lesson recall](#mistakes-in-a-lesson-recall)).
+- **`Tutor`** (`session.py`) makes the decisions with `next_exercise()`, `check_answer()`, `request_recall()`, `check_recall()`, `due_reminder()`, `snooze()`, `can_snooze()`, `progress()`, `streak()` and `get_hint()`. The frontend creates it for each request as `Tutor(course, student_record, lesson=lesson)`. More methods record what happens around a lesson recall. `record_lesson_recall_mistakes()` introduces the new pairs of its mistakes (see [Mistakes in a lesson recall](#mistakes-in-a-lesson-recall)). `record_lesson_recall_offered()`, `record_lesson_recall_answer()` and `record_lesson_recall_failure()` mark an offered lesson recall, an answered sentence and a failed generation for the [streak with practice](#streak-with-practice).
 - **`StudentRecord`** (`student_record.py`) reads and writes the learner's record. The record is a plain dict that the frontend loaded from storage (see [Storage and identity](storage.md#student-records)). `StudentRecord` knows nothing about the course.
 - **`Lesson`** (`lesson.py`) reads and writes the learner's current lesson. The lesson is also a plain dict, but it is the frontend's conversation state, not part of the record (see [Lessons](#lessons)).
 
@@ -45,6 +45,7 @@ The record also has these keys:
 | `snoozed_until` | the end of the last snooze of a reminder (see [Snooze](bot.md#snooze)) |
 | `last_lesson_finished_at` | the time of the last finished lesson (see [Streak](#streak)) |
 | `streak` | the number of days in the current streak and the time of the finished lesson that added the last day (see [Streak](#streak)) |
+| `practice_streak` | the number of days in the streak with practice, and whether the current day of the streak has practice, a lesson with an offered lesson recall and a failed generation (see [Streak with practice](#streak-with-practice)) |
 
 `today_answers` and `new_word_budget` store their date, and their count is valid only on that day, so no cleanup is needed the next morning.
 
@@ -270,11 +271,22 @@ The bot shows the streak in `/progress`, when the day is done and in the reminde
 
 `Tutor` reports `StreakExtended` when a finished lesson adds a day, with `days` 1 for a new streak. The first finished lesson after a break also reports `StreakBroken` with the length of the lost streak (see [Observability](tracing.md#events-from-the-repetition-engine)).
 
+### Streak with practice
+
+The streak with practice is the number of the last days of the streak, in a row, with practice (see [ADR 0037](adr/0037-streak-with-practice.md)). Practice is a [lesson recall](bot.md#lesson-recall). `Streak.practice_days` holds the number. After a break, `streak()` returns `None`, so a number from a broken streak never shows. It is never more than `days`.
+
+- **A day with practice.** The learner answered at least one sentence of a lesson recall in the current day of the streak. The verdict doesn't matter. `record_lesson_recall_answer()` marks the day and adds 1 at its first answer, so the summary of the lesson recall can show the new number. It returns the new `Streak`, or `None` without a streak. An answer after the streak broke counts for nothing.
+- **A day without possible practice.** No finished lesson of the day had an offered lesson recall, or a generation failed in it (`record_lesson_recall_failure()`). The frontend decides whether a finished lesson gets a lesson recall. If it does, the frontend calls `record_lesson_recall_offered()` after `check_answer()`, in the same write. The bot uses the same decision as for the "Practice" button, so the mark and the button can't disagree. The web app never offers one.
+- **Closing a day.** When a finished lesson adds a day to the streak, `Tutor` closes the previous day and clears the marks. A day with an offered lesson recall, without practice and without a failed generation resets the number to 0. Other days keep it. The current day can still get practice, so it never resets the number.
+- **Break.** A new streak starts with 0. Its first day can get practice.
+
+A record without `practice_streak` has 0 and no marks. `Tutor` reports `PracticeStreakExtended` at the first answer of a day, and `PracticeStreakBroken` when a closed day or a break of the streak loses a streak with practice of 1 or more days.
+
 ## Resetting
 
 `/reset` calls `StudentRecord.reset_progress(student_record)`. It deletes the schedule and today's answer counts. Without the reset of the counts, `/progress` would still show today's answers right after a reset.
 
-It keeps the rest of the record, which is today's "One more lesson" grants, `last_exercise`, `last_reminded_at`, `snoozed_until`, `last_lesson_finished_at` and `streak`. A reset changes the schedule, not the practice habit, so the streak continues. A reset also doesn't cancel a reminder that the learner asked for with a snooze.
+It keeps the rest of the record, which is today's "One more lesson" grants, `last_exercise`, `last_reminded_at`, `snoozed_until`, `last_lesson_finished_at`, `streak` and `practice_streak`. A reset changes the schedule, not the practice habit, so the streak and the streak with practice continue. A reset also doesn't cancel a reminder that the learner asked for with a snooze.
 
 The reminders also count from practice before the reset, because a reset doesn't undo the practice. The usual and comeback reminders count from the last answer in `last_exercise`, and the streak reminder from `last_lesson_finished_at` (see [When a reminder is due](bot.md#when-a-reminder-is-due)). A learner who resets and doesn't practice gets one usual reminder when the interval of `/reminders` has passed since that answer, unless reminders are off (see [#258](https://github.com/pauk-slon/immer-wiederholen/issues/258)).
 
@@ -307,6 +319,7 @@ The [demo course](https://github.com/pauk-slon/immer-wiederholen/tree/main/demo)
 - [Gates are declared explicitly](adr/0012-gates-declared-explicitly.md) (ADR 0012)
 - [Streaks count intervals between answers, not calendar days](adr/0021-streaks-from-intervals-between-answers.md) (ADR 0021)
 - [Streaks count finished lessons, not answers](adr/0027-streaks-count-finished-lessons.md) (ADR 0027)
+- [A second streak counts the days with a lesson recall](adr/0037-streak-with-practice.md) (ADR 0037)
 - [A lesson expires after two hours without activity, not at the end of a day](adr/0028-lessons-expire-after-two-idle-hours.md) (ADR 0028)
 - [Lessons are conversation state and refer to exercises by a content hash](adr/0026-lessons-in-conversation-state.md) (ADR 0026)
 - [A mistake in a lesson recall introduces a new pair](adr/0035-lesson-recall-mistake-introduces-a-new-pair.md) (ADR 0035)

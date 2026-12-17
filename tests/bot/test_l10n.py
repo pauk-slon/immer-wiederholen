@@ -118,6 +118,32 @@ def test_append_streak_line_leaves_the_text_without_a_streak() -> None:
 
 
 @pytest.mark.parametrize(
+    ("practice_days", "expected"),
+    [
+        (0, RU.streak_text.format(days="3 дня")),
+        (
+            2,
+            RU.streak_text.format(days="3 дня")
+            + "\n"
+            + RU.practice_streak_text.format(days="2 дня"),
+        ),
+    ],
+)
+def test_append_streak_line_shows_only_a_streak_with_practice_of_1_or_more(
+    practice_days: int, expected: str
+) -> None:
+    streak = Streak(
+        days=3,
+        breaks_at=datetime.now(UTC) + timedelta(hours=10),
+        practice_days=practice_days,
+    )
+
+    text = append_streak_line("text", streak, "ru", RU.streak_text)
+
+    assert text == f"text\n\n{expected}"
+
+
+@pytest.mark.parametrize(
     ("breaks_in", "hours"),
     [
         (timedelta(hours=10, minutes=1), 11),
@@ -129,7 +155,7 @@ def test_append_streak_line_leaves_the_text_without_a_streak() -> None:
 def test_append_streak_line_rounds_the_hours_up_to_at_least_one(
     breaks_in: timedelta, hours: int
 ) -> None:
-    streak = Streak(days=3, breaks_at=datetime.now(UTC) + breaks_in)
+    streak = Streak(days=3, breaks_at=datetime.now(UTC) + breaks_in, practice_days=0)
 
     text = append_streak_line("text", streak, "ru", RU.reminder_streak_text)
 

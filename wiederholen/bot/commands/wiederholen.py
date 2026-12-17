@@ -35,6 +35,7 @@ from wiederholen.bot.l10n import (
     Locale,
     append_streak_line,
     format_count,
+    format_practice_streak_line,
     format_score,
     format_wait,
     get_language,
@@ -259,6 +260,7 @@ def _get_finished_lesson(tutor: Tutor, mark: Mark) -> dict | None:
         "size": finished_lesson.size,
         "correct": finished_lesson.correct,
         "streak_days": streak.days if streak is not None else None,
+        "practice_days": streak.practice_days if streak is not None else None,
         "exercise_keys": list(finished_lesson.given_exercise_keys),
         "wrong_exercise_keys": list(finished_lesson.wrong_exercise_keys),
     }
@@ -318,6 +320,12 @@ def _format_lesson_summary(
     if finished_lesson["streak_days"] is not None:
         days = format_count(finished_lesson["streak_days"], "days", language)
         summary += "\n" + locale.streak_text.format(days=days)
+        if (
+            practice_line := format_practice_streak_line(
+                finished_lesson["practice_days"], language
+            )
+        ) is not None:
+            summary += "\n" + practice_line
     if seconds_until_practice is not None:
         wait = format_wait(seconds_until_practice, language)
         summary += "\n" + locale.lesson_recall_limit_text.format(wait=wait)
@@ -807,6 +815,13 @@ async def _check_answer(
         tutor = Tutor(course, student_record, lesson=lesson)
         mark = tutor.check_answer(shown_exercise, answer_text)
         finished_lesson = _get_finished_lesson(tutor, mark)
+        # One decision for the "Practice" button and for the streak with
+        # practice, in the same write as the answer
+        gets_lesson_recall = offers_lesson_recall(
+            anthropic_client, feature_flags, chat_id, finished_lesson, state_data
+        )
+        if gets_lesson_recall:
+            tutor.record_lesson_recall_offered()
         await state.update_data(lesson=lesson, finished_lesson=finished_lesson)
         next_label = _get_next_label(finished_lesson, language)
         lesson_counter = state_data.get("shown_lesson_counter")
@@ -863,13 +878,7 @@ async def _check_answer(
                 course,
             )
             return
-        if offers_lesson_recall(
-            anthropic_client,
-            feature_flags,
-            chat_id,
-            finished_lesson,
-            state_data,
-        ):
+        if gets_lesson_recall:
             # The practice is the only way on. A button says what comes next
             reply_markup = _make_practice_button(locale)
         elif recall_mode == RecallMode.optional:

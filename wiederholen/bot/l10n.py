@@ -156,6 +156,8 @@ class Locale:
     daily_limit_text: str
     unexpected_message: str
     streak_text: str
+    # Under the streak line, only for a streak with practice of 1 or more days
+    practice_streak_text: str
     lesson_summary: str
     # In the summary of a lesson that gets no practice because of the daily limit
     lesson_recall_limit_text: str
@@ -263,6 +265,7 @@ RU: Final = Locale(
         "Нажмите кнопку, чтобы продолжить."
     ),
     streak_text="🔥 Серия: {days}",
+    practice_streak_text="✍️ Серия с практикой: {days}",
     lesson_summary="📝 {score} верно",
     lesson_recall_limit_text="⏳ Практика снова будет доступна через {wait}",
     btn_next_lesson="Следующий урок",
@@ -356,6 +359,7 @@ EN: Final = Locale(
         "Tap the button to continue."
     ),
     streak_text="🔥 Streak: {days}",
+    practice_streak_text="✍️ Streak with practice: {days}",
     lesson_summary="📝 {score} correct",
     lesson_recall_limit_text="⏳ Practice will be available again in {wait}",
     btn_next_lesson="Next lesson",
@@ -387,6 +391,15 @@ DEFAULT_LANGUAGE: Final[Language] = "ru"
 NEW_CHAT_LANGUAGE: Final[Language] = "en"
 
 
+def format_practice_streak_line(practice_days: int, language: Language) -> str | None:
+    # A streak with practice of 0 would read as a reproach, so it isn't shown
+    if practice_days < 1:
+        return None
+    return LOCALES[language].practice_streak_text.format(
+        days=format_count(practice_days, "days", language)
+    )
+
+
 def append_streak_line(
     text: str, streak: Streak | None, language: Language, line: str
 ) -> str:
@@ -400,7 +413,12 @@ def append_streak_line(
         math.ceil((streak.breaks_at - datetime.now(UTC)).total_seconds() / 3600), 1
     )
     days = format_count(streak.days, "days", language)
-    return f"{text}\n\n{line.format(days=days, hours=hours)}"
+    lines = [line.format(days=days, hours=hours)]
+    if (
+        practice_line := format_practice_streak_line(streak.practice_days, language)
+    ) is not None:
+        lines.append(practice_line)
+    return f"{text}\n\n" + "\n".join(lines)
 
 
 def get_language_code(user: User | None) -> str | None:
