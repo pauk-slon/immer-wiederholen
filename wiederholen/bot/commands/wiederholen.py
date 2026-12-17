@@ -217,12 +217,7 @@ async def _send_nothing_due(
     else:
         text, markup = locale.nothing_due_text, None
     sent = await message.answer(
-        append_streak_line(
-            text,
-            tutor.streak(),
-            language,
-            locale.streak_text,
-        ),
+        append_streak_line(text, tutor.streak(), language, locale.streak_text),
         reply_markup=markup,
     )
     if markup is None:

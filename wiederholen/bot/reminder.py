@@ -41,10 +41,7 @@ def _format_reminder(tutor: Tutor, kind: ReminderKind, language: Language) -> st
     if kind is ReminderKind.comeback:
         return f"{locale.reminder_comeback_text}\n\n{locale.reminder_turn_off_hint}"
     return append_streak_line(
-        locale.reminder_text,
-        tutor.streak(),
-        language,
-        locale.reminder_streak_text,
+        locale.reminder_text, tutor.streak(), language, locale.reminder_streak_text
     )
 
 
