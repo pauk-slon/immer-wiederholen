@@ -44,8 +44,7 @@ def _format_reminder(tutor: Tutor, kind: ReminderKind, language: Language) -> st
         locale.reminder_text,
         tutor.streak(),
         language,
-        locale.reminder_streak_text,
-        locale.reminder_practice_streak_text,
+        locale.reminder_streak_lines,
     )
 
 

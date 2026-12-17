@@ -34,7 +34,6 @@ from wiederholen.bot.l10n import (
     LOCALES,
     Locale,
     append_streak_line,
-    choose_streak_line,
     format_count,
     format_score,
     format_wait,
@@ -221,8 +220,7 @@ async def _send_nothing_due(
             text,
             tutor.streak(),
             language,
-            locale.streak_text,
-            locale.practice_streak_text,
+            locale.streak_lines,
         ),
         reply_markup=markup,
     )
@@ -326,9 +324,7 @@ def _format_lesson_summary(
     if finished_lesson["streak_days"] is not None:
         days = format_count(finished_lesson["streak_days"], "days", language)
         practice_days = finished_lesson["practice_days"]
-        line = choose_streak_line(
-            practice_days, locale.streak_text, locale.practice_streak_text
-        )
+        line = locale.streak_lines.choose(practice_days)
         summary += "\n" + line.format(days=days, practice_days=practice_days)
     if seconds_until_practice is not None:
         wait = format_wait(seconds_until_practice, language)

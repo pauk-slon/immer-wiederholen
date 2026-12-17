@@ -1,6 +1,6 @@
 import time
 from collections.abc import Iterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -20,7 +20,11 @@ from tests.plugins.aiogram import (
     button_styles,
 )
 from tests.plugins.curriculum import make_exercise
-from tests.plugins.student_record_book import IntroducePairs, ReadStudentRecord
+from tests.plugins.student_record_book import (
+    IntroducePairs,
+    ReadStudentRecord,
+    SeedStudentRecord,
+)
 from wiederholen.bot.button_styles import RECOMMENDED
 from wiederholen.bot.commands.lesson_recall import (
     _WAITING_SINCE_KEY,
@@ -1597,3 +1601,60 @@ async def test_a_failure_to_mark_a_failed_generation_keeps_the_message(
         requests = await send.callback(LESSON_RECALL)
 
     assert _sent(requests)[-1].text == RU.lesson_recall_generation_failed
+
+
+async def test_the_summary_of_a_new_day_shows_the_streak_with_practice(
+    send: Any,
+    state: FSMContext,
+    seed_student_record: SeedStudentRecord,
+    student_id: StudentID,
+) -> None:
+    # The previous day of the streak, 20 hours ago, had practice
+    day_ago = (datetime.now(UTC) - timedelta(hours=20)).isoformat()
+    await seed_student_record(
+        student_id,
+        {
+            "last_lesson_finished_at": day_ago,
+            "streak": {"days": 3, "counted_at": day_ago},
+            "practice_streak": {
+                "days": 2,
+                "practiced": True,
+                "lesson_recall_offered": True,
+                "lesson_recall_failed": False,
+            },
+        },
+    )
+
+    requests = await _finish_lesson(send, state)
+
+    assert _summary(requests).text == (
+        RU.lesson_summary.format(score=format_score(3, 4, "ru"))
+        + "\n"
+        + RU.practice_streak_text.format(days="4 дня", practice_days=2)
+    )
+
+
+async def test_an_answer_after_the_streak_broke_shows_no_streak_with_practice(
+    send: Any,
+    state: FSMContext,
+    generate: AsyncMock,
+    check: AsyncMock,
+    read_student_record: ReadStudentRecord,
+    seed_student_record: SeedStudentRecord,
+    student_id: StudentID,
+) -> None:
+    await _start(send, state)
+    student_record = await read_student_record(student_id)
+    student_record["last_lesson_finished_at"] = (
+        datetime.now(UTC) - timedelta(hours=37)
+    ).isoformat()
+    await seed_student_record(student_id, student_record)
+    await send.message("Wir warten.")
+    await send.callback(NEXT_SENTENCE)
+
+    requests = await send.message("Ich hoffe.")
+
+    assert _sent(requests)[-1].text == RU.lesson_recall_summary.format(
+        score=format_score(2, 2, "ru")
+    )
+    assert (await read_student_record(student_id))["practice_streak"]["days"] == 0

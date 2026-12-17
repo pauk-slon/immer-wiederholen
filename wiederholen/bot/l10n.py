@@ -2,7 +2,7 @@ import math
 import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any, Final, Literal
+from typing import Any, Final, Literal, NamedTuple
 
 from aiogram.types import User
 
@@ -77,6 +77,16 @@ def radio_option(text: str, selected: bool) -> str:
 
 def checkbox_option(text: str, checked: bool) -> str:
     return f"{'✅' if checked else '⬜'} {text}"
+
+
+class StreakLines(NamedTuple):
+    plain: str
+    # With a streak with practice of 1 or more days
+    with_practice: str
+
+    def choose(self, practice_days: int) -> str:
+        # A streak with practice of 0 would read as a reproach
+        return self.with_practice if practice_days > 0 else self.plain
 
 
 @dataclass(frozen=True)
@@ -157,7 +167,6 @@ class Locale:
     daily_limit_text: str
     unexpected_message: str
     streak_text: str
-    # With a streak with practice of 1 or more days
     practice_streak_text: str
     lesson_summary: str
     # In the summary of a lesson that gets no practice because of the daily limit
@@ -182,6 +191,17 @@ class Locale:
     lesson_recall_check_failed: str
     lesson_recall_too_long: str
     btn_lesson_recall_resend: str
+
+    # The lines of a message and of the streak reminder, each pair together
+    @property
+    def streak_lines(self) -> StreakLines:
+        return StreakLines(self.streak_text, self.practice_streak_text)
+
+    @property
+    def reminder_streak_lines(self) -> StreakLines:
+        return StreakLines(
+            self.reminder_streak_text, self.reminder_practice_streak_text
+        )
 
 
 # The texts address the learner as "вы", in lower case as usual in an
@@ -397,22 +417,13 @@ DEFAULT_LANGUAGE: Final[Language] = "ru"
 NEW_CHAT_LANGUAGE: Final[Language] = "en"
 
 
-def choose_streak_line(practice_days: int, line: str, practice_line: str) -> str:
-    # "With practice: 0" would read as a reproach, so it isn't shown
-    return practice_line if practice_days > 0 else line
-
-
 def append_streak_line(
-    text: str,
-    streak: Streak | None,
-    language: Language,
-    line: str,
-    practice_line: str,
+    text: str, streak: Streak | None, language: Language, lines: StreakLines
 ) -> str:
     # Without a streak, the message has no streak line at all
     if streak is None:
         return text
-    line = choose_streak_line(streak.practice_days, line, practice_line)
+    line = lines.choose(streak.practice_days)
     # Rounded up, and at least 1, so the last hour reads "1 h" and not "0 h",
     # even if breaks_at passed after streak() was read
     hours = max(
