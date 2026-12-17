@@ -273,14 +273,14 @@ The bot shows the streak in `/progress`, when the day is done and in the reminde
 
 ### Streak with practice
 
-The streak with practice is the number of the last days of the streak, in a row, with practice (see [ADR 0037](adr/0037-streak-with-practice.md)). Practice is a [lesson recall](bot.md#lesson-recall). `Streak.practice_days` holds the number, so it is never read from a broken streak. It is never more than `days`.
+The streak with practice is the number of the last days of the streak, in a row, with practice (see [ADR 0037](adr/0037-streak-with-practice.md)). Practice is a [lesson recall](bot.md#lesson-recall). `Streak.practice_days` holds the number. After a break, `streak()` returns `None`, so a number from a broken streak never shows. It is never more than `days`.
 
 - **A day with practice.** The learner answered at least one sentence of a lesson recall in the current day of the streak. The verdict doesn't matter. `record_lesson_recall_answer()` marks the day and adds 1 at its first answer, so the summary of the lesson recall can show the new number. It returns the new `Streak`, or `None` without a streak. An answer after the streak broke counts for nothing.
 - **A day without possible practice.** No finished lesson of the day had an offered lesson recall, or a generation failed in it (`record_lesson_recall_failure()`). The frontend decides whether a finished lesson gets a lesson recall. If it does, the frontend calls `record_lesson_recall_offered()` after `check_answer()`, in the same write. The bot uses the same decision as for the "Practice" button, so the mark and the button can't disagree. The web app never offers one.
 - **Closing a day.** When a finished lesson adds a day to the streak, `Tutor` closes the previous day and clears the marks. A day with an offered lesson recall, without practice and without a failed generation resets the number to 0. Other days keep it. The current day can still get practice, so it never resets the number.
 - **Break.** A new streak starts with 0. Its first day can get practice.
 
-A record without `practice_streak` has 0 and no marks. The bot shows the streak with practice only when it is 1 or more days, because "with practice: 0" would read as a reproach. `Tutor` reports `PracticeStreakExtended` at the first answer of a day, and `PracticeStreakBroken` when a closed day or a break of the streak loses a streak with practice of 1 or more days.
+A record without `practice_streak` has 0 and no marks. `Tutor` reports `PracticeStreakExtended` at the first answer of a day, and `PracticeStreakBroken` when a closed day or a break of the streak loses a streak with practice of 1 or more days.
 
 ## Resetting
 
@@ -319,7 +319,7 @@ The [demo course](https://github.com/pauk-slon/immer-wiederholen/tree/main/demo)
 - [Gates are declared explicitly](adr/0012-gates-declared-explicitly.md) (ADR 0012)
 - [Streaks count intervals between answers, not calendar days](adr/0021-streaks-from-intervals-between-answers.md) (ADR 0021)
 - [Streaks count finished lessons, not answers](adr/0027-streaks-count-finished-lessons.md) (ADR 0027)
-- [A streak with practice counts the days of the streak with a lesson recall](adr/0037-streak-with-practice.md) (ADR 0037)
+- [A second streak counts the days with a lesson recall](adr/0037-streak-with-practice.md) (ADR 0037)
 - [A lesson expires after two hours without activity, not at the end of a day](adr/0028-lessons-expire-after-two-idle-hours.md) (ADR 0028)
 - [Lessons are conversation state and refer to exercises by a content hash](adr/0026-lessons-in-conversation-state.md) (ADR 0026)
 - [A mistake in a lesson recall introduces a new pair](adr/0035-lesson-recall-mistake-introduces-a-new-pair.md) (ADR 0035)

@@ -1,10 +1,10 @@
-# 0037. A streak with practice counts the days of the streak with a lesson recall
+# 0037. A second streak counts the days with a lesson recall
 
-**Status:** Accepted, 2026-12-17 ([#477](https://github.com/pauk-slon/immer-wiederholen/issues/477)). Adds to [ADR 0027](0027-streaks-count-finished-lessons.md) and doesn't replace it.
+**Status:** Accepted, 2026-12-17 ([#478](https://github.com/pauk-slon/immer-wiederholen/pull/478)). The feature is discussed in [#477](https://github.com/pauk-slon/immer-wiederholen/issues/477). Adds to [ADR 0027](0027-streaks-count-finished-lessons.md) and doesn't replace it.
 
 ## Context
 
-The streak counts the days with a finished lesson (see [ADR 0027](0027-streaks-count-finished-lessons.md)). A lesson recall after a lesson is the most effective practice of the bot (see [ADR 0031](0031-model-writes-and-checks-a-lesson-recall.md)), but the streak doesn't show it. A learner who does the lesson recalls gets no goal of their own.
+The streak counts the days with a finished lesson (see [ADR 0027](0027-streaks-count-finished-lessons.md)). A lesson recall after a lesson practices the words of the lesson in translation (see [ADR 0031](0031-model-writes-and-checks-a-lesson-recall.md)), but the streak doesn't show it. A learner who does the lesson recalls gets no goal of their own.
 
 Not every day can have a lesson recall. A lesson of fewer than 3 exercises gets none, and neither does a lesson after the [daily limit](0033-lesson-recall-for-every-chat-with-a-daily-limit.md). The daily limit counts the last 24 hours, and a day of the streak can start 18 hours after the previous one. So a learner who used up the limit can get a new day of the streak without a lesson recall. The generation of a lesson recall can also fail.
 
@@ -15,10 +15,10 @@ A second number, the streak with practice, counts how many of the last days of t
 - **A day with practice.** The learner answered at least one sentence of a lesson recall in the day. The verdict doesn't matter, and an answer whose check failed because of a model error counts too. An answer that the learner left during the check doesn't count.
 - **A day without possible practice.** No lesson of the day was offered a lesson recall, or the generation of a lesson recall failed in it.
 - **The streak with practice grows at the first answered sentence of a day,** so the summary of the lesson recall shows the new number.
-- **A day closes when the next day of the streak starts.** A closed day that is neither with practice nor without possible practice resets the streak with practice to 0. The current day doesn't reset it, because it can still get practice.
+- **A day closes when the next day of the streak starts.** A closed day resets the streak with practice to 0 if a lesson of the day was offered a lesson recall, the learner answered no sentence and no generation failed. The current day doesn't reset it, because it can still get practice.
 - **It breaks with the streak.** A new streak starts with 0. An answer after the streak broke doesn't count. The streak with practice has no timer of its own.
 
-The student record keeps the number and three marks of the current day under `practice_streak`, next to `streak`. `Tutor` clears the marks when it adds a day. The bot tells `Tutor` with `record_lesson_recall_offered()` that a finished lesson gets a lesson recall, in the same write as the answer, because the bot decides this from the lesson size and the daily limit. `streak()` returns both numbers, so a number from a broken streak never shows. The bot shows the streak with practice only when it is 1 or more days, because "with practice: 0" would read as a reproach, also above the "Practice" button of a new streak.
+The student record keeps the number and three marks of the current day under `practice_streak`, next to `streak`. `Tutor` clears the marks when it adds a day. The bot tells `Tutor` with `record_lesson_recall_offered()` that a finished lesson gets a lesson recall, in the same write as the answer, because the bot decides this from the lesson size and the daily limit. `streak()` returns both numbers, so a number from a broken streak never shows. The bot shows the streak with practice only when it is 1 or more days. A streak with practice of 0 would read as a reproach, also above the "Practice" button of a new streak.
 
 ## Alternatives considered
 
