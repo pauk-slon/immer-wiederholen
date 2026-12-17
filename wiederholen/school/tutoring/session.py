@@ -1,6 +1,6 @@
 import random
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from functools import cached_property
@@ -323,15 +323,16 @@ class Tutor:
         # An answered sentence makes the current day of the streak a day
         # with practice, whatever the verdict. After a break it counts for
         # no streak
-        if self.streak() is None:
+        if (streak := self.streak()) is None:
             return None
         practice = self._student_record.get_practice_streak()
-        if not practice["practiced"]:
-            practice["days"] += 1
-            practice["practiced"] = True
-            self._student_record.set_practice_streak(practice)
-            emit(PracticeStreakExtended(days=practice["days"]))
-        return self.streak()
+        if practice["practiced"]:
+            return streak
+        practice["days"] += 1
+        practice["practiced"] = True
+        self._student_record.set_practice_streak(practice)
+        emit(PracticeStreakExtended(days=practice["days"]))
+        return replace(streak, practice_days=practice["days"])
 
     def record_lesson_recall_failure(self) -> None:
         # A failed generation leaves the learner nothing to practice with,
