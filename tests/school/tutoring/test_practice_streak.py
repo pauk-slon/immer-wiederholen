@@ -41,9 +41,9 @@ def _finish_lesson(student_record: dict, *, lesson_recall_offered: bool) -> Tuto
     tutor = Tutor(COURSE, student_record)
     exercise = tutor.next_exercise()
     assert exercise is not None
-    tutor.check_answer(
-        exercise, exercise.answer[0], lesson_recall_offered=lesson_recall_offered
-    )
+    tutor.check_answer(exercise, exercise.answer[0])
+    if lesson_recall_offered:
+        tutor.record_lesson_recall_offered()
     return tutor
 
 
@@ -227,3 +227,11 @@ def test_a_reset_keeps_the_streak_with_practice() -> None:
     StudentRecord.reset_progress(student_record)
 
     assert _practice_days(student_record) == 3
+
+
+def test_an_offered_lesson_recall_after_the_streak_broke_marks_nothing() -> None:
+    student_record = _record(finished_ago=timedelta(hours=36, minutes=1))
+
+    Tutor(COURSE, student_record).record_lesson_recall_offered()
+
+    assert student_record["practice_streak"]["lesson_recall_offered"] is False

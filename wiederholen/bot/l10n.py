@@ -133,7 +133,6 @@ class Locale:
     reset_cancelled: str
     reminder_text: str
     reminder_streak_text: str
-    # The streak reminder of a streak with practice of 1 or more days
     reminder_practice_streak_text: str
     reminder_comeback_text: str
     reminder_turn_off_hint: str
@@ -158,6 +157,8 @@ class Locale:
     daily_limit_text: str
     unexpected_message: str
     streak_text: str
+    # With a streak with practice of 1 or more days
+    practice_streak_text: str
     lesson_summary: str
     # In the summary of a lesson that gets no practice because of the daily limit
     lesson_recall_limit_text: str
@@ -266,7 +267,8 @@ RU: Final = Locale(
         "Я не отвечаю на сообщения, только даю задания и проверяю ответы. "
         "Нажмите кнопку, чтобы продолжить."
     ),
-    streak_text="🔥 Серия: {days}, с практикой: {practice_days}",
+    streak_text="🔥 Серия: {days}",
+    practice_streak_text="🔥 Серия: {days}, с практикой: {practice_days}",
     lesson_summary="📝 {score} верно",
     lesson_recall_limit_text="⏳ Практика снова будет доступна через {wait}",
     btn_next_lesson="Следующий урок",
@@ -361,7 +363,8 @@ EN: Final = Locale(
         "I don't answer messages, I only give exercises and check your answers. "
         "Tap the button to continue."
     ),
-    streak_text="🔥 Streak: {days}, with practice: {practice_days}",
+    streak_text="🔥 Streak: {days}",
+    practice_streak_text="🔥 Streak: {days}, with practice: {practice_days}",
     lesson_summary="📝 {score} correct",
     lesson_recall_limit_text="⏳ Practice will be available again in {wait}",
     btn_next_lesson="Next lesson",
@@ -394,13 +397,22 @@ DEFAULT_LANGUAGE: Final[Language] = "ru"
 NEW_CHAT_LANGUAGE: Final[Language] = "en"
 
 
+def choose_streak_line(practice_days: int, line: str, practice_line: str) -> str:
+    # "With practice: 0" would read as a reproach, so it isn't shown
+    return practice_line if practice_days > 0 else line
+
+
 def append_streak_line(
-    text: str, streak: Streak | None, language: Language, line: str
+    text: str,
+    streak: Streak | None,
+    language: Language,
+    line: str,
+    practice_line: str,
 ) -> str:
-    # line is streak_text or a reminder's streak text. Without a streak, the
-    # message has no streak line at all
+    # Without a streak, the message has no streak line at all
     if streak is None:
         return text
+    line = choose_streak_line(streak.practice_days, line, practice_line)
     # Rounded up, and at least 1, so the last hour reads "1 h" and not "0 h",
     # even if breaks_at passed after streak() was read
     hours = max(

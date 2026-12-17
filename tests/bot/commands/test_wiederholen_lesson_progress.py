@@ -96,7 +96,7 @@ async def test_the_last_answer_of_a_lesson_shows_the_summary(
     assert summary.text == (
         RU.lesson_summary.format(score=format_score(1, 2, "ru"))
         + "\n"
-        + RU.streak_text.format(days="1 день", practice_days=0)
+        + RU.streak_text.format(days="1 день")
     )
     assert _button_texts(summary) == [RU.btn_next_lesson]
 

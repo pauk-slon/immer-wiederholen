@@ -10,7 +10,7 @@ Each command has its own module under [`wiederholen/bot/commands/`](https://gith
 |---|---|---|
 | `/start` | `start` | greets the learner with the `greeting` of the course's `bot.yaml`, or with a greeting of its own (see [Course format](course-format.md#botyaml)). In a new chat, it also does the onboarding, which sets the language, the topic groups of a link and `boarded_at` (see [Onboarding](#onboarding)) |
 | `/wiederholen` | `wiederholen` | shows the next exercise, or the current one again if it has no answer yet. The same module handles answers, recalls and the "next" and "one more lesson" buttons |
-| `/progress` | `progress` | shows today's counts (due, new, answered), how many words the learner is learning or has mastered and, if there is one, the streak with the streak with practice (see [Repetition schedule](repetition-schedule.md)) |
+| `/progress` | `progress` | shows today's counts (due, new, answered), how many words the learner is learning or has mastered and, if there is one, the streak with the streak with practice (see [Repetition schedule](repetition-schedule.md)). The streak with practice shows only when it is 1 or more days, here and in every message below |
 | `/topics` | `topics` | lets the learner choose the topic groups to practice (see [Topic selection](#topic-selection)) |
 | `/lesson` | `lesson` | lets the learner choose the size of a lesson (see [The /lesson setting](#the-lesson-setting)) |
 | `/reminders` | `reminders` | lets the learner choose how long after the last session the bot sends a reminder (see [Reminders](#reminders)) |
@@ -209,6 +209,10 @@ The handlers open `check_out()` only for these reasons, and only while the lesso
 - **A check that lists mistakes.** `Tutor.record_lesson_recall_mistakes()` introduces the new pairs of the mistakes (see [Repetition schedule](repetition-schedule.md#mistakes-in-a-lesson-recall)).
 - **A failed generation.** `Tutor.record_lesson_recall_failure()` marks the day, so the learner doesn't lose the streak with practice because of the model (see [Failures](#failures)).
 
+One more mark comes with the answer that finishes a lesson, in the `check_out()` of that answer. If the summary gets the "Practice" button, `Tutor.record_lesson_recall_offered()` marks the day. The bot takes both from one call of `offers_lesson_recall()`.
+
+The first answer of a lesson recall marks the day of the streak in which it comes. If the web app starts a new day of the streak during a lesson recall in the bot, a later answer of this lesson recall doesn't mark the new day. This case is rare, and marking every answer would cost a write each.
+
 None of these changes what the learner sees. So if a step raises an error, the bot records it on the span and still sends the verdict or the message.
 
 ### Late results
@@ -337,7 +341,7 @@ For one chat, these steps happen in order:
 1. Read the chat's FSM data. Stop if the learner has blocked the bot (see [Blocked chats](#blocked-chats)) or turned reminders off.
 2. Limit the course to the selected topic groups.
 3. Open the student record with `check_out()` and ask `Tutor.due_reminder(remind_after)`. Its result, the kind of reminder, goes into the `reminder.kind` attribute.
-4. Remove the buttons from the chat's previous message with buttons (see [Pending inline buttons](#pending-inline-buttons)). Send the reminder. If the learner has a streak, the reminder also says how long the streak is and in how many hours it ends. It names the streak with practice only if it is 1 or more days, because "with practice: 0" would sound like a reproach. The streak with practice breaks with the streak, so it needs no reminder of its own. The hours are rounded up, so the last hour shows as 1 hour, not 0. The longest `/reminders` interval is 24 hours. So if the last answer finished a lesson, a streak has at least 12 hours left when the reminder comes. After an answer in an unfinished lesson, the streak can have less time left, because it counts from the last finished lesson.
+4. Remove the buttons from the chat's previous message with buttons (see [Pending inline buttons](#pending-inline-buttons)). Send the reminder. If the learner has a streak, the reminder also says how long the streak is and in how many hours it ends. It names the streak with practice only if it is 1 or more days, as every other message does, because "with practice: 0" would sound like a reproach. The streak with practice breaks with the streak, so it needs no reminder of its own. The hours are rounded up, so the last hour shows as 1 hour, not 0. The longest `/reminders` interval is 24 hours. So if the last answer finished a lesson, a streak has at least 12 hours left when the reminder comes. After an answer in an unfinished lesson, the streak can have less time left, because it counts from the last finished lesson.
    The reminder has the "Start" button. Unless the streak ends too soon, it also has the "Remind me later" button (see [Snooze](#snooze)).
 5. If Telegram accepts the message, call `Tutor.record_reminder_sent()`. Only this step changes the student record, so the record is saved only in this case.
 

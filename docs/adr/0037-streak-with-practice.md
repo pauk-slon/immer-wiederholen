@@ -18,7 +18,7 @@ A second number, the streak with practice, counts how many of the last days of t
 - **A day closes when the next day of the streak starts.** A closed day that is neither with practice nor without possible practice resets the streak with practice to 0. The current day doesn't reset it, because it can still get practice.
 - **It breaks with the streak.** A new streak starts with 0. An answer after the streak broke doesn't count. The streak with practice has no timer of its own.
 
-The student record keeps the number and three marks of the current day under `practice_streak`, next to `streak`. `Tutor` clears the marks when it adds a day. The bot tells `Tutor` in `check_answer()` whether the lesson gets a lesson recall, because the bot decides this from the lesson size and the daily limit. `streak()` returns both numbers, so a number from a broken streak never shows.
+The student record keeps the number and three marks of the current day under `practice_streak`, next to `streak`. `Tutor` clears the marks when it adds a day. The bot tells `Tutor` with `record_lesson_recall_offered()` that a finished lesson gets a lesson recall, in the same write as the answer, because the bot decides this from the lesson size and the daily limit. `streak()` returns both numbers, so a number from a broken streak never shows. The bot shows the streak with practice only when it is 1 or more days, because "with practice: 0" would read as a reproach, also above the "Practice" button of a new streak.
 
 ## Alternatives considered
 

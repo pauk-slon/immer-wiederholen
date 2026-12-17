@@ -282,7 +282,7 @@ async def _send_result_and_go_on(
     summary = locale.lesson_recall_summary.format(
         score=format_score(data.get(_CORRECT_KEY, 0), size, lesson_recall.language)
     )
-    if (practice_days := data.get(_PRACTICE_DAYS_KEY)) is not None:
+    if practice_days := data.get(_PRACTICE_DAYS_KEY):
         summary += "\n" + locale.lesson_recall_practice_streak_text.format(
             days=format_count(practice_days, "days", lesson_recall.language)
         )

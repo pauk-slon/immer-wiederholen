@@ -34,6 +34,7 @@ from wiederholen.bot.l10n import (
     LOCALES,
     Locale,
     append_streak_line,
+    choose_streak_line,
     format_count,
     format_score,
     format_wait,
@@ -216,7 +217,13 @@ async def _send_nothing_due(
     else:
         text, markup = locale.nothing_due_text, None
     sent = await message.answer(
-        append_streak_line(text, tutor.streak(), language, locale.streak_text),
+        append_streak_line(
+            text,
+            tutor.streak(),
+            language,
+            locale.streak_text,
+            locale.practice_streak_text,
+        ),
         reply_markup=markup,
     )
     if markup is None:
@@ -318,9 +325,11 @@ def _format_lesson_summary(
     )
     if finished_lesson["streak_days"] is not None:
         days = format_count(finished_lesson["streak_days"], "days", language)
-        summary += "\n" + locale.streak_text.format(
-            days=days, practice_days=finished_lesson["practice_days"]
+        practice_days = finished_lesson["practice_days"]
+        line = choose_streak_line(
+            practice_days, locale.streak_text, locale.practice_streak_text
         )
+        summary += "\n" + line.format(days=days, practice_days=practice_days)
     if seconds_until_practice is not None:
         wait = format_wait(seconds_until_practice, language)
         summary += "\n" + locale.lesson_recall_limit_text.format(wait=wait)
@@ -806,22 +815,27 @@ async def _check_answer(
         "telegram", telegram_id
     )
     lesson = dict(state_data.get("lesson") or {})
-    lesson_counter = state_data.get("shown_lesson_counter")
-    seconds_until_practice = seconds_until_lesson_recall(
-        feature_flags, chat_id, state_data
-    )
-    lesson_recall_left = seconds_until_practice is None
-    has_lesson_recall = lesson_recall_left and _lesson_recall_is_on(
-        anthropic_client, lesson_counter[1] if lesson_counter else None
-    )
     async with student_record_book.check_out(student_id) as student_record:
         tutor = Tutor(course, student_record, lesson=lesson)
-        mark = tutor.check_answer(
-            shown_exercise, answer_text, lesson_recall_offered=has_lesson_recall
-        )
+        mark = tutor.check_answer(shown_exercise, answer_text)
         finished_lesson = _get_finished_lesson(tutor, mark)
+        # One decision for the "Practice" button and for the streak with
+        # practice, in the same write as the answer
+        gets_lesson_recall = offers_lesson_recall(
+            anthropic_client, feature_flags, chat_id, finished_lesson, state_data
+        )
+        if gets_lesson_recall:
+            tutor.record_lesson_recall_offered()
         await state.update_data(lesson=lesson, finished_lesson=finished_lesson)
         next_label = _get_next_label(finished_lesson, language)
+        lesson_counter = state_data.get("shown_lesson_counter")
+        seconds_until_practice = seconds_until_lesson_recall(
+            feature_flags, chat_id, state_data
+        )
+        lesson_recall_left = seconds_until_practice is None
+        has_lesson_recall = lesson_recall_left and _lesson_recall_is_on(
+            anthropic_client, lesson_counter[1] if lesson_counter else None
+        )
         limit_reached = (
             not lesson_recall_left
             and finished_lesson is not None
@@ -868,13 +882,7 @@ async def _check_answer(
                 course,
             )
             return
-        if offers_lesson_recall(
-            anthropic_client,
-            feature_flags,
-            chat_id,
-            finished_lesson,
-            state_data,
-        ):
+        if gets_lesson_recall:
             # The practice is the only way on. A button says what comes next
             reply_markup = _make_practice_button(locale)
         elif recall_mode == RecallMode.optional:

@@ -114,7 +114,33 @@ def test_the_summaries_of_a_lesson_and_a_lesson_recall_differ(
 
 
 def test_append_streak_line_leaves_the_text_without_a_streak() -> None:
-    assert append_streak_line("text", None, "ru", RU.streak_text) == "text"
+    assert (
+        append_streak_line("text", None, "ru", RU.streak_text, RU.practice_streak_text)
+        == "text"
+    )
+
+
+@pytest.mark.parametrize(
+    ("practice_days", "expected"),
+    [
+        (0, RU.streak_text.format(days="3 дня")),
+        (2, RU.practice_streak_text.format(days="3 дня", practice_days=2)),
+    ],
+)
+def test_append_streak_line_shows_only_a_streak_with_practice_of_1_or_more(
+    practice_days: int, expected: str
+) -> None:
+    streak = Streak(
+        days=3,
+        breaks_at=datetime.now(UTC) + timedelta(hours=10),
+        practice_days=practice_days,
+    )
+
+    text = append_streak_line(
+        "text", streak, "ru", RU.streak_text, RU.practice_streak_text
+    )
+
+    assert text == f"text\n\n{expected}"
 
 
 @pytest.mark.parametrize(
@@ -131,7 +157,13 @@ def test_append_streak_line_rounds_the_hours_up_to_at_least_one(
 ) -> None:
     streak = Streak(days=3, breaks_at=datetime.now(UTC) + breaks_in, practice_days=0)
 
-    text = append_streak_line("text", streak, "ru", RU.reminder_streak_text)
+    text = append_streak_line(
+        "text",
+        streak,
+        "ru",
+        RU.reminder_streak_text,
+        RU.reminder_practice_streak_text,
+    )
 
     assert text == "text\n\n" + RU.reminder_streak_text.format(
         days="3 дня", hours=hours

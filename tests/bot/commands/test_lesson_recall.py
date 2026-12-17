@@ -1452,6 +1452,25 @@ async def test_an_answered_sentence_adds_a_day_to_the_streak_with_practice(
     assert (practice["days"], practice["practiced"]) == (1, True)
 
 
+async def test_only_the_first_answered_sentence_opens_the_student_record(
+    send: Any,
+    state: FSMContext,
+    generate: AsyncMock,
+    check: AsyncMock,
+    student_record_book: StudentRecordBook,
+) -> None:
+    await _start(send, state)
+
+    with patch.object(
+        student_record_book, "check_out", wraps=student_record_book.check_out
+    ) as check_out:
+        await send.message("Wir warten.")
+        await send.callback(NEXT_SENTENCE)
+        await send.message("Ich hoffe.")
+
+    assert check_out.call_count == 1
+
+
 async def test_a_finished_lesson_with_a_lesson_recall_marks_it_offered(
     send: Any,
     state: FSMContext,
