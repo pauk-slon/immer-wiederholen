@@ -704,7 +704,7 @@ async def test_the_last_result_leads_to_the_next_exercise(
     assert summary.text == (
         RU.lesson_recall_summary.format(score=format_score(2, 2, "ru"))
         + "\n"
-        + RU.lesson_recall_practice_streak_text.format(days="1 день")
+        + RU.practice_streak_text.format(days="1 день")
     )
     assert _buttons(summary) == [NEXT_LESSON]
     assert await state.get_state() is None
@@ -1436,7 +1436,7 @@ async def test_the_summary_counts_the_right_translations(
     assert summary.text == (
         RU.lesson_recall_summary.format(score=format_score(1, 2, "ru"))
         + "\n"
-        + RU.lesson_recall_practice_streak_text.format(days="1 день")
+        + RU.practice_streak_text.format(days="1 день")
     )
 
 
@@ -1630,7 +1630,9 @@ async def test_the_summary_of_a_new_day_shows_the_streak_with_practice(
     assert _summary(requests).text == (
         RU.lesson_summary.format(score=format_score(3, 4, "ru"))
         + "\n"
-        + RU.practice_streak_text.format(days="4 дня", practice_days=2)
+        + RU.streak_text.format(days="4 дня")
+        + "\n"
+        + RU.practice_streak_text.format(days="2 дня")
     )
 
 

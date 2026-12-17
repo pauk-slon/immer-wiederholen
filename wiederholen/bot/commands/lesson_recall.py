@@ -31,7 +31,7 @@ from wiederholen.bot.commands.wiederholen import (
 from wiederholen.bot.l10n import (
     LOCALES,
     Locale,
-    format_count,
+    format_practice_streak_line,
     format_score,
     get_language,
 )
@@ -282,10 +282,12 @@ async def _send_result_and_go_on(
     summary = locale.lesson_recall_summary.format(
         score=format_score(data.get(_CORRECT_KEY, 0), size, lesson_recall.language)
     )
-    if practice_days := data.get(_PRACTICE_DAYS_KEY):
-        summary += "\n" + locale.lesson_recall_practice_streak_text.format(
-            days=format_count(practice_days, "days", lesson_recall.language)
+    if (
+        practice_line := format_practice_streak_line(
+            data.get(_PRACTICE_DAYS_KEY) or 0, lesson_recall.language
         )
+    ) is not None:
+        summary += "\n" + practice_line
     sent = await send_result(
         message,
         result_html,

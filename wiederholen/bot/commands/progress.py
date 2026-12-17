@@ -53,7 +53,7 @@ async def command_progress(
         correct_today=progress.correct_today,
     )
     sent = await message.answer(
-        append_streak_line(text, streak, language, locale.streak_lines),
+        append_streak_line(text, streak, language, locale.streak_text),
         reply_markup=make_next_button(locale.btn_continue),
     )
     await remember_buttoned_message(state, sent)

@@ -661,10 +661,11 @@ async def test_tick_mentions_the_streak_with_practice(
         telegram_bot_token, redis_storage, student_record_book, student_identity_store
     )
 
-    streak_line = RU.reminder_practice_streak_text.format(
-        days=format_count(3, "days", "ru"), practice_days=2, hours=11
+    streak_line = RU.reminder_streak_text.format(
+        days=format_count(3, "days", "ru"), hours=11
     )
-    assert sent.text == f"{RU.reminder_text}\n\n{streak_line}"
+    practice_line = RU.practice_streak_text.format(days=format_count(2, "days", "ru"))
+    assert sent.text == f"{RU.reminder_text}\n\n{streak_line}\n{practice_line}"
 
 
 async def test_tick_reminds_again_when_the_streak_has_12_hours_left(
