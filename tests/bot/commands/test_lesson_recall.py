@@ -1603,11 +1603,8 @@ async def test_a_failure_to_mark_a_failed_generation_keeps_the_message(
     assert _sent(requests)[-1].text == RU.lesson_recall_generation_failed
 
 
-async def test_the_summary_of_a_new_day_shows_the_streak_with_practice(
-    send: Any,
-    state: FSMContext,
-    seed_student_record: SeedStudentRecord,
-    student_id: StudentID,
+async def _seed_a_practiced_day_of_the_streak(
+    seed_student_record: SeedStudentRecord, student_id: StudentID
 ) -> None:
     # The previous day of the streak, 20 hours ago, had practice
     day_ago = (datetime.now(UTC) - timedelta(hours=20)).isoformat()
@@ -1625,6 +1622,35 @@ async def test_the_summary_of_a_new_day_shows_the_streak_with_practice(
         },
     )
 
+
+async def test_the_summary_before_a_lesson_recall_hides_the_streak_with_practice(
+    send: Any,
+    state: FSMContext,
+    seed_student_record: SeedStudentRecord,
+    student_id: StudentID,
+) -> None:
+    await _seed_a_practiced_day_of_the_streak(seed_student_record, student_id)
+
+    requests = await _finish_lesson(send, state)
+
+    summary = _summary(requests)
+    assert summary.text == (
+        RU.lesson_summary.format(score=format_score(3, 4, "ru"))
+        + "\n"
+        + RU.streak_text.format(days="4 дня")
+    )
+    assert _buttons(summary) == [PRACTICE]
+
+
+async def test_the_summary_without_a_lesson_recall_shows_the_streak_with_practice(
+    send: Any,
+    state: FSMContext,
+    seed_student_record: SeedStudentRecord,
+    student_id: StudentID,
+) -> None:
+    await _seed_a_practiced_day_of_the_streak(seed_student_record, student_id)
+    await _use_up_the_daily_limit(state)
+
     requests = await _finish_lesson(send, state)
 
     assert _summary(requests).text == (
@@ -1633,6 +1659,8 @@ async def test_the_summary_of_a_new_day_shows_the_streak_with_practice(
         + RU.streak_text.format(days="4 дня")
         + "\n"
         + RU.practice_streak_text.format(days="2 дня")
+        + "\n"
+        + RU.lesson_recall_limit_text.format(wait="23 ч")
     )
 
 
