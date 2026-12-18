@@ -244,7 +244,7 @@ The settings are lasting chat state (see [Storage and identity](storage.md#chat-
 
 ### The /language setting
 
-`/language` shows one button for each language of the course, in the order of the course (see [Course format](course-format.md#courseyaml)). The current language has a mark. Each button has the name of its language in that language itself, so a learner who doesn't read the current language still finds the correct button. It is a menu, not a switch. A second switch gives the first language again, so a switch isn't a clear choice, and it doesn't work with a third language.
+`/language` shows one button for each language of the course, in the order of `languages` in `course.yaml` (see [Course format](course-format.md#courseyaml)). The current language has a mark. Each button has the name of its language in that language itself, so a learner who doesn't read the current language still finds the correct button. It is a menu, not a switch. A second switch gives the first language again, so a switch isn't a clear choice, and it doesn't work with a third language.
 
 A tap calls `choose_language()` in [`language_settings.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/language_settings.py). It stores the language and `language_settled`, with the value `True`. `language_settled` means that the bot offers no other language. Every choice sets it, also a choice of the current language. The offer in `/start` also chooses the language with `choose_language()` (see [The offer in /start](#the-offer-in-start)). The delayed offer reads `language_settled`, so that the bot doesn't offer another language to a learner who chose one. The delayed offer also sets it (see [The delayed offer](#the-delayed-offer)).
 
@@ -275,13 +275,15 @@ Older chats have no `boarded_at`. The bot doesn't fill it in later, for example 
 In a new chat (see [Onboarding](#onboarding)), `/start` sets the language:
 
 - **A link with a language of the course,** such as `t.me/<bot>?start=en`, sets this language.
-- **Without such a link,** the chat gets the app language, the language of the learner's Telegram app (`language_code` of the sender), if the course has it. Otherwise it gets the default language of the course. A link with a language of the bot that the course doesn't have counts as a link without a language. `get_new_chat_language()` in [`language_settings.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/language_settings.py) makes this decision.
+- **Without such a link,** the chat gets the app language, the language of the learner's Telegram app (`language_code` of the sender), if the course has it. Otherwise it gets the default language of the course.
+
+A link with a language of the bot that the course doesn't have counts as a link without a language. `get_new_chat_language()` in [`language_settings.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/language_settings.py) makes this decision.
 
 The bot stores the language at once. `/start` never changes the language of a chat that the learner already uses. Only `choose_language()` does, from the `/language` menu (see [The /language setting](#the-language-setting)) or from the offer of the app language (see [The offer in /start](#the-offer-in-start)). A Russian-speaking learner who taps a link on an English page must not get English without a warning.
 
 A link has a language only where the learner chose it. A link on a page of the landing site carries the language of the page. The links in the README and in the docs have no language, so the learner gets the app language. The docs are in English, but that isn't the choice of the learner.
 
-A learner who can't read the greeting has no reason to stay. So a course with English usually makes it the default language, because most learners read it. The bot also sets its menu and descriptions in the default language as the default for every other app language (see [Configuration](configuration.md#what-the-bot-changes-in-its-telegram-profile)). `telegram.user.language_code` records the app language on the spans of messages, buttons, widget queries and chat member changes (see [Tracing](tracing.md#what-gets-traced)).
+A learner who can't read the greeting has no reason to stay. So the default language of the course must be a language that most learners read (see [Course format](course-format.md#courseyaml)). The bot also sets its menu and descriptions in the default language as the default for every other app language (see [Configuration](configuration.md#what-the-bot-changes-in-its-telegram-profile)). `telegram.user.language_code` records the app language on the spans of messages, buttons, widget queries and chat member changes (see [Tracing](tracing.md#what-gets-traced)).
 
 #### The offer in /start
 

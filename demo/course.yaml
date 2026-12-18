@@ -4,4 +4,4 @@
 # languages of the bot, in the order of the /language menu
 languages: [ru, en]
 # One of languages, for a learner whose language the course doesn't have
-default_language: ru
+default_language: en

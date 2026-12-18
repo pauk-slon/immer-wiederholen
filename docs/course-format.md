@@ -5,8 +5,8 @@ A course is a directory of YAML files and one optional Markdown file. The bot an
 | File | Required | What it holds |
 |---|---|---|
 | `exercises.yaml` | yes | the exercises |
-| `topics.yaml` | no | topic groups, links between topics, per-topic settings |
 | `course.yaml` | yes | the languages of the course |
+| `topics.yaml` | no | topic groups, links between topics, per-topic settings |
 | `bot.yaml` | no | the bot's Telegram name and descriptions |
 | `lesson_recall.md` | no | the guide for a lesson recall |
 
@@ -16,7 +16,7 @@ Some features work only in the Telegram bot, not in the web widget. This page ma
 
 ## Texts in the languages of the course
 
-Texts that learners read in their own language, such as explanations and instructions, come in each language of the course (see [course.yaml](#courseyaml)). The bot has Russian and English. In the tables below, `{ru, en}` means a mapping with a key for each language of the course. A key for another language of the bot is allowed, but the bot doesn't show its text. So a course can get the texts of a new language before the language goes into `course.yaml`.
+Texts that learners read in their own language, such as explanations and instructions, come in each language of the course (see [course.yaml](#courseyaml)). The languages of the course come from the languages of the bot. These are the languages that the bot has its own interface texts for, now `ru` and `en`. In the tables below, `{ru, en}` means a mapping with a key for each language of the course. A key for another language of the bot is allowed, but the bot doesn't show its text. So a course can get the texts of a new language before the language goes into `course.yaml`.
 
 ```yaml
 explanation:
@@ -263,19 +263,19 @@ The bot shows each question of the topic with an illustration of the sentence (a
 
 ```yaml
 languages: [ru, en]
-default_language: ru
+default_language: en
 ```
 
 | Key | Meaning |
 |---|---|
-| `languages` | the languages of the bot that the course has texts for (see [Texts in the languages of the course](#texts-in-the-languages-of-the-course)), in the order of the `/language` menu. The bot has `ru` and `en` |
+| `languages` | the languages of the bot that the course has texts for (see [Texts in the languages of the course](#texts-in-the-languages-of-the-course)), in the order of the `/language` menu |
 | `default_language` | one of `languages`, for a learner whose language the course doesn't have. Choose the language that most learners read, usually English |
 
 `/language` offers only the languages of the course, and the web app answers a request in another language with an error. The bot shows the default language whenever the language of a learner isn't clear. A new chat gets it if the course doesn't have the language of the learner's Telegram app (see [The language of a new chat](bot.md#the-language-of-a-new-chat)). An older chat that never stored a language gets it, and so does a chat with a stored language that the course doesn't have. The bot also sets its Telegram profile in this language for every other app language. The web app uses it for a request without a language.
 
 If you remove a language from `languages`, the chats with this language keep it stored. These learners see the default language. If you add the language again, they get it back (see [The /language setting](bot.md#the-language-setting)).
 
-Both keys are required, so a course never gets a language that it has no texts for. The course fails to load if a key is missing, if `languages` is empty, has a language twice or has a language that the bot doesn't have, or if `default_language` isn't in `languages`.
+Both keys are required. A default in the code would hide a choice that the author of the course must make. The course fails to load if a key is missing, if `languages` is empty, has a language twice or has a language that the bot doesn't have, or if `default_language` isn't in `languages`.
 
 ## bot.yaml
 
