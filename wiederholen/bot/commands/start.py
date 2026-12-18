@@ -43,9 +43,9 @@ def _parse_payload(
 ) -> tuple[Language | None, list[str]] | None:
     # "ru" or "ru-verb_government-prepositions": the language, then topic
     # groups. Group ids have no "-". The language and the groups apply
-    # independently: a language that the course doesn't have gives None, so
-    # the chat gets its language as without a link, and a group that the
-    # course doesn't have is skipped
+    # independently. A language that the course doesn't have gives None, and
+    # the chat gets the language of a new chat. A group that the course
+    # doesn't have is skipped
     if payload is None:
         return None
     parts = payload.split("-")

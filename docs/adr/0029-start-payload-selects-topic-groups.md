@@ -12,7 +12,7 @@ A new learner then gets exercises from all topics. For example, a learner comes 
 
 The payload is the language, then topic groups from `topics.yaml`, separated by `-`. For example, `?start=ru-verb_government` or `?start=ru-verb_government-prepositions`. The language comes first. The payloads `ru` and `en` keep their meaning.
 
-The bot applies the payload only to a new chat, by the same rule as the language. It saves the groups as `topic_groups`, the same setting that `/topics` changes. The bot skips a group that the course doesn't have. The language and the groups apply independently. Without a language of the course, the chat gets its language as without a link, and the groups still apply.
+The bot applies the payload only to a new chat, by the same rule as the language. It saves the groups as `topic_groups`, the same setting that `/topics` changes. The bot skips a group that the course doesn't have. The language and the groups apply independently. Without a language of the course, the chat gets the same language as a chat from a link without a language, and the groups still apply.
 
 The greeting then shows the selected groups with the text of `/topics` ("✅ Topics: Verb government") and says how to choose other topics.
 
