@@ -5,7 +5,7 @@ from typing import Any, Final
 from aiogram.fsm.context import FSMContext
 from aiogram.types import User
 
-from wiederholen.bot.l10n import NEW_CHAT_LANGUAGE, find_language, get_language
+from wiederholen.bot.l10n import find_language, get_language
 from wiederholen.bot.onboarding import get_boarded_at
 from wiederholen.school import Course, Language
 
@@ -31,11 +31,8 @@ def get_app_language(
 
 
 def get_new_chat_language(user: User | None, course: Course) -> Language:
-    if (app_language := get_app_language(user, course.languages)) is not None:
-        return app_language
-    if NEW_CHAT_LANGUAGE in course.languages:
-        return NEW_CHAT_LANGUAGE
-    return course.default_language
+    app_language = get_app_language(user, course.languages)
+    return app_language if app_language is not None else course.default_language
 
 
 def get_language_to_offer(

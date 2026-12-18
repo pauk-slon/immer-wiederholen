@@ -43,19 +43,21 @@ def test_offers_no_language_that_the_course_doesnt_have() -> None:
 
 
 @pytest.mark.parametrize(
-    "language_code,languages,expected",
+    "language_code,languages,default_language,expected",
     [
-        ("ru", ("ru", "en"), "ru"),
-        ("de", ("ru", "en"), "en"),
-        (None, ("ru", "en"), "en"),
-        ("en", ("ru",), "ru"),
-        ("de", ("ru",), "ru"),
+        ("ru", ("ru", "en"), "en", "ru"),
+        ("de", ("ru", "en"), "en", "en"),
+        (None, ("ru", "en"), "ru", "ru"),
+        ("en", ("ru",), "ru", "ru"),
     ],
 )
-def test_a_new_chat_gets_a_language_of_the_course(
-    language_code: str | None, languages: tuple[Language, ...], expected: Language
+def test_a_new_chat_gets_the_app_language_or_the_default_one(
+    language_code: str | None,
+    languages: tuple[Language, ...],
+    default_language: Language,
+    expected: Language,
 ) -> None:
-    course = Course([], languages=languages, default_language="ru")
+    course = Course([], languages=languages, default_language=default_language)
 
     assert get_new_chat_language(_user(language_code), course) == expected
 

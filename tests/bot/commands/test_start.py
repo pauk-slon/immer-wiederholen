@@ -50,8 +50,8 @@ def _course(
         ("ru-RU-u-nu-latn", "ru"),
         ("en", "en"),
         ("en-GB", "en"),
-        ("de", "en"),
-        (None, "en"),
+        ("de", "ru"),
+        (None, "ru"),
     ],
 )
 async def test_new_chat_gets_the_language_of_the_telegram_app(

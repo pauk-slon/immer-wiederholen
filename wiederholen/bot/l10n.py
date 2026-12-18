@@ -386,9 +386,6 @@ EN: Final = Locale(
 LOCALES: Final[dict[Language, Locale]] = {"ru": RU, "en": EN}
 # Each in its own language, for the /language menu
 LANGUAGE_NAMES: Final[dict[Language, str]] = {"ru": "Русский", "en": "English"}
-# For a new chat whose Telegram app has no language of the course, if the
-# course has it
-NEW_CHAT_LANGUAGE: Final[Language] = "en"
 
 
 def format_practice_streak_line(practice_days: int, language: Language) -> str | None:

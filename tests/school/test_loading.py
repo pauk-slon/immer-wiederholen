@@ -1,4 +1,5 @@
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
@@ -843,35 +844,61 @@ class TestCourseLanguages:
         ):
             Course.load(tmp_path)
 
-    def test_an_explanation_without_a_course_language_raises(self) -> None:
-        exercise = Exercise.from_dict(
-            dict(make_exercise_data()) | {"explanation": {"ru": "warten + Akk"}}
-        )
-
-        with pytest.raises(
-            ValueError,
-            match=r"explanation has no text for the course languages \['en'\]",
+    def test_an_explanation_without_a_course_language_raises(
+        self, tmp_path: Path, tmp_yaml_file: TmpYamlFile
+    ) -> None:
+        exercise_data = dict(make_exercise_data()) | {
+            "explanation": {"ru": "warten + Akk"}
+        }
+        with (
+            pytest.raises(
+                ValueError,
+                match=r"explanation has no text for the course languages \['en'\]",
+            ),
+            tmp_yaml_file([exercise_data], filename="exercises.yaml"),
         ):
-            Course([exercise])
+            Course.load(tmp_path)
 
-    def test_a_description_without_a_course_language_raises(self) -> None:
-        exercise = make_exercise(description={"ru": "ждать"})
+    def test_a_description_without_a_course_language_raises(
+        self, tmp_path: Path, tmp_yaml_file: TmpYamlFile
+    ) -> None:
+        exercise_data = make_exercise_data(description={"ru": "ждать"})
+        with (
+            pytest.raises(ValueError, match="description has no text"),
+            tmp_yaml_file([exercise_data], filename="exercises.yaml"),
+        ):
+            Course.load(tmp_path)
 
-        with pytest.raises(ValueError, match="description has no text"):
-            Course([exercise])
+    def test_a_group_title_without_a_course_language_raises(
+        self, tmp_path: Path, tmp_yaml_file: TmpYamlFile
+    ) -> None:
+        topics = {"group": {"title": {"ru": "Группа"}, "topics": {"government": None}}}
+        with (
+            pytest.raises(ValueError, match="'group' title has no text"),
+            tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
+            tmp_yaml_file(topics, filename="topics.yaml"),
+        ):
+            Course.load(tmp_path)
 
-    def test_a_group_title_without_a_course_language_raises(self) -> None:
-        group = TopicGroup(title={"ru": "Группа"}, topics=frozenset({"government"}))
+    def test_an_instruction_without_a_course_language_raises(
+        self, tmp_path: Path, tmp_yaml_file: TmpYamlFile
+    ) -> None:
+        topics = _grouped({"government": {"instruction": {"ru": "Вставьте"}}})
+        with (
+            pytest.raises(ValueError, match="'government' instruction has no text"),
+            tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
+            tmp_yaml_file(topics, filename="topics.yaml"),
+        ):
+            Course.load(tmp_path)
 
-        with pytest.raises(ValueError, match="'group' title has no text"):
-            Course([make_exercise()], topic_groups={"group": group})
+    def test_a_narrower_view_doesnt_check_the_texts_again(self) -> None:
+        # restricted_to() makes a new Course for every request
+        course = Course([make_exercise()])
 
-    def test_an_instruction_without_a_course_language_raises(self) -> None:
-        with pytest.raises(ValueError, match="'government' instruction has no text"):
-            Course(
-                [make_exercise()],
-                topic_instructions={"government": {"ru": "Вставьте"}},
-            )
+        with patch.object(Course, "_check_texts") as check_texts:
+            course.restricted_to(["government"])
+
+        check_texts.assert_not_called()
 
     def test_an_instruction_in_an_unknown_language_raises(
         self, tmp_path: Path, tmp_yaml_file: TmpYamlFile

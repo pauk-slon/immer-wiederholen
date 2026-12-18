@@ -46,7 +46,8 @@ _COOKIE_MAX_AGE_SECONDS: Final = 60 * 60 * 24 * 365  # a year — this is the wh
 @dataclass
 class NextExerciseRequest:
     topics: list[str]
-    language: Language = "ru"
+    # None for the default language of the course
+    language: Language | None = None
 
 
 @dataclass
@@ -73,7 +74,8 @@ class ExerciseDTO:
 @dataclass
 class CheckAnswerRequest:
     answer: str
-    language: Language = "ru"
+    # None for the default language of the course
+    language: Language | None = None
     # Same topics the widget's own /api/exercise/next call for this exercise
     # used — WebSessionStore's "shown exercise" is scoped by (student_id,
     # topics), not just student_id, so this identifies *which* of a
@@ -93,7 +95,8 @@ class CheckAnswerResponse:
 
 @dataclass
 class RecallRequest:
-    language: Language = "ru"
+    # None for the default language of the course
+    language: Language | None = None
     # See CheckAnswerRequest.topics's own comment.
     topics: list[str] = field(default_factory=list)
 
@@ -217,12 +220,15 @@ async def telegram_login_callback(request: Request, state: State) -> Response:
     return response
 
 
-def _check_language(language: Language, course: Course) -> None:
+def _resolve_language(language: Language | None, course: Course) -> Language:
     # The model checks only that it's a language of the bot
+    if language is None:
+        return course.default_language
     if language not in course.languages:
         raise HTTPException(
             status_code=400, detail=f"the course has no language {language!r}"
         )
+    return language
 
 
 def _to_exercise_dto(
@@ -254,7 +260,7 @@ async def next_exercise(
     data: JSONBody[NextExerciseRequest], request: Request, state: State
 ) -> Response[ExerciseDTO | None]:
     course: Course = state["course"]
-    _check_language(data.language, course)
+    language = _resolve_language(data.language, course)
     student_record_book: StudentRecordBook = state["student_record_book"]
     session_store: WebSessionStore = state["session_store"]
     student_id, is_new = await _student_id_from_request(
@@ -278,7 +284,7 @@ async def next_exercise(
     if exercise is not None:
         await session_store.set_shown_exercise(student_id, data.topics, exercise)
         await session_store.set_lesson(student_id, data.topics, lesson)
-        body = _to_exercise_dto(exercise, course, data.language)
+        body = _to_exercise_dto(exercise, course, language)
 
     response = Response(body)
     if is_new:
@@ -291,7 +297,7 @@ async def check_answer(
     data: JSONBody[CheckAnswerRequest], request: Request, state: State
 ) -> Response[CheckAnswerResponse]:
     course: Course = state["course"]
-    _check_language(data.language, course)
+    language = _resolve_language(data.language, course)
     student_record_book: StudentRecordBook = state["student_record_book"]
     session_store: WebSessionStore = state["session_store"]
     # No is_new/cookie handling here, unlike next_exercise: a successful
@@ -322,7 +328,7 @@ async def check_answer(
             correct=mark.is_correct,
             recall=mark.recall.value,
             answer=course.shown_answer_text(shown_exercise),
-            explanation=shown_exercise.explanation[data.language],
+            explanation=shown_exercise.explanation[language],
         )
     )
 
@@ -332,7 +338,7 @@ async def request_recall(
     data: JSONBody[RecallRequest], request: Request, state: State
 ) -> Response[RecallDTO]:
     course: Course = state["course"]
-    _check_language(data.language, course)
+    language = _resolve_language(data.language, course)
     student_record_book: StudentRecordBook = state["student_record_book"]
     session_store: WebSessionStore = state["session_store"]
     student_id, _ = await _student_id_from_request(
@@ -362,7 +368,7 @@ async def request_recall(
     return Response(
         RecallDTO(
             question=recall.question,
-            hint=recall.hint.get(data.language) if recall.hint else None,
+            hint=recall.hint.get(language) if recall.hint else None,
         )
     )
 

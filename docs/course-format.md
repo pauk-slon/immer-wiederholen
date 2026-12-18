@@ -269,9 +269,9 @@ default_language: ru
 | Key | Meaning |
 |---|---|
 | `languages` | the languages of the bot that the course has texts for (see [Texts in the languages of the course](#texts-in-the-languages-of-the-course)), in the order of the `/language` menu. The bot has `ru` and `en` |
-| `default_language` | one of `languages`, for a learner whose language the course doesn't have |
+| `default_language` | one of `languages`, for a learner whose language the course doesn't have. Choose the language that most learners read, usually English |
 
-`/language` offers only the languages of the course, and the web app answers a request in another language with an error. The bot shows the default language to an older chat that never stored a language, and to a chat with a stored language that the course doesn't have. A new chat gets the app language or English first (see [The language of a new chat](bot.md#the-language-of-a-new-chat)).
+`/language` offers only the languages of the course, and the web app answers a request in another language with an error. The bot shows the default language whenever the language of a learner isn't clear. A new chat gets it if the course doesn't have the language of the learner's Telegram app (see [The language of a new chat](bot.md#the-language-of-a-new-chat)). An older chat that never stored a language gets it, and so does a chat with a stored language that the course doesn't have. The bot also sets its Telegram profile in this language for every other app language. The web app uses it for a request without a language.
 
 If you remove a language from `languages`, the chats with this language keep it stored. These learners see the default language. If you add the language again, they get it back (see [The /language setting](bot.md#the-language-setting)).
 
@@ -296,7 +296,7 @@ greeting:
   en: Hi! I'll give you short German grammar lessons. …
 ```
 
-The bot applies `info` to its Telegram profile on every start. It uses only the keys for the languages of the course. If the file is missing, the bot doesn't change its profile.
+The bot applies `info` to its Telegram profile on every start, for each language of the course. If the file or `info` is missing, the bot doesn't change its profile. The bot doesn't start if `info` doesn't have a key for each language of the course or has a key that isn't a language of the bot.
 
 `greeting` is the reply to `/start`, in each language of the course. Without it, the bot uses a short greeting of its own. The bot doesn't know the subject of the course, so its own greeting doesn't name it. The bot doesn't start if `greeting` doesn't have a key for each language of the course, has a key that isn't a language of the bot, or has an empty text.
 

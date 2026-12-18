@@ -31,7 +31,7 @@ async def main() -> None:
     feature_flags = load_feature_flags()
     anthropic_client = load_anthropic_client()
     check_lesson_recall_config(feature_flags, anthropic_client, course)
-    bot_info_by_language = load_bot_info()
+    bot_info_by_language = load_bot_info(course.languages)
     greeting = load_greeting(course.languages)
     cue_store = load_cue_store()
     dispatcher.fsm.storage = storage

@@ -901,3 +901,20 @@ async def test_a_language_beyond_the_course_is_a_client_error(
         response = await client.post(path, json=body | {"language": "ru"})
 
     assert response.status_code == 400
+
+
+async def test_a_request_without_a_language_gets_the_default_language(
+    web_app_factory: WebAppFactory,
+) -> None:
+    exercise = make_exercise(word="warten", answer="auf")
+    app = web_app_factory(
+        Course([exercise], languages=("ru", "en"), default_language="en")
+    )
+
+    async with AsyncTestClient(app=app, base_url="https://testserver.local") as client:
+        await client.post("/api/exercise/next", json={"topics": ["government"]})
+        response = await client.post(
+            "/api/exercise/check", json={"answer": "auf", "topics": ["government"]}
+        )
+
+    assert response.json()["explanation"] == exercise.explanation["en"]

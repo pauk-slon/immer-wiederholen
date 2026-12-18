@@ -236,7 +236,7 @@ async def test_sets_name_for_all_languages(
     # None is the default, for an app in any other language
     assert name_calls == {
         **{lc: p["name"] for lc, p in bot_info_data.items()},
-        None: bot_info_data["en"]["name"],
+        None: bot_info_data["ru"]["name"],
     }
 
 
@@ -258,7 +258,7 @@ async def test_sets_description_for_all_languages(
     }
     assert description_calls == {
         **{lc: p["description"] for lc, p in bot_info_data.items()},
-        None: bot_info_data["en"]["description"],
+        None: bot_info_data["ru"]["description"],
     }
 
 
@@ -280,7 +280,7 @@ async def test_sets_short_description_for_all_languages(
     }
     assert short_description_calls == {
         **{lc: p["short_description"] for lc, p in bot_info_data.items()},
-        None: bot_info_data["en"]["short_description"],
+        None: bot_info_data["ru"]["short_description"],
     }
 
 
@@ -297,6 +297,43 @@ async def test_starts_polling_with_the_greeting_of_the_course(
 
     _args, kwargs = mock_polling.call_args
     assert kwargs["greeting"] == greeting
+
+
+@pytest.mark.parametrize(
+    "info",
+    [{"ru": {"name": "Бот", "description": "О", "short_description": "К"}}, "Бот"],
+)
+async def test_bot_info_without_every_language_fails_the_start(
+    mock_main_io: MockMainIO, tmp_yaml_file: TmpYamlFile, info: object
+) -> None:
+    with (
+        tmp_yaml_file({"info": info}, filename="bot.yaml"),
+        mock_main_io() as (_mock_request, mock_polling),
+        pytest.raises(ValueError, match="info must have keys"),
+    ):
+        await main()
+
+    mock_polling.assert_not_called()
+
+
+async def test_the_default_profile_is_in_the_default_language_of_the_course(
+    mock_main_io: MockMainIO, tmp_yaml_file: TmpYamlFile
+) -> None:
+    with (
+        tmp_yaml_file(
+            {"languages": ["ru", "en"], "default_language": "en"},
+            filename="course.yaml",
+        ),
+        mock_main_io() as (mock_request, _mock_polling),
+    ):
+        await main()
+
+    commands = {
+        call.args[1].language_code: call.args[1].commands
+        for call in mock_request.call_args_list
+        if isinstance(call.args[1], SetMyCommands)
+    }
+    assert commands[None] == commands["en"]
 
 
 @pytest.mark.parametrize(
@@ -356,7 +393,8 @@ async def test_sets_commands_for_all_languages(mock_main_io: MockMainIO) -> None
         if isinstance(call.args[1], SetMyCommands)
     }
     assert commands.keys() == {"ru", "en", None}
-    assert commands[None] == commands["en"]
+    # None is the default, in the default language of the course
+    assert commands[None] == commands["ru"]
 
 
 async def test_sets_commands_only_for_the_languages_of_the_course(

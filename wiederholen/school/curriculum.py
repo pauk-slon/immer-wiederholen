@@ -397,6 +397,10 @@ class Course:
                 f"default_language {self.default_language!r} must be one of "
                 f"languages {self.languages}"
             )
+
+    def _check_texts(self) -> None:
+        # Only at loading, because restricted_to() makes a new Course for
+        # every request
         for exercise in self.exercises:
             name = f"exercise {exercise.question!r}"
             _check_course_language_keys(
@@ -541,7 +545,7 @@ class Course:
                     f"cue is set for {exercise.question!r}, but its topic "
                     f"{exercise.topic!r} has no cue_generation"
                 )
-        return cls(
+        course = cls(
             exercises,
             **topics_config,
             lesson_recall_guide=cls._load_lesson_recall_guide(
@@ -549,6 +553,8 @@ class Course:
             ),
             **cls._load_languages(path / "course.yaml"),
         )
+        course._check_texts()
+        return course
 
     def restricted_to(self, topics: Iterable[Topic]) -> Self:
         # A narrower view of this course, e.g. for a web widget embedded on

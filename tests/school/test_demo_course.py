@@ -60,7 +60,7 @@ def test_demo_lesson_recall_guide_names_every_topic(demo_course: Course) -> None
 
 def test_demo_course_has_bot_info(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("COURSE_PATH", str(DEMO_PATH))
-    bot_info = load_bot_info()
+    bot_info = load_bot_info(("ru", "en"))
     assert bot_info is not None
     assert set(bot_info) == {"ru", "en"}
 

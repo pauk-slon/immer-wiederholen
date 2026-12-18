@@ -108,13 +108,32 @@ def _load_bot_yaml() -> dict | None:
         return yaml.safe_load(f) or {}
 
 
-def load_bot_info() -> dict[Language, BotInfo] | None:
+def _check_language_keys(
+    name: str, texts: object, languages: Sequence[Language]
+) -> None:
+    # languages are the course's. A key of another language of the bot is
+    # allowed, as in the texts of the course
+    if (
+        not isinstance(texts, dict)
+        or not set(texts).issubset(LANGUAGES)
+        or not set(languages).issubset(texts)
+    ):
+        raise ValueError(
+            f"bot.yaml {name} must have keys {list(languages)} and no keys "
+            f"beyond {LANGUAGES}, got {texts!r}"
+        )
+
+
+def load_bot_info(languages: Sequence[Language]) -> dict[Language, BotInfo] | None:
     # Optional, same as topics.yaml: if bot.yaml's absent, main() just
     # leaves whatever name/description Telegram already has on file.
     data = _load_bot_yaml()
     if data is None:
         return None
-    info = data.get("info") or {}
+    info = data.get("info")
+    if info is None:
+        return {}
+    _check_language_keys("info", info, languages)
     return {
         language: BotInfo(
             name=entry["name"],
@@ -131,15 +150,7 @@ def load_greeting(languages: Sequence[Language]) -> dict[Language, str] | None:
     greeting = (_load_bot_yaml() or {}).get("greeting")
     if greeting is None:
         return None
-    if (
-        not isinstance(greeting, dict)
-        or not set(greeting).issubset(LANGUAGES)
-        or not set(languages).issubset(greeting)
-    ):
-        raise ValueError(
-            f"bot.yaml greeting must have keys {list(languages)} and no keys "
-            f"beyond {LANGUAGES}, got {greeting!r}"
-        )
+    _check_language_keys("greeting", greeting, languages)
     for language, text in greeting.items():
         if not isinstance(text, str) or not text.strip():
             raise ValueError(f"bot.yaml greeting.{language} must be a non-empty text")
