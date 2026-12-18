@@ -68,8 +68,7 @@ The date is the day of the decision.
 | [0010](0010-reminders-as-a-separate-process.md) | Reminders run as a separate process | 2026-07-19 | Accepted |
 | [0011](0011-remind-after-the-last-session.md) | Reminders count from the last session | 2026-10-15 | Amended by [0025](0025-second-reminder-for-a-streak.md) |
 | [0025](0025-second-reminder-for-a-streak.md) | A streak of 2 days or more gets a second reminder | 2026-10-31 | Amended by [0027](0027-streaks-count-finished-lessons.md) |
-| [0029](0029-start-payload-selects-topic-groups.md) | A /start payload can also select the topic groups of a new chat | 2026-11-15 | Amended by [0038](0038-start-payload-groups-apply-without-language.md) |
-| [0038](0038-start-payload-groups-apply-without-language.md) | The groups of a /start payload apply without a language of the course | 2026-12-18 | Accepted |
+| [0029](0029-start-payload-selects-topic-groups.md) | A /start payload can also select the topic groups of a new chat | 2026-11-15 | Accepted |
 
 ### Web frontend
 
