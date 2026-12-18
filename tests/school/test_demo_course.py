@@ -5,7 +5,6 @@ import yaml
 
 from wiederholen.bot.bootstrap import load_bot_info, load_greeting
 from wiederholen.school.curriculum import Course
-from wiederholen.school.i18n import LANGUAGE_ORDER
 
 DEMO_PATH = Path(__file__).parents[2] / "demo"
 
@@ -68,4 +67,4 @@ def test_demo_course_has_bot_info(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_demo_course_has_a_greeting(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("COURSE_PATH", str(DEMO_PATH))
-    assert load_greeting(LANGUAGE_ORDER) is not None
+    assert load_greeting(("ru", "en")) is not None

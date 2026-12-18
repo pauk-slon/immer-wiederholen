@@ -9,7 +9,7 @@ from typing import Final, Literal, Self, TypedDict
 
 import yaml
 
-from wiederholen.school.i18n import LANGUAGE_ORDER, LANGUAGES, Language
+from wiederholen.school.i18n import LANGUAGES, Language
 
 type Topic = str
 
@@ -379,9 +379,9 @@ class Course:
     # The languages of the interface that the course has texts for, from
     # course.yaml, in the order of the /language menu. The defaults are only
     # for a course built in code
-    languages: tuple[Language, ...] = field(default=LANGUAGE_ORDER, kw_only=True)
+    languages: tuple[Language, ...] = field(default=("ru", "en"), kw_only=True)
     # One of languages, for a learner whose language the course doesn't have
-    default_language: Language = field(default=LANGUAGE_ORDER[0], kw_only=True)
+    default_language: Language = field(default="ru", kw_only=True)
 
     def __post_init__(self) -> None:
         if not self.languages:

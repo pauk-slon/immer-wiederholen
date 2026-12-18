@@ -8,7 +8,7 @@ from wiederholen.bot.language_settings import (
     get_language_to_offer,
     get_new_chat_language,
 )
-from wiederholen.school import LANGUAGE_ORDER, Course, Language
+from wiederholen.school import Course, Language
 
 
 def _user(language_code: str | None) -> User:
@@ -30,13 +30,12 @@ def test_offers_the_app_language_when_it_differs(
     language_code: str | None, language: Language, expected: Language | None
 ) -> None:
     assert (
-        get_language_to_offer(_user(language_code), language, LANGUAGE_ORDER)
-        == expected
+        get_language_to_offer(_user(language_code), language, ("ru", "en")) == expected
     )
 
 
 def test_offers_nothing_without_a_user() -> None:
-    assert get_language_to_offer(None, "en", LANGUAGE_ORDER) is None
+    assert get_language_to_offer(None, "en", ("ru", "en")) is None
 
 
 def test_offers_no_language_that_the_course_doesnt_have() -> None:

@@ -18,7 +18,7 @@ from wiederholen.school.curriculum import (
     fold_case,
     shuffle_word_bank,
 )
-from wiederholen.school.i18n import LANGUAGE_ORDER, LANGUAGES, Language
+from wiederholen.school.i18n import LANGUAGES, Language
 from wiederholen.school.student_identity_store import (
     AuthProvider,
     IdentityAlreadyLinkedError,
@@ -45,7 +45,6 @@ from wiederholen.school.tutoring import (
 
 __all__ = [
     "LANGUAGES",
-    "LANGUAGE_ORDER",
     "AIGenerationError",
     "AuthProvider",
     "CachedCueStore",

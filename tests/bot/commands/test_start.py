@@ -18,12 +18,12 @@ from tests.plugins.curriculum import make_exercise
 from wiederholen.bot.commands.start import OFFERED_LANGUAGE_PREFIX
 from wiederholen.bot.commands.wiederholen import NEXT_EXERCISE, UserState
 from wiederholen.bot.l10n import EN, LOCALES, RU
-from wiederholen.school import LANGUAGE_ORDER, Course, Language
+from wiederholen.school import Course, Language
 from wiederholen.school.curriculum import TopicGroup
 
 
 def _course(
-    languages: tuple[Language, ...] = LANGUAGE_ORDER,
+    languages: tuple[Language, ...] = ("ru", "en"),
     default_language: Language = "ru",
 ) -> Course:
     return Course(
