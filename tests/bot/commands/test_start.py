@@ -301,11 +301,33 @@ async def test_deep_link_payload_with_only_unknown_groups_gives_usual_start(
     assert "topic_groups" not in data
 
 
-async def test_deep_link_payload_without_language_gives_usual_start(
+# The course has no en, a language of the bot, and de isn't a language of
+# the bot at all
+@pytest.mark.parametrize("payload", ["cases", "en-cases", "de-cases"])
+async def test_deep_link_payload_without_language_of_the_course_selects_groups(
+    state: FSMContext,
+    feed_message: FeedMessage,
+    payload: str,
+) -> None:
+    requests = await feed_message(
+        f"/start {payload}", course=_course(languages=("ru",)), language_code="ru"
+    )
+
+    assert requests[0].text == (
+        f"{RU.start}\n\n✅ Темы: Падежи\n{RU.topics_change_hint}"
+    )
+    data = await state.get_data()
+    assert data["language"] == "ru"
+    assert data["topic_groups"] == ["cases"]
+
+
+async def test_deep_link_payload_without_language_or_groups_gives_usual_start(
     state: FSMContext,
     feed_message: FeedMessage,
 ) -> None:
-    requests = await feed_message("/start cases", course=_course(), language_code="ru")
+    requests = await feed_message(
+        "/start whatever", course=_course(), language_code="ru"
+    )
 
     assert requests[0].text == RU.start
     data = await state.get_data()
@@ -392,7 +414,7 @@ async def test_link_without_a_known_language_gets_the_language_of_the_app(
     state: FSMContext,
     feed_message: FeedMessage,
 ) -> None:
-    requests = await feed_message("/start cases", course=_course(), language_code="en")
+    requests = await feed_message("/start de", course=_course(), language_code="en")
 
     assert requests[0].text == EN.start
     assert (await state.get_data())["language"] == "en"

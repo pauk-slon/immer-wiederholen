@@ -1,6 +1,6 @@
 # 0029. A /start payload can also select the topic groups of a new chat
 
-**Status:** Accepted, 2026-11-15 ([#346](https://github.com/pauk-slon/immer-wiederholen/pull/346)). The feature is discussed in [#345](https://github.com/pauk-slon/immer-wiederholen/issues/345).
+**Status:** Accepted, 2026-11-15 ([#346](https://github.com/pauk-slon/immer-wiederholen/pull/346)). The feature is discussed in [#345](https://github.com/pauk-slon/immer-wiederholen/issues/345). Amended by [0038](0038-start-payload-groups-apply-without-language.md).
 
 ## Context
 
