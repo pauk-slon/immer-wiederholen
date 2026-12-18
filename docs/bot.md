@@ -21,7 +21,7 @@ Each command has its own module under [`wiederholen/bot/commands/`](https://gith
 
 `fallback` has no command either. It replies to a message that no other handler takes (see [Other messages](#other-messages)).
 
-[`l10n.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/l10n.py) has the bot's texts in both languages.
+[`l10n.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/l10n.py) has the bot's texts in each language of the bot.
 
 ### Other messages
 
