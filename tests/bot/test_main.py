@@ -363,7 +363,9 @@ async def test_sets_commands_only_for_the_languages_of_the_course(
     mock_main_io: MockMainIO, tmp_yaml_file: TmpYamlFile
 ) -> None:
     with (
-        tmp_yaml_file({"languages": ["ru"]}, filename="course.yaml"),
+        tmp_yaml_file(
+            {"languages": ["ru"], "default_language": "ru"}, filename="course.yaml"
+        ),
         mock_main_io() as (mock_request, _mock_polling),
     ):
         await main()
@@ -381,7 +383,9 @@ async def test_a_greeting_needs_only_the_languages_of_the_course(
     mock_main_io: MockMainIO, tmp_yaml_file: TmpYamlFile
 ) -> None:
     with (
-        tmp_yaml_file({"languages": ["ru"]}, filename="course.yaml"),
+        tmp_yaml_file(
+            {"languages": ["ru"], "default_language": "ru"}, filename="course.yaml"
+        ),
         tmp_yaml_file({"greeting": {"ru": "Привет!"}}, filename="bot.yaml"),
         mock_main_io() as (_mock_request, mock_polling),
     ):

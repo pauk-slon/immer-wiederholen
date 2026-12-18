@@ -84,7 +84,7 @@ def describe_selected_groups(
 async def command_topics(message: Message, state: FSMContext, course: Course) -> None:
     await clear_stale_buttons(message.bot, message.chat.id, state)
     data = await state.get_data()
-    language = get_language(data, course.languages)
+    language = get_language(data, course)
     locale = LOCALES[language]
     if not course.topic_groups:
         await message.answer(locale.topics_unavailable)
@@ -105,7 +105,7 @@ async def handle_toggle_topic_group(
     assert callback.data is not None
     group_id = callback.data.removeprefix(TOGGLE_TOPIC_GROUP_PREFIX)
     data = await state.get_data()
-    language = get_language(data, course.languages)
+    language = get_language(data, course)
     if group_id not in course.topic_groups:
         await callback.answer()
         return
@@ -133,7 +133,7 @@ async def handle_select_all_topic_groups(
     callback: CallbackQuery, state: FSMContext, course: Course
 ) -> None:
     data = await state.get_data()
-    language = get_language(data, course.languages)
+    language = get_language(data, course)
     # Telegram refuses an edit that changes nothing
     if not get_selected_groups(data, course):
         await callback.answer()
@@ -153,7 +153,7 @@ async def handle_topics_done(
     callback: CallbackQuery, state: FSMContext, course: Course
 ) -> None:
     data = await state.get_data()
-    language = get_language(data, course.languages)
+    language = get_language(data, course)
     locale = LOCALES[language]
     selected = get_selected_groups(data, course)
     summary = (

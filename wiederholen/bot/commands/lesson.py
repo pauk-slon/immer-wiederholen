@@ -44,7 +44,7 @@ def _make_lesson_size_buttons(
 async def command_lesson(message: Message, state: FSMContext, course: Course) -> None:
     await clear_stale_buttons(message.bot, message.chat.id, state)
     data = await state.get_data()
-    language = get_language(data, course.languages)
+    language = get_language(data, course)
     sent = await message.answer(
         LOCALES[language].lesson_size_prompt,
         reply_markup=_make_lesson_size_buttons(get_lesson_size(data), language),
@@ -61,7 +61,7 @@ async def handle_set_lesson_size(
         lesson_size=int(callback.data.removeprefix(SET_LESSON_SIZE_PREFIX))
     )
     data = await state.get_data()
-    language = get_language(data, course.languages)
+    language = get_language(data, course)
     locale = LOCALES[language]
     # Read back so that a stale or forged value is reported as the size
     # that the bot actually uses

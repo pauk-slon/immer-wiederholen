@@ -94,4 +94,4 @@ async def _record_language(span: trace.Span, state: FSMContext, course: Course) 
     except RedisError:
         # The update was already handled, so the trace must not fail it
         return
-    span.set_attribute("telegram.language", get_language(state_data, course.languages))
+    span.set_attribute("telegram.language", get_language(state_data, course))

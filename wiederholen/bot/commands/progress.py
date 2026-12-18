@@ -24,7 +24,7 @@ async def command_progress(
 ) -> None:
     await clear_stale_buttons(message.bot, message.chat.id, state)
     data = await state.get_data()
-    language = get_language(data, course.languages)
+    language = get_language(data, course)
     locale = LOCALES[language]
     # progress() and streak() are read-only (see wiederholen.school.tutoring.session) —
     # open() detects that nothing changed and skips the write on its own.

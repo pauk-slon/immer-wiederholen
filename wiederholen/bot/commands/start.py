@@ -108,11 +108,11 @@ async def command_start(
     parsed = None if data else _parse_payload(command.args, course)
     offered = None
     if data:
-        language, groups = get_language(data, course.languages), []
+        language, groups = get_language(data, course), []
     else:
         link_language, groups = parsed or (None, [])
         if link_language is None:
-            language = get_new_chat_language(message.from_user, course.languages)
+            language = get_new_chat_language(message.from_user, course)
         else:
             language = link_language
             span.set_attribute("telegram.start.language", language)

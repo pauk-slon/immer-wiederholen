@@ -7,7 +7,7 @@ from aiogram.types import User
 
 from wiederholen.bot.l10n import NEW_CHAT_LANGUAGE, find_language, get_language
 from wiederholen.bot.onboarding import get_boarded_at
-from wiederholen.school import Language
+from wiederholen.school import Course, Language
 
 # True once the learner chose a language or got the delayed offer, so the
 # bot offers no other one
@@ -30,10 +30,12 @@ def get_app_language(
     return find_language((code or "").split("-")[0].lower(), languages)
 
 
-def get_new_chat_language(user: User | None, languages: Sequence[Language]) -> Language:
-    if (app_language := get_app_language(user, languages)) is not None:
+def get_new_chat_language(user: User | None, course: Course) -> Language:
+    if (app_language := get_app_language(user, course.languages)) is not None:
         return app_language
-    return NEW_CHAT_LANGUAGE if NEW_CHAT_LANGUAGE in languages else languages[0]
+    if NEW_CHAT_LANGUAGE in course.languages:
+        return NEW_CHAT_LANGUAGE
+    return course.default_language
 
 
 def get_language_to_offer(
@@ -47,7 +49,7 @@ def get_delayed_language_offer(
     state_data: dict[str, Any],
     user: User | None,
     now: datetime,
-    languages: Sequence[Language],
+    course: Course,
 ) -> Language | None:
     # An older chat has no boarded_at and gets no offer
     boarded_at = get_boarded_at(state_data)
@@ -57,4 +59,6 @@ def get_delayed_language_offer(
         or state_data.get(LANGUAGE_SETTLED)
     ):
         return None
-    return get_language_to_offer(user, get_language(state_data, languages), languages)
+    return get_language_to_offer(
+        user, get_language(state_data, course), course.languages
+    )

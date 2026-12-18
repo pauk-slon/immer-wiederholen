@@ -37,7 +37,7 @@ async def reply_to_an_unexpected_message(
 ) -> None:
     trace.get_current_span().set_attribute("telegram.fallback", True)
     await clear_stale_buttons(message.bot, message.chat.id, state)
-    locale = LOCALES[get_language(await state.get_data(), course.languages)]
+    locale = LOCALES[get_language(await state.get_data(), course)]
     sent = await message.answer(
         locale.unexpected_message, reply_markup=make_next_button(locale.btn_continue)
     )

@@ -62,7 +62,7 @@ async def command_reminders(
 ) -> None:
     await clear_stale_buttons(message.bot, message.chat.id, state)
     data = await state.get_data()
-    locale = LOCALES[get_language(data, course.languages)]
+    locale = LOCALES[get_language(data, course)]
     sent = await message.answer(
         locale.reminders_prompt,
         reply_markup=_make_reminder_buttons(get_remind_after_hours(data), locale),
@@ -79,7 +79,7 @@ async def handle_set_remind_after(
         remind_after_hours=int(callback.data.removeprefix(SET_REMIND_AFTER_PREFIX))
     )
     data = await state.get_data()
-    locale = LOCALES[get_language(data, course.languages)]
+    locale = LOCALES[get_language(data, course)]
     # Read back through get_remind_after_hours() so a stale or forged
     # callback value is reported as whatever the setting actually resolves to.
     hours = get_remind_after_hours(data)
@@ -104,7 +104,7 @@ async def handle_snooze_reminder(
     student_record_book: StudentRecordBook,
     student_identity_store: StudentIdentityStore,
 ) -> None:
-    locale = LOCALES[get_language(await state.get_data(), course.languages)]
+    locale = LOCALES[get_language(await state.get_data(), course)]
     student_id = await student_identity_store.resolve_or_create_student_id(
         "telegram", str(callback.from_user.id)
     )

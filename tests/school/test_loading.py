@@ -5,7 +5,6 @@ import pytest
 from tests.conftest import TmpYamlFile
 from tests.plugins.curriculum import make_exercise, make_exercise_data
 from wiederholen.school.curriculum import Course, Exercise, TopicGroup
-from wiederholen.school.i18n import LANGUAGE_ORDER
 
 
 class TestExerciseValidation:
@@ -739,35 +738,51 @@ class TestLessonRecallGuideLoading:
 
 
 class TestCourseLanguages:
-    def test_a_course_without_course_yaml_has_every_language(
+    def test_a_course_without_course_yaml_raises(
         self, tmp_path: Path, tmp_yaml_file: TmpYamlFile
     ) -> None:
-        with tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"):
-            course = Course.load(tmp_path)
+        (tmp_path / "course.yaml").unlink()
+        with (
+            pytest.raises(FileNotFoundError),
+            tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
+        ):
+            Course.load(tmp_path)
 
-        assert course.languages == LANGUAGE_ORDER
+    @pytest.mark.parametrize("key", ["languages", "default_language"])
+    def test_course_yaml_without_a_key_raises(
+        self, tmp_path: Path, tmp_yaml_file: TmpYamlFile, key: str
+    ) -> None:
+        config = {"languages": ["ru"], "default_language": "ru"}
+        del config[key]
+        with (
+            pytest.raises(ValueError, match=f"course.yaml must set {key}"),
+            tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
+            tmp_yaml_file(config, filename="course.yaml"),
+        ):
+            Course.load(tmp_path)
 
-    def test_course_yaml_without_languages_has_every_language(
+    def test_course_yaml_sets_the_languages_in_order_and_the_default(
         self, tmp_path: Path, tmp_yaml_file: TmpYamlFile
     ) -> None:
+        config = {"languages": ["en", "ru"], "default_language": "ru"}
         with (
             tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
-            tmp_yaml_file({}, filename="course.yaml"),
+            tmp_yaml_file(config, filename="course.yaml"),
         ):
             course = Course.load(tmp_path)
 
-        assert course.languages == LANGUAGE_ORDER
+        assert (course.languages, course.default_language) == (("en", "ru"), "ru")
 
-    def test_course_yaml_sets_the_languages_in_order(
+    def test_a_default_language_beyond_the_course_raises(
         self, tmp_path: Path, tmp_yaml_file: TmpYamlFile
     ) -> None:
+        config = {"languages": ["ru"], "default_language": "en"}
         with (
+            pytest.raises(ValueError, match="default_language 'en' must be one of"),
             tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
-            tmp_yaml_file({"languages": ["en", "ru"]}, filename="course.yaml"),
+            tmp_yaml_file(config, filename="course.yaml"),
         ):
-            course = Course.load(tmp_path)
-
-        assert course.languages == ("en", "ru")
+            Course.load(tmp_path)
 
     def test_a_course_of_one_language_needs_no_other_texts(
         self, tmp_path: Path, tmp_yaml_file: TmpYamlFile
@@ -781,10 +796,11 @@ class TestCourseLanguages:
                 "topics": {"government": {"instruction": {"ru": "Вставьте"}}},
             }
         }
+        config = {"languages": ["ru"], "default_language": "ru"}
         with (
             tmp_yaml_file([exercise_data], filename="exercises.yaml"),
             tmp_yaml_file(topics, filename="topics.yaml"),
-            tmp_yaml_file({"languages": ["ru"]}, filename="course.yaml"),
+            tmp_yaml_file(config, filename="course.yaml"),
         ):
             course = Course.load(tmp_path)
 
@@ -793,9 +809,10 @@ class TestCourseLanguages:
     def test_a_text_in_a_language_beyond_the_course_is_allowed(
         self, tmp_path: Path, tmp_yaml_file: TmpYamlFile
     ) -> None:
+        config = {"languages": ["ru"], "default_language": "ru"}
         with (
             tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
-            tmp_yaml_file({"languages": ["ru"]}, filename="course.yaml"),
+            tmp_yaml_file(config, filename="course.yaml"),
         ):
             course = Course.load(tmp_path)
 
@@ -818,10 +835,11 @@ class TestCourseLanguages:
         languages: object,
         message: str,
     ) -> None:
+        config = {"languages": languages, "default_language": "ru"}
         with (
             pytest.raises(ValueError, match=message),
             tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
-            tmp_yaml_file({"languages": languages}, filename="course.yaml"),
+            tmp_yaml_file(config, filename="course.yaml"),
         ):
             Course.load(tmp_path)
 

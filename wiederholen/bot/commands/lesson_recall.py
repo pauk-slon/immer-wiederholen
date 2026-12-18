@@ -331,7 +331,7 @@ async def _start(
     data = await state.get_data()
     finished_lesson = data.get("finished_lesson")
     assert finished_lesson is not None
-    language = get_language(data, course.languages)
+    language = get_language(data, course)
     locale = LOCALES[language]
     exercises = _lesson_exercises(course, finished_lesson)
     if not exercises:
@@ -408,9 +408,7 @@ async def handle_start(
     current_state = await state.get_state()
     # A second tap on the same button, before the first one removed it
     if current_state == LessonRecallState.generating.state and not _wait_is_lost(data):
-        await callback.answer(
-            LOCALES[get_language(data, course.languages)].lesson_recall_wait
-        )
+        await callback.answer(LOCALES[get_language(data, course)].lesson_recall_wait)
         return
     if current_state in _STARTED_STATES:
         await callback.answer()
@@ -746,7 +744,7 @@ async def handle_while_waiting(
     is_generating = await state.get_state() == LessonRecallState.generating.state
     # There is no lesson recall yet to take the language from
     locale = (
-        LOCALES[get_language(data, course.languages)]
+        LOCALES[get_language(data, course)]
         if is_generating
         else _lesson_recall_locale(data)
     )

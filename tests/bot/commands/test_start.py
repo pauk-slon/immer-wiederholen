@@ -22,10 +22,14 @@ from wiederholen.school import LANGUAGE_ORDER, Course, Language
 from wiederholen.school.curriculum import TopicGroup
 
 
-def _course(languages: tuple[Language, ...] = LANGUAGE_ORDER) -> Course:
+def _course(
+    languages: tuple[Language, ...] = LANGUAGE_ORDER,
+    default_language: Language = "ru",
+) -> Course:
     return Course(
         [],
         languages=languages,
+        default_language=default_language,
         topic_groups={
             "verb_forms": TopicGroup(
                 title={"ru": "Формы глаголов", "en": "Verb forms"},
@@ -632,7 +636,7 @@ async def test_no_offer_of_an_app_language_beyond_the_course(
     feed_message: FeedMessage,
 ) -> None:
     requests = await feed_message(
-        "/start en", course=_course(("en",)), language_code="ru"
+        "/start en", course=_course(("en",), "en"), language_code="ru"
     )
 
     assert requests[0].text == EN.start
@@ -644,7 +648,7 @@ async def test_offer_of_a_language_beyond_the_course_changes_nothing(
     await state.update_data(language="en")
 
     requests = await feed_callback_query(
-        f"{OFFERED_LANGUAGE_PREFIX}ru", course=_course(("en",))
+        f"{OFFERED_LANGUAGE_PREFIX}ru", course=_course(("en",), "en")
     )
 
     assert not any(isinstance(r, EditMessageText) for r in requests)

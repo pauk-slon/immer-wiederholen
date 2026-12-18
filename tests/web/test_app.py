@@ -893,7 +893,9 @@ async def test_answering_the_last_exercise_finishes_the_stored_lesson(
 async def test_a_language_beyond_the_course_is_a_client_error(
     web_app_factory: WebAppFactory, path: str, body: dict
 ) -> None:
-    app = web_app_factory(Course([make_exercise()], languages=("en",)))
+    app = web_app_factory(
+        Course([make_exercise()], languages=("en",), default_language="en")
+    )
 
     async with AsyncTestClient(app=app, base_url="https://testserver.local") as client:
         response = await client.post(path, json=body | {"language": "ru"})

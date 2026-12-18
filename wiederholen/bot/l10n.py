@@ -7,7 +7,7 @@ from typing import Any, Final, Literal
 
 from aiogram.types import User
 
-from wiederholen.school import Language, Streak
+from wiederholen.school import Course, Language, Streak
 
 _WAIT_UNITS: Final[dict[str, tuple[str, str]]] = {
     "ru": ("мин", "ч"),
@@ -386,9 +386,6 @@ EN: Final = Locale(
 LOCALES: Final[dict[Language, Locale]] = {"ru": RU, "en": EN}
 # Each in its own language, for the /language menu
 LANGUAGE_NAMES: Final[dict[Language, str]] = {"ru": "Русский", "en": "English"}
-# For a chat without a stored language of the course, if the course has it.
-# Only older chats have no stored language at all
-DEFAULT_LANGUAGE: Final[Language] = "ru"
 # For a new chat whose Telegram app has no language of the course, if the
 # course has it
 NEW_CHAT_LANGUAGE: Final[Language] = "en"
@@ -437,9 +434,9 @@ def find_language(code: object, languages: Sequence[Language]) -> Language | Non
     return next((language for language in languages if language == code), None)
 
 
-def get_language(state: dict[str, Any], languages: Sequence[Language]) -> Language:
-    # A stored language that the course doesn't have stays stored, so the
-    # learner gets it back if the course adds it
-    if (language := find_language(state.get("language"), languages)) is not None:
-        return language
-    return DEFAULT_LANGUAGE if DEFAULT_LANGUAGE in languages else languages[0]
+def get_language(state: dict[str, Any], course: Course) -> Language:
+    # Only older chats have no stored language. A stored language that the
+    # course doesn't have stays stored, so the learner gets it back if the
+    # course adds it
+    language = find_language(state.get("language"), course.languages)
+    return language if language is not None else course.default_language

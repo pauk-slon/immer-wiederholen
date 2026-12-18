@@ -1,7 +1,7 @@
 # Format reference: docs/course-format.md
 #
-# Optional. The languages of the interface that the course has texts for,
-# from the languages of the bot. /language offers only these. The first one
-# is the last fallback for a learner whose language the course doesn't
-# have. Without this file, the course has every language of the bot.
+# The languages of the interface that the course has texts for, from the
+# languages of the bot, in the order of the /language menu
 languages: [ru, en]
+# One of languages, for a learner whose language the course doesn't have
+default_language: ru

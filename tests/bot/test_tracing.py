@@ -118,7 +118,12 @@ async def test_span_carries_the_language_the_course_shows(
         return None
 
     await middleware(
-        handler, event, {"state": state, "course": Course([], languages=("en",))}
+        handler,
+        event,
+        {
+            "state": state,
+            "course": Course([], languages=("en",), default_language="en"),
+        },
     )
 
     span = exporter.get_finished_spans()[0]

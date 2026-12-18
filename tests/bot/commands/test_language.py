@@ -176,7 +176,9 @@ async def test_the_menu_has_only_the_languages_of_the_course(
 ) -> None:
     await state.update_data(language="ru")
 
-    requests = await feed_message("/language", course=Course([], languages=("en",)))
+    requests = await feed_message(
+        "/language", course=Course([], languages=("en",), default_language="en")
+    )
 
     assert requests[0].text == EN.language_prompt
     assert _buttons(requests[0].reply_markup) == [
@@ -191,7 +193,8 @@ async def test_a_language_beyond_the_course_changes_nothing(
     await state.update_data(language="en")
 
     requests = await feed_callback_query(
-        f"{SET_LANGUAGE_PREFIX}ru", course=Course([], languages=("en",))
+        f"{SET_LANGUAGE_PREFIX}ru",
+        course=Course([], languages=("en",), default_language="en"),
     )
 
     assert await state.get_data() == {"language": "en"}

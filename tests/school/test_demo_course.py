@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+import yaml
 
 from wiederholen.bot.bootstrap import load_bot_info, load_greeting
 from wiederholen.school.curriculum import Course
@@ -34,8 +35,9 @@ def test_demo_course_uses_every_exercise_field(demo_course: Course) -> None:
 
 
 def test_demo_course_sets_its_languages() -> None:
-    # The demo doubles as the format's documentation, so it has course.yaml
-    assert (DEMO_PATH / "course.yaml").exists()
+    # The demo doubles as the format's documentation, so it has every key
+    with open(DEMO_PATH / "course.yaml") as f:
+        assert set(yaml.safe_load(f)) == {"languages", "default_language"}
 
 
 def test_demo_course_uses_every_topics_setting(demo_course: Course) -> None:

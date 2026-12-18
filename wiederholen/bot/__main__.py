@@ -38,7 +38,7 @@ async def main() -> None:
     # Only the languages of the course. language_code=None sets the default
     # for every other app language, the one /start gives such a new chat
     targets = [(code, code) for code in course.languages] + [
-        (None, get_new_chat_language(None, course.languages))
+        (None, get_new_chat_language(None, course))
     ]
     for language_code, language in targets:
         locale = LOCALES[language]

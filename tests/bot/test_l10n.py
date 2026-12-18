@@ -12,7 +12,7 @@ from wiederholen.bot.l10n import (
     format_wait,
     get_language,
 )
-from wiederholen.school import LANGUAGES, Language, Streak
+from wiederholen.school import LANGUAGES, Course, Language, Streak
 
 
 @pytest.mark.parametrize(
@@ -191,23 +191,28 @@ def test_every_language_has_a_locale_and_a_name() -> None:
 
 
 @pytest.mark.parametrize(
-    "state,languages,expected",
+    "state,languages,default_language,expected",
     [
-        ({"language": "en"}, ("ru", "en"), "en"),
-        ({}, ("en", "ru"), "ru"),
-        ({}, ("en",), "en"),
-        ({"language": "ru"}, ("en",), "en"),
-        ({"language": "de"}, ("en", "ru"), "ru"),
+        ({"language": "en"}, ("ru", "en"), "ru", "en"),
+        ({}, ("ru", "en"), "ru", "ru"),
+        ({}, ("ru", "en"), "en", "en"),
+        ({"language": "ru"}, ("en",), "en", "en"),
+        ({"language": "de"}, ("en", "ru"), "ru", "ru"),
     ],
     ids=[
         "stored",
         "never stored",
-        "never stored, without the default",
+        "never stored, another default",
         "stored, beyond the course",
         "unknown",
     ],
 )
 def test_get_language_gives_a_language_of_the_course(
-    state: dict, languages: tuple[Language, ...], expected: Language
+    state: dict,
+    languages: tuple[Language, ...],
+    default_language: Language,
+    expected: Language,
 ) -> None:
-    assert get_language(state, languages) == expected
+    course = Course([], languages=languages, default_language=default_language)
+
+    assert get_language(state, course) == expected

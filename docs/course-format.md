@@ -6,7 +6,7 @@ A course is a directory of YAML files and one optional Markdown file. The bot an
 |---|---|---|
 | `exercises.yaml` | yes | the exercises |
 | `topics.yaml` | no | topic groups, links between topics, per-topic settings |
-| `course.yaml` | no | the languages of the course |
+| `course.yaml` | yes | the languages of the course |
 | `bot.yaml` | no | the bot's Telegram name and descriptions |
 | `lesson_recall.md` | no | the guide for a lesson recall |
 
@@ -263,13 +263,19 @@ The bot shows each question of the topic with an illustration of the sentence (a
 
 ```yaml
 languages: [ru, en]
+default_language: ru
 ```
 
-`languages` is a list of languages of the bot, `ru` and `en`. The course must have its texts in each of them (see [Texts in the languages of the course](#texts-in-the-languages-of-the-course)). `/language` offers only these languages, and the web app answers a request in another language with an error. The first language of the list is the last fallback for a learner whose language the course doesn't have. The bot first tries Russian for an existing chat and English for a new chat (see [The language of a new chat](bot.md#the-language-of-a-new-chat)). Without the file, or without `languages` in it, the course has every language of the bot.
+| Key | Meaning |
+|---|---|
+| `languages` | the languages of the bot that the course has texts for (see [Texts in the languages of the course](#texts-in-the-languages-of-the-course)), in the order of the `/language` menu. The bot has `ru` and `en` |
+| `default_language` | one of `languages`, for a learner whose language the course doesn't have |
 
-If you remove a language from the list, the chats with this language keep it stored. These learners see Russian if the course has it, or else the first language of the course. If you add the language again, they get it back (see [The /language setting](bot.md#the-language-setting)).
+`/language` offers only the languages of the course, and the web app answers a request in another language with an error. The bot shows the default language to an older chat that never stored a language, and to a chat with a stored language that the course doesn't have. A new chat gets the app language or English first (see [The language of a new chat](bot.md#the-language-of-a-new-chat)).
 
-The course fails to load if `languages` is empty, has a language twice, or has a language that the bot doesn't have.
+If you remove a language from `languages`, the chats with this language keep it stored. These learners see the default language. If you add the language again, they get it back (see [The /language setting](bot.md#the-language-setting)).
+
+Both keys are required, so a course never gets a language that it has no texts for. The course fails to load if a key is missing, if `languages` is empty, has a language twice or has a language that the bot doesn't have, or if `default_language` isn't in `languages`.
 
 ## bot.yaml
 

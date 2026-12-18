@@ -48,7 +48,7 @@ def _make_language_buttons(
 @router.message(Command("language"))
 async def command_language(message: Message, state: FSMContext, course: Course) -> None:
     await clear_stale_buttons(message.bot, message.chat.id, state)
-    language = get_language(await state.get_data(), course.languages)
+    language = get_language(await state.get_data(), course)
     sent = await message.answer(
         LOCALES[language].language_prompt,
         reply_markup=_make_language_buttons(language, course.languages),

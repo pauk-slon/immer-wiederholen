@@ -334,6 +334,11 @@ class TopicGroup:
         _check_language_keys("topic group title", self.title)
 
 
+class _LanguagesConfig(TypedDict):
+    languages: tuple[Language, ...]
+    default_language: Language
+
+
 class _TopicsConfig(TypedDict):
     topic_groups: dict[str, TopicGroup]
     word_chained_topics: dict[str, list[str]]
@@ -372,9 +377,11 @@ class Course:
     # lesson_recall.md
     lesson_recall_guide: str | None = field(default=None, kw_only=True)
     # The languages of the interface that the course has texts for, from
-    # course.yaml. The first one is for a learner whose language the course
-    # doesn't have
+    # course.yaml, in the order of the /language menu. The defaults are only
+    # for a course built in code
     languages: tuple[Language, ...] = field(default=LANGUAGE_ORDER, kw_only=True)
+    # One of languages, for a learner whose language the course doesn't have
+    default_language: Language = field(default=LANGUAGE_ORDER[0], kw_only=True)
 
     def __post_init__(self) -> None:
         if not self.languages:
@@ -384,6 +391,11 @@ class Course:
         if not set(self.languages).issubset(LANGUAGES):
             raise ValueError(
                 f"languages must be a subset of {LANGUAGES}, got {self.languages}"
+            )
+        if self.default_language not in self.languages:
+            raise ValueError(
+                f"default_language {self.default_language!r} must be one of "
+                f"languages {self.languages}"
             )
         for exercise in self.exercises:
             name = f"exercise {exercise.question!r}"
@@ -483,14 +495,14 @@ class Course:
         )
 
     @staticmethod
-    def _load_languages(path: Path) -> tuple[Language, ...]:
-        # Optional: a course without course.yaml has every language of the bot
-        if not path.exists():
-            return LANGUAGE_ORDER
+    def _load_languages(path: Path) -> _LanguagesConfig:
+        # Required, so a course never gets languages it has no texts for.
+        # Course checks the values
         with open(path) as f:
             data = yaml.safe_load(f) or {}
-        if "languages" not in data:
-            return LANGUAGE_ORDER
+        for key in ("languages", "default_language"):
+            if key not in data:
+                raise ValueError(f"{path.name} must set {key}")
         languages = data["languages"]
         if not isinstance(languages, list) or not all(
             isinstance(language, str) for language in languages
@@ -499,7 +511,10 @@ class Course:
                 f"{path.name} languages must be a list of language codes, "
                 f"got {languages!r}"
             )
-        return tuple(languages)
+        return _LanguagesConfig(
+            languages=tuple(languages),
+            default_language=data["default_language"],
+        )
 
     @staticmethod
     def _load_lesson_recall_guide(path: Path) -> str | None:
@@ -532,7 +547,7 @@ class Course:
             lesson_recall_guide=cls._load_lesson_recall_guide(
                 path / "lesson_recall.md"
             ),
-            languages=cls._load_languages(path / "course.yaml"),
+            **cls._load_languages(path / "course.yaml"),
         )
 
     def restricted_to(self, topics: Iterable[Topic]) -> Self:

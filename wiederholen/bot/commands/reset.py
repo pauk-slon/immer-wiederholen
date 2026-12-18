@@ -50,7 +50,7 @@ def _make_confirm_buttons(locale: Locale) -> InlineKeyboardMarkup:
 @router.message(Command("reset"))
 async def command_reset(message: Message, state: FSMContext, course: Course) -> None:
     await clear_stale_buttons(message.bot, message.chat.id, state)
-    language = get_language(await state.get_data(), course.languages)
+    language = get_language(await state.get_data(), course)
     locale = LOCALES[language]
     sent = await message.answer(
         locale.reset_confirm_prompt,
@@ -68,7 +68,7 @@ async def handle_reset_confirm(
     course: Course,
 ) -> None:
     state_data = await state.get_data()
-    language = get_language(state_data, course.languages)
+    language = get_language(state_data, course)
     locale = LOCALES[language]
     student_id = await student_identity_store.resolve_or_create_student_id(
         "telegram", str(callback.from_user.id)
@@ -89,7 +89,7 @@ async def handle_reset_confirm(
 async def handle_reset_cancel(
     callback: CallbackQuery, state: FSMContext, course: Course
 ) -> None:
-    language = get_language(await state.get_data(), course.languages)
+    language = get_language(await state.get_data(), course)
     locale = LOCALES[language]
     if isinstance(callback.message, Message):
         await callback.message.edit_text(

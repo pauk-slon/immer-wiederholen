@@ -8,7 +8,7 @@ from wiederholen.bot.language_settings import (
     get_language_to_offer,
     get_new_chat_language,
 )
-from wiederholen.school import LANGUAGE_ORDER, Language
+from wiederholen.school import LANGUAGE_ORDER, Course, Language
 
 
 def _user(language_code: str | None) -> User:
@@ -56,17 +56,21 @@ def test_offers_no_language_that_the_course_doesnt_have() -> None:
 def test_a_new_chat_gets_a_language_of_the_course(
     language_code: str | None, languages: tuple[Language, ...], expected: Language
 ) -> None:
-    assert get_new_chat_language(_user(language_code), languages) == expected
+    course = Course([], languages=languages, default_language="ru")
+
+    assert get_new_chat_language(_user(language_code), course) == expected
 
 
 def test_delayed_offer_counts_from_boarded_at() -> None:
     now = datetime.now(UTC)
     data = {"language": "ru", "boarded_at": (now - timedelta(days=3)).isoformat()}
 
-    assert get_delayed_language_offer(data, _user("en"), now, LANGUAGE_ORDER) == "en"
+    course = Course([])
+
+    assert get_delayed_language_offer(data, _user("en"), now, course) == "en"
     assert (
         get_delayed_language_offer(
-            data, _user("en"), now - timedelta(seconds=1), LANGUAGE_ORDER
+            data, _user("en"), now - timedelta(seconds=1), course
         )
         is None
     )

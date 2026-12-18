@@ -713,7 +713,7 @@ async def command_wiederholen(
 ) -> None:
     await clear_stale_buttons(message.bot, message.chat.id, state)
     data = await state.get_data()
-    language = get_language(data, course.languages)
+    language = get_language(data, course)
     course = restrict_to_selected_groups(course, data)
     pending_exercise = await _get_pending_exercise(state, data, course)
     if pending_exercise is not None:
@@ -807,7 +807,7 @@ async def _check_answer(
     deliver: _DeliverReply,
 ) -> None:
     await clear_exercise_state(state, state_data)
-    language = get_language(state_data, course.languages)
+    language = get_language(state_data, course)
     shown_exercise = Exercise.from_dict(state_data["shown_exercise"])
     locale = LOCALES[language]
     explanation = html.escape(shown_exercise.explanation[language])
@@ -865,7 +865,7 @@ async def _check_answer(
         offered = None
         if summary is not None:
             offered = get_delayed_language_offer(
-                state_data, sender, datetime.now(UTC), course.languages
+                state_data, sender, datetime.now(UTC), course
             )
             if offered is not None:
                 summary += f"\n\n{LOCALES[offered].language_offer}: /language"
@@ -982,7 +982,7 @@ async def handle_word_order_card(
         return
     assert widget_query.bot is not None
     bot = widget_query.bot
-    language = get_language(state_data, course.languages)
+    language = get_language(state_data, course)
     locale = LOCALES[language]
     shown_exercise = Exercise.from_dict(state_data["shown_exercise"])
     word_bank = shown_exercise.word_bank
@@ -1072,7 +1072,7 @@ async def handle_recall(
     await clear_stale_buttons(message.bot, message.chat.id, state)
     state_data = await state.get_data()
     await clear_exercise_state(state, state_data)
-    language = get_language(state_data, course.languages)
+    language = get_language(state_data, course)
     shown_recall = Recall.from_dict(state_data["shown_recall"])
     finished_lesson = state_data.get("finished_lesson")
     await state.update_data(
@@ -1121,7 +1121,7 @@ async def show_the_recall_again(
     # Not the fallback: its "next" button would skip the recall
     await clear_stale_buttons(message.bot, message.chat.id, state)
     state_data = await state.get_data()
-    language = get_language(state_data, course.languages)
+    language = get_language(state_data, course)
     skip_markup = (
         _make_skip_recall_button(LOCALES[language])
         if state_data.get("recall_is_skippable")
@@ -1232,7 +1232,7 @@ async def handle_next_exercise(
     feature_flags: dict[str, frozenset[int]] | None = None,
 ) -> None:
     state_data = await state.get_data()
-    language = get_language(state_data, course.languages)
+    language = get_language(state_data, course)
     locale = LOCALES[language]
     student_id = await student_identity_store.resolve_or_create_student_id(
         "telegram", str(callback.from_user.id)
@@ -1278,7 +1278,7 @@ async def handle_study_more(
     feature_flags: dict[str, frozenset[int]] | None = None,
 ) -> None:
     state_data = await state.get_data()
-    language = get_language(state_data, course.languages)
+    language = get_language(state_data, course)
     locale = LOCALES[language]
     student_id = await student_identity_store.resolve_or_create_student_id(
         "telegram", str(callback.from_user.id)
@@ -1320,7 +1320,7 @@ async def handle_recall_request(
     student_identity_store: StudentIdentityStore,
 ) -> None:
     state_data = await state.get_data()
-    language = get_language(state_data, course.languages)
+    language = get_language(state_data, course)
     shown_exercise = Exercise.from_dict(state_data["shown_exercise"])
     locale = LOCALES[language]
     if isinstance(callback.message, Message):
