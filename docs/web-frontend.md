@@ -9,7 +9,7 @@ Learners who log in with Telegram share their progress with the bot (see [Telegr
 
 ## API
 
-All exercise endpoints take a JSON body and identify the learner by the session cookie (see [Sessions](#sessions)). `language` is `ru` (the default) or `en`.
+All exercise endpoints take a JSON body and identify the learner by the session cookie (see [Sessions](#sessions)). `language` is a language of the course (see [Course format](course-format.md#courseyaml)), or the default language of the course if the request has none. A request in another language gets the status 400. The widget always sends a language (see [Embedding the widget](#embedding-the-widget)).
 
 | Endpoint | Body | Returns |
 |---|---|---|
@@ -85,7 +85,7 @@ The topics are part of the key, because all pages on the domain share the cookie
 | Attribute | Meaning |
 |---|---|
 | `topics` | comma-separated topics to practice. Empty or missing means all topics |
-| `lang` | `ru` (the default) or `en`, for both the exercise and the widget's own texts |
+| `lang` | `ru` (the default) or `en`, for both the exercise and the widget's own texts. It must be a language of the course (see [Course format](course-format.md#courseyaml)), so a widget for a course without `ru` needs it |
 | `api-base` | the location of the API. The default is the origin that `widget.js` was loaded from |
 | `recall` | enables recalls (off by default) |
 | `login`, `telegram-bot` | show the Telegram login button for that bot (see [The button](#the-button)) |

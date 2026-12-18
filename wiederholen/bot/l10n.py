@@ -1,12 +1,13 @@
 import math
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Final, Literal
 
 from aiogram.types import User
 
-from wiederholen.school import LANGUAGES, Language, Streak
+from wiederholen.school import Course, Language, Streak
 
 _WAIT_UNITS: Final[dict[str, tuple[str, str]]] = {
     "ru": ("мин", "ч"),
@@ -385,10 +386,6 @@ EN: Final = Locale(
 LOCALES: Final[dict[Language, Locale]] = {"ru": RU, "en": EN}
 # Each in its own language, for the /language menu
 LANGUAGE_NAMES: Final[dict[Language, str]] = {"ru": "Русский", "en": "English"}
-# For a chat that never stored a language. Only older chats can have none
-DEFAULT_LANGUAGE: Final[Language] = "ru"
-# For a new chat whose Telegram app has neither "ru" nor "en"
-NEW_CHAT_LANGUAGE: Final[Language] = "en"
 
 
 def format_practice_streak_line(practice_days: int, language: Language) -> str | None:
@@ -428,6 +425,15 @@ def get_language_code(user: User | None) -> str | None:
     return code if re.fullmatch(r"[a-z]{2,3}(-[a-z0-9]{1,8}){0,3}", code) else None
 
 
-def get_language(state: dict[str, Any]) -> Language:
-    raw_language = state.get("language")
-    return raw_language if raw_language in LANGUAGES else DEFAULT_LANGUAGE
+def find_language(code: object, languages: Sequence[Language]) -> Language | None:
+    # languages are the course's, so a language of the bot that the course
+    # doesn't have isn't found
+    return next((language for language in languages if language == code), None)
+
+
+def get_language(state: dict[str, Any], course: Course) -> Language:
+    # Only older chats have no stored language. A stored language that the
+    # course doesn't have stays stored, so the learner gets it back if the
+    # course adds it
+    language = find_language(state.get("language"), course.languages)
+    return language if language is not None else course.default_language

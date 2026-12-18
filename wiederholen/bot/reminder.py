@@ -94,7 +94,7 @@ async def _remind_chat(
             return
         if (remind_after := get_remind_after(data)) is None:
             return
-        language = get_language(data)
+        language = get_language(data, course)
         locale = LOCALES[language]
         # Only what /wiederholen would actually show counts — otherwise a
         # learner who deselected a group would keep being nudged about it.

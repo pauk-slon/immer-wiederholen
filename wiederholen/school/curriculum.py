@@ -1,7 +1,7 @@
 import hashlib
 import json
 import random
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from functools import cached_property
 from pathlib import Path
@@ -25,6 +25,20 @@ def fold_case(text: str) -> str:
 def _as_list(answer: object) -> object:
     # A course author writes a single answer as a plain string
     return [answer] if isinstance(answer, str) else answer
+
+
+def _check_language_keys(name: str, texts: Collection[str]) -> None:
+    if not set(texts).issubset(LANGUAGES):
+        raise ValueError(
+            f"{name} keys must be a subset of {LANGUAGES}, got {set(texts)}"
+        )
+
+
+def _check_course_language_keys(
+    name: str, texts: Collection[str], languages: Sequence[Language]
+) -> None:
+    if missing := [language for language in languages if language not in texts]:
+        raise ValueError(f"{name} has no text for the course languages {missing}")
 
 
 def _check_answer_type(answer: object) -> None:
@@ -107,10 +121,8 @@ class Recall:
         _check_answer_type(self.answer)
         if len(self.answer) == 0:
             raise ValueError("recall.answer must not be empty")
-        if self.hint is not None and not set(self.hint.keys()).issubset(LANGUAGES):
-            raise ValueError(
-                f"recall.hint keys must be a subset of {LANGUAGES}, got {set(self.hint.keys())}"
-            )
+        if self.hint is not None:
+            _check_language_keys("recall.hint", self.hint)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -167,14 +179,10 @@ class Exercise:
             distractor.strip() for distractor in self.distractors
         }:
             raise ValueError(f"answer {self.answer} must not be in distractors")
-        if set(self.explanation.keys()) != LANGUAGES:
-            raise ValueError(
-                f"explanation must have keys {LANGUAGES}, got {set(self.explanation.keys())}"
-            )
-        if self.description is not None and set(self.description.keys()) != LANGUAGES:
-            raise ValueError(
-                f"description must have keys {LANGUAGES}, got {set(self.description.keys())}"
-            )
+        # Every language of the course is checked by Course, which knows them
+        _check_language_keys("explanation", self.explanation)
+        if self.description is not None:
+            _check_language_keys("description", self.description)
         if self.word_bank is not None:
             if " ".join(self.word_bank) != self.primary_answer:
                 raise ValueError(
@@ -323,10 +331,12 @@ class TopicGroup:
     topics: frozenset[Topic]
 
     def __post_init__(self) -> None:
-        if set(self.title.keys()) != LANGUAGES:
-            raise ValueError(
-                f"topic group title must have keys {LANGUAGES}, got {set(self.title.keys())}"
-            )
+        _check_language_keys("topic group title", self.title)
+
+
+class _LanguagesConfig(TypedDict):
+    languages: tuple[Language, ...]
+    default_language: Language
 
 
 class _TopicsConfig(TypedDict):
@@ -366,6 +376,49 @@ class Course:
     # to check a translation (ADR 0031). None if the course has no
     # lesson_recall.md
     lesson_recall_guide: str | None = field(default=None, kw_only=True)
+    # The languages of the interface that the course has texts for, from
+    # course.yaml, in the order of the /language menu. The defaults are only
+    # for a course built in code
+    languages: tuple[Language, ...] = field(default=("ru", "en"), kw_only=True)
+    # One of languages, for a learner whose language the course doesn't have
+    default_language: Language = field(default="ru", kw_only=True)
+
+    def __post_init__(self) -> None:
+        if not self.languages:
+            raise ValueError("languages must not be empty")
+        if len(set(self.languages)) != len(self.languages):
+            raise ValueError(f"languages {self.languages} must not repeat a language")
+        if not set(self.languages).issubset(LANGUAGES):
+            raise ValueError(
+                f"languages must be a subset of {LANGUAGES}, got {self.languages}"
+            )
+        if self.default_language not in self.languages:
+            raise ValueError(
+                f"default_language {self.default_language!r} must be one of "
+                f"languages {self.languages}"
+            )
+
+    def _check_texts(self) -> None:
+        # Only at loading, because restricted_to() makes a new Course for
+        # every request
+        for exercise in self.exercises:
+            name = f"exercise {exercise.question!r}"
+            _check_course_language_keys(
+                f"{name} explanation", exercise.explanation, self.languages
+            )
+            if exercise.description is not None:
+                _check_course_language_keys(
+                    f"{name} description", exercise.description, self.languages
+                )
+        for group_id, group in self.topic_groups.items():
+            _check_course_language_keys(
+                f"topic group {group_id!r} title", group.title, self.languages
+            )
+        for topic, instruction in self.topic_instructions.items():
+            _check_language_keys(f"topic {topic!r} instruction", instruction)
+            _check_course_language_keys(
+                f"topic {topic!r} instruction", instruction, self.languages
+            )
 
     @staticmethod
     def _load_exercises(path: Path) -> list[Exercise]:
@@ -446,6 +499,28 @@ class Course:
         )
 
     @staticmethod
+    def _load_languages(path: Path) -> _LanguagesConfig:
+        # Required, so a course never gets languages it has no texts for.
+        # Course checks the values
+        with open(path) as f:
+            data = yaml.safe_load(f) or {}
+        for key in ("languages", "default_language"):
+            if key not in data:
+                raise ValueError(f"{path.name} must set {key}")
+        languages = data["languages"]
+        if not isinstance(languages, list) or not all(
+            isinstance(language, str) for language in languages
+        ):
+            raise ValueError(
+                f"{path.name} languages must be a list of language codes, "
+                f"got {languages!r}"
+            )
+        return _LanguagesConfig(
+            languages=tuple(languages),
+            default_language=data["default_language"],
+        )
+
+    @staticmethod
     def _load_lesson_recall_guide(path: Path) -> str | None:
         if not path.exists():
             return None
@@ -470,13 +545,16 @@ class Course:
                     f"cue is set for {exercise.question!r}, but its topic "
                     f"{exercise.topic!r} has no cue_generation"
                 )
-        return cls(
+        course = cls(
             exercises,
             **topics_config,
             lesson_recall_guide=cls._load_lesson_recall_guide(
                 path / "lesson_recall.md"
             ),
+            **cls._load_languages(path / "course.yaml"),
         )
+        course._check_texts()
+        return course
 
     def restricted_to(self, topics: Iterable[Topic]) -> Self:
         # A narrower view of this course, e.g. for a web widget embedded on

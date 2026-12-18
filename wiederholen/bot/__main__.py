@@ -16,7 +16,8 @@ from .bootstrap import (
     load_feature_flags,
     load_greeting,
 )
-from .l10n import LOCALES, NEW_CHAT_LANGUAGE
+from .l10n import LOCALES
+from .language_settings import get_new_chat_language
 
 logger = logging.getLogger(__name__)
 
@@ -30,13 +31,15 @@ async def main() -> None:
     feature_flags = load_feature_flags()
     anthropic_client = load_anthropic_client()
     check_lesson_recall_config(feature_flags, anthropic_client, course)
-    bot_info_by_language = load_bot_info()
-    greeting = load_greeting()
+    bot_info_by_language = load_bot_info(course.languages)
+    greeting = load_greeting(course.languages)
     cue_store = load_cue_store()
     dispatcher.fsm.storage = storage
-    # language_code=None sets the default for every other app language. It
-    # uses English, as /start does
-    targets = [(code, code) for code in LOCALES] + [(None, NEW_CHAT_LANGUAGE)]
+    # Only the languages of the course. language_code=None sets the default
+    # for every other app language, the one /start gives such a new chat
+    targets = [(code, code) for code in course.languages] + [
+        (None, get_new_chat_language(None, course))
+    ]
     for language_code, language in targets:
         locale = LOCALES[language]
         try:

@@ -8,7 +8,7 @@ The [README](https://github.com/pauk-slon/immer-wiederholen#readme) describes th
 
 ## Course authors
 
-[Course format](course-format.md) describes every field and setting in the three files of a course (`exercises.yaml`, `topics.yaml` and `bot.yaml`).
+[Course format](course-format.md) describes every field and setting in the files of a course (`exercises.yaml`, `course.yaml`, `topics.yaml`, `bot.yaml` and `lesson_recall.md`).
 
 ## Operators
 

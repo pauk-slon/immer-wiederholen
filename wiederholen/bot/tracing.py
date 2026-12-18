@@ -17,6 +17,7 @@ from opentelemetry import trace
 from opentelemetry.trace import Tracer
 from redis.exceptions import RedisError
 
+from wiederholen.school import Course
 from wiederholen.tracing import default_tracer
 
 from .l10n import get_language, get_language_code
@@ -80,16 +81,17 @@ class TracingMiddleware(BaseMiddleware):
             # False when no handler matched, so the learner got no reply
             span.set_attribute("telegram.handled", result is not UNHANDLED)
             state = data.get("state")
-            if isinstance(state, FSMContext):
-                await _record_language(span, state)
+            course = data.get("course")
+            if isinstance(state, FSMContext) and isinstance(course, Course):
+                await _record_language(span, state, course)
             return result
 
 
-async def _record_language(span: trace.Span, state: FSMContext) -> None:
+async def _record_language(span: trace.Span, state: FSMContext, course: Course) -> None:
     # Read after the handler, so /language records the new language
     try:
         state_data = await state.get_data()
     except RedisError:
         # The update was already handled, so the trace must not fail it
         return
-    span.set_attribute("telegram.language", get_language(state_data))
+    span.set_attribute("telegram.language", get_language(state_data, course))

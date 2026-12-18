@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+import yaml
 
 from wiederholen.bot.bootstrap import load_bot_info, load_greeting
 from wiederholen.school.curriculum import Course
@@ -32,6 +33,12 @@ def test_demo_course_uses_every_exercise_field(demo_course: Course) -> None:
     assert any(exercise.level and len(exercise.level) == 2 for exercise in exercises)
 
 
+def test_demo_course_sets_its_languages() -> None:
+    # The demo doubles as the format's documentation, so it has every key
+    with open(DEMO_PATH / "course.yaml") as f:
+        assert set(yaml.safe_load(f)) == {"languages", "default_language"}
+
+
 def test_demo_course_uses_every_topics_setting(demo_course: Course) -> None:
     assert len(demo_course.topic_groups) > 1
     assert any(demo_course.word_chained_topics.values())
@@ -53,11 +60,11 @@ def test_demo_lesson_recall_guide_names_every_topic(demo_course: Course) -> None
 
 def test_demo_course_has_bot_info(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("COURSE_PATH", str(DEMO_PATH))
-    bot_info = load_bot_info()
+    bot_info = load_bot_info(("ru", "en"))
     assert bot_info is not None
     assert set(bot_info) == {"ru", "en"}
 
 
 def test_demo_course_has_a_greeting(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("COURSE_PATH", str(DEMO_PATH))
-    assert load_greeting() is not None
+    assert load_greeting(("ru", "en")) is not None

@@ -16,13 +16,13 @@ from wiederholen.bot.commands.topics import describe_selected_groups
 from wiederholen.bot.commands.wiederholen import make_next_button
 from wiederholen.bot.l10n import (
     LOCALES,
-    NEW_CHAT_LANGUAGE,
+    find_language,
     get_language,
 )
 from wiederholen.bot.language_settings import (
     choose_language,
-    get_app_language,
     get_language_to_offer,
+    get_new_chat_language,
 )
 from wiederholen.bot.onboarding import record_onboarding
 from wiederholen.bot.pending_buttons import (
@@ -40,16 +40,17 @@ OFFERED_LANGUAGE_PREFIX: Final = "__start_language__:"
 
 def _parse_payload(
     payload: str | None, course: Course
-) -> tuple[Language, list[str]] | None:
+) -> tuple[Language | None, list[str]] | None:
     # "ru" or "ru-verb_government-prepositions": the language, then topic
     # groups. Group ids have no "-". A group that the course doesn't have is
-    # skipped, so a broken link gives a usual start
+    # skipped, so a broken link gives a usual start. A language of the bot
+    # that the course doesn't have gives None, and the groups still apply
     if payload is None:
         return None
-    language, *group_ids = payload.split("-")
-    if language not in LANGUAGES:
+    code, *group_ids = payload.split("-")
+    if code not in LANGUAGES:
         return None
-    return language, [
+    return find_language(code, course.languages), [
         group_id for group_id in course.topic_groups if group_id in group_ids
     ]
 
@@ -107,15 +108,17 @@ async def command_start(
     parsed = None if data else _parse_payload(command.args, course)
     offered = None
     if data:
-        language, groups = get_language(data), []
+        language, groups = get_language(data, course), []
     else:
-        if parsed is None:
-            app_language = get_app_language(message.from_user)
-            language, groups = app_language or NEW_CHAT_LANGUAGE, []
+        link_language, groups = parsed or (None, [])
+        if link_language is None:
+            language = get_new_chat_language(message.from_user, course)
         else:
-            language, groups = parsed
+            language = link_language
             span.set_attribute("telegram.start.language", language)
-            offered = get_language_to_offer(message.from_user, language)
+            offered = get_language_to_offer(
+                message.from_user, language, course.languages
+            )
         new_chat_data = {
             "language": language,
             **record_onboarding(datetime.now(UTC)),
@@ -148,7 +151,7 @@ async def handle_offered_language(
     # lose it
     assert callback.data is not None
     language = callback.data.removeprefix(OFFERED_LANGUAGE_PREFIX)
-    if language not in LANGUAGES:
+    if language not in course.languages:
         await callback.answer()
         return
     await choose_language(state, language)

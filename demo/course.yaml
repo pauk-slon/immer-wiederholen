@@ -1,0 +1,7 @@
+# Format reference: docs/course-format.md
+#
+# The languages of the interface that the course has texts for, from the
+# languages of the bot, in the order of the /language menu
+languages: [ru, en]
+# One of languages, for a learner whose language the course doesn't have
+default_language: en

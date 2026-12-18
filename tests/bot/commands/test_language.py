@@ -169,3 +169,33 @@ async def test_other_edit_errors_still_raise(
 
     with pytest.raises(TelegramBadRequest):
         await feed_callback_query(f"{SET_LANGUAGE_PREFIX}en")
+
+
+async def test_the_menu_has_only_the_languages_of_the_course(
+    state: FSMContext, feed_message: FeedMessage
+) -> None:
+    await state.update_data(language="ru")
+
+    requests = await feed_message(
+        "/language", course=Course([], languages=("en",), default_language="en")
+    )
+
+    assert requests[0].text == EN.language_prompt
+    assert _buttons(requests[0].reply_markup) == [
+        ("● English", f"{SET_LANGUAGE_PREFIX}en")
+    ]
+    assert (await state.get_data())["language"] == "ru"
+
+
+async def test_a_language_beyond_the_course_changes_nothing(
+    state: FSMContext, feed_callback_query: FeedCallbackQuery
+) -> None:
+    await state.update_data(language="en")
+
+    requests = await feed_callback_query(
+        f"{SET_LANGUAGE_PREFIX}ru",
+        course=Course([], languages=("en",), default_language="en"),
+    )
+
+    assert await state.get_data() == {"language": "en"}
+    assert [type(r) for r in requests] == [AnswerCallbackQuery]

@@ -26,6 +26,7 @@ from opentelemetry.trace import Tracer
 from redis.exceptions import ConnectionError as RedisConnectionError
 
 from wiederholen.bot.tracing import TracingMiddleware
+from wiederholen.school import Course
 
 
 def _attributes(span: ReadableSpan) -> dict[str, Any]:
@@ -99,10 +100,34 @@ async def test_span_carries_the_chat_language_after_the_handler(
     async def handler(event, handler_data):
         await handler_data["state"].set_data(data)
 
-    await middleware(handler, event, {"state": state})
+    await middleware(handler, event, {"state": state, "course": Course([])})
 
     span = exporter.get_finished_spans()[0]
     assert _attributes(span)["telegram.language"] == language
+
+
+async def test_span_carries_the_language_the_course_shows(
+    middleware: TracingMiddleware,
+    exporter: InMemorySpanExporter,
+) -> None:
+    event = Update(update_id=1, message=_make_message("/language"))
+    state = _make_state()
+    await state.set_data({"language": "ru"})
+
+    async def handler(event, handler_data):
+        return None
+
+    await middleware(
+        handler,
+        event,
+        {
+            "state": state,
+            "course": Course([], languages=("en",), default_language="en"),
+        },
+    )
+
+    span = exporter.get_finished_spans()[0]
+    assert _attributes(span)["telegram.language"] == "en"
 
 
 async def test_a_failed_language_read_leaves_the_update_handled(
@@ -116,7 +141,7 @@ async def test_a_failed_language_read_leaves_the_update_handled(
     async def handler(event, data):
         return "result"
 
-    result = await middleware(handler, event, {"state": state})
+    result = await middleware(handler, event, {"state": state, "course": Course([])})
 
     assert result == "result"
     attributes = _attributes(exporter.get_finished_spans()[0])
