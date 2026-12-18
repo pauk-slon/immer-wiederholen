@@ -322,15 +322,12 @@ def _format_lesson_summary(
         days = format_count(finished_lesson["streak_days"], "days", language)
         summary += "\n" + locale.streak_text.format(days=days)
         # Before its lesson recall the streak with practice isn't final yet
-        if (
-            not gets_lesson_recall
-            and (
-                practice_line := format_practice_streak_line(
-                    finished_lesson["practice_days"], language
-                )
-            )
-            is not None
-        ):
+        practice_line = (
+            None
+            if gets_lesson_recall
+            else format_practice_streak_line(finished_lesson["practice_days"], language)
+        )
+        if practice_line is not None:
             summary += "\n" + practice_line
     if seconds_until_practice is not None:
         wait = format_wait(seconds_until_practice, language)
