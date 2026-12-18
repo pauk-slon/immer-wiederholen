@@ -10,9 +10,9 @@ A new learner then gets exercises from all topics. For example, a learner comes 
 
 ## Decision
 
-The payload is the language, then topic groups from `topics.yaml`, separated by `-`. For example, `?start=ru-verb_government` or `?start=ru-verb_government-prepositions`. The language is required and comes first. The payloads `ru` and `en` keep their meaning.
+The payload is the language, then topic groups from `topics.yaml`, separated by `-`. For example, `?start=ru-verb_government` or `?start=ru-verb_government-prepositions`. The language comes first. The payloads `ru` and `en` keep their meaning.
 
-The bot applies the payload only to a new chat, by the same rule as the language. It saves the groups as `topic_groups`, the same setting that `/topics` changes. The bot skips a group that the course doesn't have. A payload without a known language gives a usual start.
+The bot applies the payload only to a new chat, by the same rule as the language. It saves the groups as `topic_groups`, the same setting that `/topics` changes. The bot skips a group that the course doesn't have. The language and the groups apply independently. Without a language of the course, the chat gets the same language as a chat from a link without a language, and the groups still apply.
 
 The greeting then shows the selected groups with the text of `/topics` ("✅ Topics: Verb government") and says how to choose other topics.
 
@@ -30,6 +30,6 @@ The selection stays until the learner changes it with `/topics`.
 
 ## Consequences
 
-- The group ids in `topics.yaml` are part of public links. A group with a new id doesn't break a link, but the link stops selecting the group. A group id must not contain `-`.
+- The group ids in `topics.yaml` are part of public links. A group with a new id doesn't break a link, but the link stops selecting the group. A group id must not contain `-` and must not be a language of the bot.
 - The bot before this change doesn't understand a link with groups, and it loses the language of such a link too, because it compares the whole payload with a language. So the landing site changes its links only after this change is in production.
 - The `telegram.message` span of `/start` records if the chat is new and which known groups the payload selected. So the share of new chats from a page that finish a lesson can be measured.

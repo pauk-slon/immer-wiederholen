@@ -209,7 +209,7 @@ verbs:                      # group id
     perfekt_wortstellung:   # a topic with no settings
 ```
 
-The group ids are part of the links from the landing site to the bot (see [Topic groups from a link](bot.md#topic-groups-from-a-link)). A group with a new id doesn't break a link, but the link stops selecting the group. A group id must not contain `-`, because `-` separates the groups in a link.
+The group ids are part of the links from the landing site to the bot (see [Topic groups from a link](bot.md#topic-groups-from-a-link)). A group with a new id doesn't break a link, but the link stops selecting the group. A group id must not contain `-`, because `-` separates the groups in a link. It also must not be a language of the bot, such as `en`, because the first part of a link would then select both.
 
 The course fails to load if a group's `title` or a topic's `instruction` doesn't have a key for each language of the course, or has a key that isn't a language of the bot.
 

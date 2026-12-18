@@ -31,7 +31,7 @@ from wiederholen.bot.pending_buttons import (
     remember_buttoned_message,
 )
 from wiederholen.bot.topic_selection import get_selected_groups, to_stored_selection
-from wiederholen.school import LANGUAGES, Course, Language
+from wiederholen.school import Course, Language
 
 router = Router()
 
@@ -41,17 +41,12 @@ OFFERED_LANGUAGE_PREFIX: Final = "__start_language__:"
 def _parse_payload(
     payload: str | None, course: Course
 ) -> tuple[Language | None, list[str]] | None:
-    # "ru" or "ru-verb_government-prepositions": the language, then topic
-    # groups. Group ids have no "-". A group that the course doesn't have is
-    # skipped, so a broken link gives a usual start. A language of the bot
-    # that the course doesn't have gives None, and the groups still apply
+    # "ru-verb_government-prepositions": the language, then topic groups
     if payload is None:
         return None
-    code, *group_ids = payload.split("-")
-    if code not in LANGUAGES:
-        return None
-    return find_language(code, course.languages), [
-        group_id for group_id in course.topic_groups if group_id in group_ids
+    parts = payload.split("-")
+    return find_language(parts[0], course.languages), [
+        group_id for group_id in course.topic_groups if group_id in parts
     ]
 
 

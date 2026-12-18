@@ -46,8 +46,6 @@ def _ru_plural(n: int, one: str, few: str, many: str) -> str:
     return many
 
 
-# A match without a fallback, so that ty finds a new language that has no
-# forms here yet
 def format_count(n: int, unit: _Unit, language: Language) -> str:
     match language:
         case "ru":
