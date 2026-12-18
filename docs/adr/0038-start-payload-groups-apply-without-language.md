@@ -1,6 +1,6 @@
 # 0038. The groups of a /start payload apply without a language of the course
 
-**Status:** Accepted, 2026-12-18. Amends [ADR 0029](0029-start-payload-selects-topic-groups.md).
+**Status:** Accepted, 2026-12-18 ([#482](https://github.com/pauk-slon/immer-wiederholen/pull/482)). Amends [ADR 0029](0029-start-payload-selects-topic-groups.md).
 
 ## Context
 
