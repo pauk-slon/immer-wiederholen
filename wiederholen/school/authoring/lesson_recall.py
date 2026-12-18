@@ -19,7 +19,11 @@ _CHECK_MAX_TOKENS: Final = 4096
 _GENERATION_TIMEOUT: Final = 30.0
 _CHECK_TIMEOUT: Final = 15.0
 
-_LANGUAGE_NAMES: Final[dict[Language, str]] = {"ru": "Russian", "en": "English"}
+_LANGUAGE_NAMES: Final[dict[Language, str]] = {
+    "ru": "Russian",
+    "en": "English",
+    "tr": "Turkish",
+}
 
 _END_PUNCTUATION: Final = " .,!?;:…\"'«»„“”"
 
