@@ -3,25 +3,34 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any, Final, Literal
+from typing import Any, Final, Literal, assert_never
 
 from aiogram.types import User
 
 from wiederholen.school import Course, Language, Streak
 
-_WAIT_UNITS: Final[dict[str, tuple[str, str]]] = {
+type _Unit = Literal["exercises", "words", "days"]
+
+_WAIT_UNITS: Final[dict[Language, tuple[str, str]]] = {
     "ru": ("мин", "ч"),
     "en": ("min", "h"),
+    "tr": ("dk", "saat"),
 }
-_RU_UNIT_FORMS: Final[dict[str, tuple[str, str, str]]] = {
+_RU_UNIT_FORMS: Final[dict[_Unit, tuple[str, str, str]]] = {
     "exercises": ("задание", "задания", "заданий"),
     "words": ("слово", "слова", "слов"),
     "days": ("день", "дня", "дней"),
 }
-_EN_UNIT_FORMS: Final[dict[str, tuple[str, str]]] = {
+_EN_UNIT_FORMS: Final[dict[_Unit, tuple[str, str]]] = {
     "exercises": ("exercise", "exercises"),
     "words": ("word", "words"),
     "days": ("day", "days"),
+}
+# After a number, a Turkish noun stays singular: "3 kelime"
+_TR_UNITS: Final[dict[_Unit, str]] = {
+    "exercises": "alıştırma",
+    "words": "kelime",
+    "days": "gün",
 }
 
 
@@ -37,27 +46,37 @@ def _ru_plural(n: int, one: str, few: str, many: str) -> str:
     return many
 
 
-def format_count(
-    n: int,
-    unit: Literal["exercises", "words", "days"],
-    language: Language,
-) -> str:
-    if language == "ru":
-        one, few, many = _RU_UNIT_FORMS[unit]
-        word = _ru_plural(n, one, few, many)
-    else:
-        singular, plural = _EN_UNIT_FORMS[unit]
-        word = singular if n == 1 else plural
+# A match without a fallback, so that ty finds a new language that has no
+# forms here yet
+def format_count(n: int, unit: _Unit, language: Language) -> str:
+    match language:
+        case "ru":
+            one, few, many = _RU_UNIT_FORMS[unit]
+            word = _ru_plural(n, one, few, many)
+        case "en":
+            singular, plural = _EN_UNIT_FORMS[unit]
+            word = singular if n == 1 else plural
+        case "tr":
+            word = _TR_UNITS[unit]
+        case _:
+            assert_never(language)
     return f"{n} {word}"
 
 
 def format_score(correct: int, size: int, language: Language) -> str:
-    if language == "ru":
-        # After "из", the noun is in the genitive: "из 1 задания", "из 5 заданий"
-        word = _ru_plural(size, "задания", "заданий", "заданий")
-        return f"{correct} из {size} {word}"
-    singular, plural = _EN_UNIT_FORMS["exercises"]
-    return f"{correct} of {size} {singular if size == 1 else plural}"
+    match language:
+        case "ru":
+            # After "из", the noun is in the genitive: "из 1 задания", "из 5 заданий"
+            word = _ru_plural(size, "задания", "заданий", "заданий")
+            return f"{correct} из {size} {word}"
+        case "en":
+            singular, plural = _EN_UNIT_FORMS["exercises"]
+            return f"{correct} of {size} {singular if size == 1 else plural}"
+        case "tr":
+            # "5 alıştırmanın 3'ü" would need suffixes that depend on the number
+            return f"{correct}/{size}"
+        case _:
+            assert_never(language)
 
 
 def format_wait(seconds: float, language: Language) -> str:
@@ -188,11 +207,15 @@ class Locale:
 # ещё раз"). A button that leads to another part of the lesson names it with
 # a noun ("Следующий урок", "Практика")
 #
+# The Turkish texts address the learner as "siz", and a button uses the bare
+# imperative ("Tekrar dene"), as usual in a Turkish interface. "Türkçe
+# çalışmak" reads as learning Turkish, so the language texts say "arayüz"
+#
 # Words for what the code calls:
-# | code          | ru       | en       |
-# | exercise      | задание  | exercise |
-# | lesson        | урок     | lesson   |
-# | lesson recall | практика | practice |
+# | code          | ru       | en       | tr        |
+# | exercise      | задание  | exercise | alıştırma |
+# | lesson        | урок     | lesson   | ders      |
+# | lesson recall | практика | practice | pratik    |
 # A recall has no noun, only the verb on its button
 # A sentence of a lesson recall is an exercise too ("Следующее задание")
 RU: Final = Locale(
@@ -383,9 +406,107 @@ EN: Final = Locale(
     btn_lesson_recall_resend="Check again",
 )
 
-LOCALES: Final[dict[Language, Locale]] = {"ru": RU, "en": EN}
+TR: Final = Locale(
+    start="Merhaba! Size kısa alıştırmalar vereceğim ve aklınızda kalana kadar tekrar soracağım.",
+    correct_mark="✅",
+    wrong_mark="❌",
+    correct="Doğru!",
+    wrong="Doğru cevap: {answer}",
+    wrong_order="Doğru sıra:",
+    recall_prompt="✍️ Cümlenin tamamını yazın:\n{recall}",
+    recall_wrong="Doğru cevap:\n{answer}",
+    wrong_extra_letters="{mistake} → {answer}",
+    cmd_start="Başla",
+    cmd_wiederholen="Sonraki alıştırma",
+    btn_recall="Pekiştir",
+    btn_recall_retry="Tekrar dene",
+    btn_recall_skip="Atla",
+    btn_study_more="Bir ders daha",
+    cmd_language="Dili değiştir",
+    cmd_progress="İlerleme",
+    cmd_reset="İlerlemeyi sıfırla",
+    cmd_topics="Konuları seç",
+    topics_prompt="Alıştırmalar için konuları seçin.",
+    topics_unavailable="Konu seçimi henüz kullanılamıyor",
+    btn_topics_done="Tamam",
+    btn_topics_all="Tüm konular",
+    topics_keep_one="En az bir konu seçili kalmalı",
+    topics_selected="✅ Konular: {topics}",
+    topics_all_selected="✅ Alıştırmalar tüm konulardan olacak",
+    topics_change_hint="Başka konular seçmek için: /topics",
+    cmd_lesson="Ders uzunluğu",
+    lesson_size_prompt="Bir derste kaç alıştırma olsun?",
+    lesson_size_set="✅ Bir sonraki dersten itibaren derslerde {count} olacak",
+    cmd_reminders="Hatırlatmalar",
+    reminders_prompt="Son çalışmanızdan ne kadar sonra hatırlatayım?",
+    btn_remind_after="{hours} saat",
+    btn_reminders_off="Hatırlatmaları kapat",
+    reminders_set="🔔 Son çalışmanızdan {hours} saat sonra hatırlatacağım",
+    reminders_off="🔕 Hatırlatmalar kapalı",
+    reset_confirm_prompt="Tüm kelimelerdeki ilerlemeniz sıfırlansın mı? Seriniz ve ayarlarınız korunur. Bu işlem geri alınamaz.",
+    reset_confirm_button="Evet, sıfırla",
+    reset_cancel_button="İptal",
+    reset_done="✅ İlerleme sıfırlandı",
+    reset_cancelled="İptal edildi",
+    reminder_text="👋 Biraz çalışalım mı? Sadece birkaç dakika sürer",
+    reminder_streak_text="🔥 Seri: {days}. {hours} saat içinde sona erecek",
+    reminder_comeback_text="👋 Uzun zaman oldu! Biraz çalışalım mı? Sadece birkaç dakika sürer",
+    reminder_turn_off_hint="Hatırlatmalar rahatsız ediyorsa kapatabilirsiniz: /reminders",
+    btn_continue="Devam et",
+    btn_start="Başla",
+    btn_start_now="Şimdi başla",
+    btn_snooze="Daha sonra hatırlat",
+    reminder_snoozed="⏰ Tamam, bir saat sonra hatırlatacağım",
+    reminder_snooze_not_started="👍 Zaten çalıştınız",
+    progress_text=(
+        "📊 İlerlemeniz\n"
+        "\n"
+        "Bugün\n"
+        "✍️ Cevaplar: {answered_count} (doğru: {correct_today})\n"
+        "🆕 Yeni: {new_today}\n"
+        "🎯 Kalan: {remaining_today}\n"
+        "\n"
+        "Toplam\n"
+        "📈 Öğreniliyor: {learning}\n"
+        "✅ Öğrenildi: {mastered}"
+    ),
+    nothing_due_text="🎉 Bugünlük bu kadar! Yarın görüşmek üzere!",
+    daily_limit_text="🎉 Bugünlük bu kadar!",
+    unexpected_message=(
+        "Mesajlara cevap vermiyorum, sadece alıştırma veriyor ve cevapları "
+        "kontrol ediyorum. Devam etmek için düğmeye dokunun."
+    ),
+    streak_text="🔥 Seri: {days}",
+    practice_streak_text="✍️ Pratik serisi: {days}",
+    lesson_summary="📝 {score} doğru",
+    lesson_recall_limit_text="⏳ Pratik {wait} sonra yeniden açılacak",
+    btn_next_lesson="Sonraki ders",
+    btn_practice="Pratik",
+    btn_next_sentence="Sonraki alıştırma",
+    grammar_class_hint="{word} gibi",
+    language_prompt="🌐 Arayüz hangi dilde olsun?",
+    language_set="🌐 Arayüz dili: Türkçe",
+    language_offer="🌐 Türkçe arayüzü de kullanabilirsiniz",
+    btn_language_offer="Türkçeye geç",
+    lesson_recall_summary="🏁 {score} doğru",
+    lesson_recall_sentence="{position}/{size} ✍️ Çevirin:\n{text}",
+    btn_lesson_recall_skip="Atla",
+    lesson_recall_reference="Olası bir çeviri:\n{reference}",
+    lesson_recall_correction="Düzeltilmiş çeviriniz:\n{correction}",
+    lesson_recall_wait="⏳ Bir saniye, hâlâ düşünüyorum…",
+    lesson_recall_generation_failed="⚠️ Çevrilecek cümleler hazırlanamadı.",
+    lesson_recall_check_failed="⚠️ Çeviri kontrol edilemedi.",
+    lesson_recall_too_long="⚠️ Çeviri çok uzun: en fazla {limit} karakter olabilir.",
+    btn_lesson_recall_resend="Tekrar kontrol et",
+)
+
+LOCALES: Final[dict[Language, Locale]] = {"ru": RU, "en": EN, "tr": TR}
 # Each in its own language, for the /language menu
-LANGUAGE_NAMES: Final[dict[Language, str]] = {"ru": "Русский", "en": "English"}
+LANGUAGE_NAMES: Final[dict[Language, str]] = {
+    "ru": "Русский",
+    "en": "English",
+    "tr": "Türkçe",
+}
 
 
 def format_practice_streak_line(practice_days: int, language: Language) -> str | None:

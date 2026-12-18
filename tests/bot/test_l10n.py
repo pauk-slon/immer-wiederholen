@@ -1,8 +1,10 @@
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 
 import pytest
 
 from wiederholen.bot.l10n import (
+    _WAIT_UNITS,
     LANGUAGE_NAMES,
     LOCALES,
     RU,
@@ -103,6 +105,25 @@ def test_format_score_en(size: int, expected: str) -> None:
     assert format_score(1, size, "en") == expected
 
 
+@pytest.mark.parametrize(
+    ("n", "unit", "expected"),
+    [
+        (1, "words", "1 kelime"),
+        (5, "words", "5 kelime"),
+        (0, "exercises", "0 alıştırma"),
+        (3, "days", "3 gün"),
+    ],
+)
+def test_format_count_tr_keeps_the_noun_singular(
+    n: int, unit: Literal["exercises", "words", "days"], expected: str
+) -> None:
+    assert format_count(n, unit, "tr") == expected
+
+
+def test_format_score_tr() -> None:
+    assert format_score(3, 5, "tr") == "3/5"
+
+
 @pytest.mark.parametrize("language", sorted(LOCALES))
 def test_the_summaries_of_a_lesson_and_a_lesson_recall_differ(
     language: Language,
@@ -178,6 +199,8 @@ def test_append_streak_line_rounds_the_hours_up_to_at_least_one(
         (3 * 3600 + 1, "ru", "4 ч"),
         (40 * 60, "en", "40 min"),
         (23 * 3600, "en", "23 h"),
+        (40 * 60, "tr", "40 dk"),
+        (23 * 3600, "tr", "23 saat"),
     ],
 )
 def test_format_wait_rounds_up(
@@ -186,8 +209,8 @@ def test_format_wait_rounds_up(
     assert format_wait(seconds, language) == expected
 
 
-def test_every_language_has_a_locale_and_a_name() -> None:
-    assert set(LOCALES) == set(LANGUAGE_NAMES) == LANGUAGES
+def test_every_language_has_a_locale_a_name_and_units_of_wait() -> None:
+    assert set(LOCALES) == set(LANGUAGE_NAMES) == set(_WAIT_UNITS) == LANGUAGES
 
 
 @pytest.mark.parametrize(

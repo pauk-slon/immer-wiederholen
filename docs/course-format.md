@@ -16,7 +16,7 @@ Some features work only in the Telegram bot, not in the web widget. This page ma
 
 ## Texts in the languages of the course
 
-Texts that learners read in their own language, such as explanations and instructions, come in each language of the course (see [course.yaml](#courseyaml)). The languages of the course come from the languages of the bot. These are the languages that the bot has its own interface texts for, now `ru` and `en`. In the tables below, `{ru, en}` means a mapping with a key for each language of the course. A key for another language of the bot is allowed, but the bot doesn't show its text. So a course can get the texts of a new language before the language goes into `course.yaml`.
+Texts that learners read in their own language, such as explanations and instructions, come in each language of the course (see [course.yaml](#courseyaml)). The languages of the course come from the languages of the bot. These are the languages that the bot has its own interface texts for, now `ru`, `en` and `tr`. In the tables below, `{ru, en}` means a mapping with a key for each language of the course. A key for another language of the bot is allowed, but the bot doesn't show its text. So a course can get the texts of a new language before the language goes into `course.yaml`.
 
 ```yaml
 explanation:
