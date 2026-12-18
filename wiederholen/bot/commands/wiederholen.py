@@ -308,6 +308,7 @@ def _format_lesson_summary(
     finished_lesson: dict | None,
     language: Language,
     seconds_until_practice: float | None,
+    gets_lesson_recall: bool,
 ) -> str | None:
     if finished_lesson is None:
         return None
@@ -320,11 +321,16 @@ def _format_lesson_summary(
     if finished_lesson["streak_days"] is not None:
         days = format_count(finished_lesson["streak_days"], "days", language)
         summary += "\n" + locale.streak_text.format(days=days)
+        # Before its lesson recall the streak with practice isn't final yet
         if (
-            practice_line := format_practice_streak_line(
-                finished_lesson["practice_days"], language
+            not gets_lesson_recall
+            and (
+                practice_line := format_practice_streak_line(
+                    finished_lesson["practice_days"], language
+                )
             )
-        ) is not None:
+            is not None
+        ):
             summary += "\n" + practice_line
     if seconds_until_practice is not None:
         wait = format_wait(seconds_until_practice, language)
@@ -856,6 +862,7 @@ async def _check_answer(
             finished_lesson,
             language,
             seconds_until_practice if limit_reached else None,
+            gets_lesson_recall,
         )
         offered = None
         if summary is not None:
