@@ -301,9 +301,11 @@ async def test_deep_link_payload_with_only_unknown_groups_gives_usual_start(
     assert "topic_groups" not in data
 
 
-# The course has no en, a language of the bot, and de isn't a language of
-# the bot at all
-@pytest.mark.parametrize("payload", ["cases", "en-cases", "de-cases"])
+@pytest.mark.parametrize(
+    "payload",
+    ["cases", "en-cases", "de-cases"],
+    ids=["no language", "a language of the bot only", "not a language of the bot"],
+)
 async def test_deep_link_payload_without_language_of_the_course_selects_groups(
     state: FSMContext,
     feed_message: FeedMessage,
