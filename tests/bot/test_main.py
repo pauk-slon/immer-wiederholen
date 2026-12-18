@@ -299,7 +299,10 @@ async def test_starts_polling_with_the_greeting_of_the_course(
     assert kwargs["greeting"] == greeting
 
 
-@pytest.mark.parametrize("greeting", [{"ru": "Привет!"}, "Привет!"])
+@pytest.mark.parametrize(
+    "greeting",
+    [{"ru": "Привет!"}, "Привет!", {"ru": "Привет!", "en": "Hi!", "de": "Hallo!"}],
+)
 async def test_a_greeting_without_every_language_fails_the_start(
     mock_main_io: MockMainIO,
     tmp_yaml_file: TmpYamlFile,
@@ -354,6 +357,38 @@ async def test_sets_commands_for_all_languages(mock_main_io: MockMainIO) -> None
     }
     assert commands.keys() == {"ru", "en", None}
     assert commands[None] == commands["en"]
+
+
+async def test_sets_commands_only_for_the_languages_of_the_course(
+    mock_main_io: MockMainIO, tmp_yaml_file: TmpYamlFile
+) -> None:
+    with (
+        tmp_yaml_file({"languages": ["ru"]}, filename="course.yaml"),
+        mock_main_io() as (mock_request, _mock_polling),
+    ):
+        await main()
+
+    commands = {
+        call.args[1].language_code: call.args[1].commands
+        for call in mock_request.call_args_list
+        if isinstance(call.args[1], SetMyCommands)
+    }
+    assert commands.keys() == {"ru", None}
+    assert commands[None] == commands["ru"]
+
+
+async def test_a_greeting_needs_only_the_languages_of_the_course(
+    mock_main_io: MockMainIO, tmp_yaml_file: TmpYamlFile
+) -> None:
+    with (
+        tmp_yaml_file({"languages": ["ru"]}, filename="course.yaml"),
+        tmp_yaml_file({"greeting": {"ru": "Привет!"}}, filename="bot.yaml"),
+        mock_main_io() as (_mock_request, mock_polling),
+    ):
+        await main()
+
+    _args, kwargs = mock_polling.call_args
+    assert kwargs["greeting"] == {"ru": "Привет!"}
 
 
 @pytest.mark.parametrize(

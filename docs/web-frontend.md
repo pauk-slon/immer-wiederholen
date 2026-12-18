@@ -9,7 +9,7 @@ Learners who log in with Telegram share their progress with the bot (see [Telegr
 
 ## API
 
-All exercise endpoints take a JSON body and identify the learner by the session cookie (see [Sessions](#sessions)). `language` is `ru` (the default) or `en`.
+All exercise endpoints take a JSON body and identify the learner by the session cookie (see [Sessions](#sessions)). `language` is a language of the course (see [Course format](course-format.md#courseyaml)), `ru` by default. A request in another language gets the status 400.
 
 | Endpoint | Body | Returns |
 |---|---|---|

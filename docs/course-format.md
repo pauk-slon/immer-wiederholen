@@ -6,6 +6,7 @@ A course is a directory of YAML files and one optional Markdown file. The bot an
 |---|---|---|
 | `exercises.yaml` | yes | the exercises |
 | `topics.yaml` | no | topic groups, links between topics, per-topic settings |
+| `course.yaml` | no | the languages of the course |
 | `bot.yaml` | no | the bot's Telegram name and descriptions |
 | `lesson_recall.md` | no | the guide for a lesson recall |
 
@@ -13,9 +14,9 @@ A course is a directory of YAML files and one optional Markdown file. The bot an
 
 Some features work only in the Telegram bot, not in the web widget. This page marks them **bot only**.
 
-## Texts in two languages
+## Texts in the languages of the course
 
-Texts that learners read in their own language, such as explanations and instructions, come in Russian and English. In the tables below, `{ru, en}` means a mapping with exactly these two keys, both required:
+Texts that learners read in their own language, such as explanations and instructions, come in each language of the course (see [course.yaml](#courseyaml)). The bot has Russian and English. In the tables below, `{ru, en}` means a mapping with a key for each language of the course. A key for another language of the bot is allowed, but the bot doesn't show its text. So a course can get the texts of a new language before the language goes into `course.yaml`.
 
 ```yaml
 explanation:
@@ -180,12 +181,12 @@ A course fails to load if:
 
 - a `question` or a recall's `question` has nested, unpaired or empty parentheses
 - `answer` is an empty list, has the same answer twice, or has an answer that is one of `distractors`
-- `explanation` or `description` doesn't have exactly the `ru` and `en` keys
+- `explanation` or `description` doesn't have a key for each language of the course, or has a key that isn't a language of the bot
 - `word_bank` joined with spaces isn't the primary answer, or another answer isn't an order of the `word_bank` chunks
 - a distractor of a `word_bank` exercise isn't an order of the `word_bank` chunks, or it differs from an answer or from another distractor only in capital letters
 - `grammar_classes` is an empty list (omit the field instead)
 - `level` isn't a list of one level or of two adjacent levels in order, such as `[A2, B1]`
-- a recall's `answer` is empty, or its `hint` has keys other than `ru` and `en`
+- a recall's `answer` is empty, or its `hint` has a key that isn't a language of the bot
 
 ## topics.yaml
 
@@ -209,6 +210,8 @@ verbs:                      # group id
 ```
 
 The group ids are part of the links from the landing site to the bot (see [Topic groups from a link](bot.md#topic-groups-from-a-link)). A group with a new id doesn't break a link, but the link stops selecting the group. A group id must not contain `-`, because `-` separates the groups in a link.
+
+The course fails to load if a group's `title` or a topic's `instruction` doesn't have a key for each language of the course, or has a key that isn't a language of the bot.
 
 A topic belongs to one group at most. Learners can't choose a topic that isn't in any group, so the bot shows it only to learners who chose no group.
 
@@ -252,7 +255,21 @@ Chains can cross groups, but gates can't. A gated topic must be in the same grou
 
 **Bot only.** You enable `cue_generation` for each topic separately. It has no effect until the deployment is configured for it (see [Configuration](configuration.md#illustrations)). [AI-generated content](authoring.md#cues) describes how it works.
 
-The bot shows each question of the topic with an illustration of the sentence (a **cue** in the code). The illustration helps the learner remember the sentence. The generator makes each illustration from the scene in the exercise's [`cue`](#exercisesyaml), or else from `description.en`, so an exercise without either gets no illustration. `cue: false` turns the illustration off for one exercise. The generator runs ahead of time and stores each illustration by the hash of `question`, and of the scene if `cue` has one. If you edit the text of a question or its scene, run the generator again to get a new illustration. Illustrations suit sentence topics with a concrete scene. They don't help with pure grammar forms. A `description` alone doesn't turn illustrations on, because some descriptions exist only to make a sentence unambiguous (see [ADR 0014](adr/0014-cues-generated-ahead.md)).
+The bot shows each question of the topic with an illustration of the sentence (a **cue** in the code). The illustration helps the learner remember the sentence. The generator makes each illustration from the scene in the exercise's [`cue`](#exercisesyaml), or else from `description.en`, so an exercise without either gets no illustration. In a course without English, give an exercise a scene in `cue` if it needs an illustration. `cue: false` turns the illustration off for one exercise. The generator runs ahead of time and stores each illustration by the hash of `question`, and of the scene if `cue` has one. If you edit the text of a question or its scene, run the generator again to get a new illustration. Illustrations suit sentence topics with a concrete scene. They don't help with pure grammar forms. A `description` alone doesn't turn illustrations on, because some descriptions exist only to make a sentence unambiguous (see [ADR 0014](adr/0014-cues-generated-ahead.md)).
+
+## course.yaml
+
+`course.yaml` sets the languages of the course. These are the languages of the interface that the course has texts for, not the language that the learner learns.
+
+```yaml
+languages: [ru, en]
+```
+
+`languages` is a list of languages of the bot, `ru` and `en`. The course must have its texts in each of them (see [Texts in the languages of the course](#texts-in-the-languages-of-the-course)). `/language` offers only these languages, and the web app answers a request in another language with an error. The first language of the list is the last fallback for a learner whose language the course doesn't have. The bot first tries Russian for an existing chat and English for a new chat (see [The language of a new chat](bot.md#the-language-of-a-new-chat)). Without the file, or without `languages` in it, the course has every language of the bot.
+
+If you remove a language from the list, the chats with this language keep it stored. These learners see Russian if the course has it, or else the first language of the course. If you add the language again, they get it back (see [The /language setting](bot.md#the-language-setting)).
+
+The course fails to load if `languages` is empty, has a language twice, or has a language that the bot doesn't have.
 
 ## bot.yaml
 
@@ -273,9 +290,9 @@ greeting:
   en: Hi! I'll give you short German grammar lessons. …
 ```
 
-The bot applies `info` to its Telegram profile on every start. It ignores language keys other than `ru` and `en` in `info`. If the file is missing, the bot doesn't change its profile.
+The bot applies `info` to its Telegram profile on every start. It uses only the keys for the languages of the course. If the file is missing, the bot doesn't change its profile.
 
-`greeting` is the reply to `/start`, in `ru` and `en`. Without it, the bot uses a short greeting of its own. The bot doesn't know the subject of the course, so its own greeting doesn't name it. The bot doesn't start if `greeting` doesn't have exactly the `ru` and `en` keys, or if a text is empty.
+`greeting` is the reply to `/start`, in each language of the course. Without it, the bot uses a short greeting of its own. The bot doesn't know the subject of the course, so its own greeting doesn't name it. The bot doesn't start if `greeting` doesn't have a key for each language of the course, has a key that isn't a language of the bot, or has an empty text.
 
 Name the subject of the course in the greeting, and say how the learner practices. For example, if the course has a [`lesson_recall.md`](#lesson_recallmd), say that the learner translates a few sentences after a lesson. The learner gets the same greeting at the first `/start` and at every later one, so don't write it only for a new learner. The greeting is plain text, so the learner sees markup characters such as `*` or `<b>` as they are.
 

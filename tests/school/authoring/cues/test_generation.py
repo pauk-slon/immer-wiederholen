@@ -17,6 +17,12 @@ def test_build_cue_prompt_returns_none_without_a_description() -> None:
     assert build_cue_prompt(exercise) is None
 
 
+def test_build_cue_prompt_returns_none_without_an_english_description() -> None:
+    exercise = make_exercise(description={"ru": "Поезд едет через туннель."})
+
+    assert build_cue_prompt(exercise) is None
+
+
 def test_build_cue_prompt_uses_the_english_description() -> None:
     exercise = make_exercise(
         description={

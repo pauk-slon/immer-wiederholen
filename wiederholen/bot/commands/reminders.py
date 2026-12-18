@@ -57,10 +57,12 @@ def _make_reminder_buttons(selected: int, locale: Locale) -> InlineKeyboardMarku
 
 
 @router.message(Command("reminders"))
-async def command_reminders(message: Message, state: FSMContext) -> None:
+async def command_reminders(
+    message: Message, state: FSMContext, course: Course
+) -> None:
     await clear_stale_buttons(message.bot, message.chat.id, state)
     data = await state.get_data()
-    locale = LOCALES[get_language(data)]
+    locale = LOCALES[get_language(data, course.languages)]
     sent = await message.answer(
         locale.reminders_prompt,
         reply_markup=_make_reminder_buttons(get_remind_after_hours(data), locale),
@@ -69,13 +71,15 @@ async def command_reminders(message: Message, state: FSMContext) -> None:
 
 
 @router.callback_query(F.data.startswith(SET_REMIND_AFTER_PREFIX))
-async def handle_set_remind_after(callback: CallbackQuery, state: FSMContext) -> None:
+async def handle_set_remind_after(
+    callback: CallbackQuery, state: FSMContext, course: Course
+) -> None:
     assert callback.data is not None
     await state.update_data(
         remind_after_hours=int(callback.data.removeprefix(SET_REMIND_AFTER_PREFIX))
     )
     data = await state.get_data()
-    locale = LOCALES[get_language(data)]
+    locale = LOCALES[get_language(data, course.languages)]
     # Read back through get_remind_after_hours() so a stale or forged
     # callback value is reported as whatever the setting actually resolves to.
     hours = get_remind_after_hours(data)
@@ -100,7 +104,7 @@ async def handle_snooze_reminder(
     student_record_book: StudentRecordBook,
     student_identity_store: StudentIdentityStore,
 ) -> None:
-    locale = LOCALES[get_language(await state.get_data())]
+    locale = LOCALES[get_language(await state.get_data(), course.languages)]
     student_id = await student_identity_store.resolve_or_create_student_id(
         "telegram", str(callback.from_user.id)
     )

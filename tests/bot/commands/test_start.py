@@ -18,13 +18,14 @@ from tests.plugins.curriculum import make_exercise
 from wiederholen.bot.commands.start import OFFERED_LANGUAGE_PREFIX
 from wiederholen.bot.commands.wiederholen import NEXT_EXERCISE, UserState
 from wiederholen.bot.l10n import EN, LOCALES, RU
-from wiederholen.school import Course, Language
+from wiederholen.school import LANGUAGE_ORDER, Course, Language
 from wiederholen.school.curriculum import TopicGroup
 
 
-def _course() -> Course:
+def _course(languages: tuple[Language, ...] = LANGUAGE_ORDER) -> Course:
     return Course(
         [],
+        languages=languages,
         topic_groups={
             "verb_forms": TopicGroup(
                 title={"ru": "Формы глаголов", "en": "Verb forms"},
@@ -602,3 +603,49 @@ async def test_other_edit_errors_of_the_offer_still_raise(
 
     with pytest.raises(TelegramBadRequest):
         await feed_callback_query(f"{OFFERED_LANGUAGE_PREFIX}ru", course=_course())
+
+
+async def test_new_chat_gets_a_language_of_the_course(
+    state: FSMContext, feed_message: FeedMessage
+) -> None:
+    requests = await feed_message("/start", course=_course(("ru",)), language_code="en")
+
+    assert requests[0].text == RU.start
+    assert (await state.get_data())["language"] == "ru"
+
+
+async def test_link_in_a_language_beyond_the_course_keeps_its_groups(
+    state: FSMContext, feed_message: FeedMessage
+) -> None:
+    requests = await feed_message(
+        "/start en-cases", course=_course(("ru",)), language_code="en"
+    )
+
+    assert requests[0].text.startswith(RU.start)
+    assert RU.language_offer not in requests[0].text
+    data = await state.get_data()
+    assert data["language"] == "ru"
+    assert data["topic_groups"]
+
+
+async def test_no_offer_of_an_app_language_beyond_the_course(
+    feed_message: FeedMessage,
+) -> None:
+    requests = await feed_message(
+        "/start en", course=_course(("en",)), language_code="ru"
+    )
+
+    assert requests[0].text == EN.start
+
+
+async def test_offer_of_a_language_beyond_the_course_changes_nothing(
+    state: FSMContext, feed_callback_query: FeedCallbackQuery
+) -> None:
+    await state.update_data(language="en")
+
+    requests = await feed_callback_query(
+        f"{OFFERED_LANGUAGE_PREFIX}ru", course=_course(("en",))
+    )
+
+    assert not any(isinstance(r, EditMessageText) for r in requests)
+    assert await state.get_data() == {"language": "en"}

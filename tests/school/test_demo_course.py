@@ -4,6 +4,7 @@ import pytest
 
 from wiederholen.bot.bootstrap import load_bot_info, load_greeting
 from wiederholen.school.curriculum import Course
+from wiederholen.school.i18n import LANGUAGE_ORDER
 
 DEMO_PATH = Path(__file__).parents[2] / "demo"
 
@@ -30,6 +31,11 @@ def test_demo_course_uses_every_exercise_field(demo_course: Course) -> None:
     assert any(exercise.cue is False for exercise in exercises)
     assert any(exercise.level and len(exercise.level) == 1 for exercise in exercises)
     assert any(exercise.level and len(exercise.level) == 2 for exercise in exercises)
+
+
+def test_demo_course_sets_its_languages() -> None:
+    # The demo doubles as the format's documentation, so it has course.yaml
+    assert (DEMO_PATH / "course.yaml").exists()
 
 
 def test_demo_course_uses_every_topics_setting(demo_course: Course) -> None:
@@ -60,4 +66,4 @@ def test_demo_course_has_bot_info(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_demo_course_has_a_greeting(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("COURSE_PATH", str(DEMO_PATH))
-    assert load_greeting() is not None
+    assert load_greeting(LANGUAGE_ORDER) is not None

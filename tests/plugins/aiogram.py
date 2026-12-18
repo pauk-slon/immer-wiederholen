@@ -17,6 +17,7 @@ from opentelemetry.trace import Tracer
 
 from wiederholen.bot import dispatcher as _dp
 from wiederholen.bot.tracing import TracingMiddleware
+from wiederholen.school import Course
 
 from .telegram import CallbackQueryFactory, MessageFactory, WidgetQueryFactory
 
@@ -95,6 +96,8 @@ def feed_raw_update(bot: Bot, dispatcher: Dispatcher) -> FeedRawUpdate:
         return True
 
     async def factory(raw_update: dict, **kwargs) -> list[Any]:
+        # main() always gives the dispatcher a course
+        kwargs.setdefault("course", Course([]))
         mock_request = AsyncMock(
             side_effect=lambda bot, method, timeout=None: make_fake_response(method)
         )

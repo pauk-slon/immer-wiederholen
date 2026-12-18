@@ -10,6 +10,7 @@ from wiederholen.bot.l10n import (
     format_count,
     format_score,
     format_wait,
+    get_language,
 )
 from wiederholen.school import LANGUAGES, Language, Streak
 
@@ -187,3 +188,26 @@ def test_format_wait_rounds_up(
 
 def test_every_language_has_a_locale_and_a_name() -> None:
     assert set(LOCALES) == set(LANGUAGE_NAMES) == LANGUAGES
+
+
+@pytest.mark.parametrize(
+    "state,languages,expected",
+    [
+        ({"language": "en"}, ("ru", "en"), "en"),
+        ({}, ("en", "ru"), "ru"),
+        ({}, ("en",), "en"),
+        ({"language": "ru"}, ("en",), "en"),
+        ({"language": "de"}, ("en", "ru"), "ru"),
+    ],
+    ids=[
+        "stored",
+        "never stored",
+        "never stored, without the default",
+        "stored, beyond the course",
+        "unknown",
+    ],
+)
+def test_get_language_gives_a_language_of_the_course(
+    state: dict, languages: tuple[Language, ...], expected: Language
+) -> None:
+    assert get_language(state, languages) == expected

@@ -17,7 +17,7 @@ from wiederholen.bot.pending_buttons import (
     clear_stale_buttons,
     remember_buttoned_message,
 )
-from wiederholen.school import Language
+from wiederholen.school import Course, Language
 
 router = Router()
 
@@ -41,10 +41,10 @@ def _make_lesson_size_buttons(
 
 
 @router.message(Command("lesson"))
-async def command_lesson(message: Message, state: FSMContext) -> None:
+async def command_lesson(message: Message, state: FSMContext, course: Course) -> None:
     await clear_stale_buttons(message.bot, message.chat.id, state)
     data = await state.get_data()
-    language = get_language(data)
+    language = get_language(data, course.languages)
     sent = await message.answer(
         LOCALES[language].lesson_size_prompt,
         reply_markup=_make_lesson_size_buttons(get_lesson_size(data), language),
@@ -53,13 +53,15 @@ async def command_lesson(message: Message, state: FSMContext) -> None:
 
 
 @router.callback_query(F.data.startswith(SET_LESSON_SIZE_PREFIX))
-async def handle_set_lesson_size(callback: CallbackQuery, state: FSMContext) -> None:
+async def handle_set_lesson_size(
+    callback: CallbackQuery, state: FSMContext, course: Course
+) -> None:
     assert callback.data is not None
     await state.update_data(
         lesson_size=int(callback.data.removeprefix(SET_LESSON_SIZE_PREFIX))
     )
     data = await state.get_data()
-    language = get_language(data)
+    language = get_language(data, course.languages)
     locale = LOCALES[language]
     # Read back so that a stale or forged value is reported as the size
     # that the bot actually uses

@@ -880,3 +880,22 @@ async def test_answering_the_last_exercise_finishes_the_stored_lesson(
     assert shown_lesson["exercise_keys"] == []
     answered_lesson = await web_session_store.get_lesson(student_id, ["government"])
     assert answered_lesson["finished"] is True
+
+
+@pytest.mark.parametrize(
+    ("path", "body"),
+    [
+        ("/api/exercise/next", {"topics": ["government"]}),
+        ("/api/exercise/check", {"answer": "auf", "topics": ["government"]}),
+        ("/api/exercise/recall", {"topics": ["government"]}),
+    ],
+)
+async def test_a_language_beyond_the_course_is_a_client_error(
+    web_app_factory: WebAppFactory, path: str, body: dict
+) -> None:
+    app = web_app_factory(Course([make_exercise()], languages=("en",)))
+
+    async with AsyncTestClient(app=app, base_url="https://testserver.local") as client:
+        response = await client.post(path, json=body | {"language": "ru"})
+
+    assert response.status_code == 400

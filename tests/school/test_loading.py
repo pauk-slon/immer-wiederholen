@@ -5,6 +5,7 @@ import pytest
 from tests.conftest import TmpYamlFile
 from tests.plugins.curriculum import make_exercise, make_exercise_data
 from wiederholen.school.curriculum import Course, Exercise, TopicGroup
+from wiederholen.school.i18n import LANGUAGE_ORDER
 
 
 class TestExerciseValidation:
@@ -27,7 +28,7 @@ class TestExerciseValidation:
         tmp_yaml_file: TmpYamlFile,
     ) -> None:
         with (
-            pytest.raises(ValueError, match="explanation must have keys"),
+            pytest.raises(ValueError, match="explanation keys must be a subset"),
             tmp_yaml_file(
                 [make_exercise_data() | {"explanation": {"de": "falsch"}}],
                 filename="exercises.yaml",
@@ -41,7 +42,7 @@ class TestExerciseValidation:
         tmp_yaml_file: TmpYamlFile,
     ) -> None:
         with (
-            pytest.raises(ValueError, match="description must have keys"),
+            pytest.raises(ValueError, match="description keys must be a subset"),
             tmp_yaml_file(
                 [make_exercise_data() | {"description": {"de": "falsch"}}],
                 filename="exercises.yaml",
@@ -540,7 +541,7 @@ class TestTopicsConfigLoading:
     ) -> None:
         data = {"group": {"title": {"de": "Gruppe"}, "topics": {"verb_case": None}}}
         with (
-            pytest.raises(ValueError, match="title must have keys"),
+            pytest.raises(ValueError, match="title keys must be a subset"),
             tmp_yaml_file([], filename="exercises.yaml"),
             tmp_yaml_file(data, filename="topics.yaml"),
         ):
@@ -735,3 +736,133 @@ class TestLessonRecallGuideLoading:
     def test_a_restricted_course_keeps_the_guide(self) -> None:
         course = Course([make_exercise()], lesson_recall_guide="Guide")
         assert course.restricted_to([]).lesson_recall_guide == "Guide"
+
+
+class TestCourseLanguages:
+    def test_a_course_without_course_yaml_has_every_language(
+        self, tmp_path: Path, tmp_yaml_file: TmpYamlFile
+    ) -> None:
+        with tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"):
+            course = Course.load(tmp_path)
+
+        assert course.languages == LANGUAGE_ORDER
+
+    def test_course_yaml_without_languages_has_every_language(
+        self, tmp_path: Path, tmp_yaml_file: TmpYamlFile
+    ) -> None:
+        with (
+            tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
+            tmp_yaml_file({}, filename="course.yaml"),
+        ):
+            course = Course.load(tmp_path)
+
+        assert course.languages == LANGUAGE_ORDER
+
+    def test_course_yaml_sets_the_languages_in_order(
+        self, tmp_path: Path, tmp_yaml_file: TmpYamlFile
+    ) -> None:
+        with (
+            tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
+            tmp_yaml_file({"languages": ["en", "ru"]}, filename="course.yaml"),
+        ):
+            course = Course.load(tmp_path)
+
+        assert course.languages == ("en", "ru")
+
+    def test_a_course_of_one_language_needs_no_other_texts(
+        self, tmp_path: Path, tmp_yaml_file: TmpYamlFile
+    ) -> None:
+        exercise_data = make_exercise_data(description={"ru": "ждать"}) | {
+            "explanation": {"ru": "warten + Akk"}
+        }
+        topics = {
+            "group": {
+                "title": {"ru": "Группа"},
+                "topics": {"government": {"instruction": {"ru": "Вставьте"}}},
+            }
+        }
+        with (
+            tmp_yaml_file([exercise_data], filename="exercises.yaml"),
+            tmp_yaml_file(topics, filename="topics.yaml"),
+            tmp_yaml_file({"languages": ["ru"]}, filename="course.yaml"),
+        ):
+            course = Course.load(tmp_path)
+
+        assert course.languages == ("ru",)
+
+    def test_a_text_in_a_language_beyond_the_course_is_allowed(
+        self, tmp_path: Path, tmp_yaml_file: TmpYamlFile
+    ) -> None:
+        with (
+            tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
+            tmp_yaml_file({"languages": ["ru"]}, filename="course.yaml"),
+        ):
+            course = Course.load(tmp_path)
+
+        assert set(course.exercises[0].explanation) == {"ru", "en"}
+
+    @pytest.mark.parametrize(
+        ("languages", "message"),
+        [
+            ([], "must not be empty"),
+            (["ru", "ru"], "must not repeat a language"),
+            (["ru", "de"], "must be a subset"),
+            ("ru", "must be a list of language codes"),
+            ([1], "must be a list of language codes"),
+        ],
+    )
+    def test_wrong_languages_raise(
+        self,
+        tmp_path: Path,
+        tmp_yaml_file: TmpYamlFile,
+        languages: object,
+        message: str,
+    ) -> None:
+        with (
+            pytest.raises(ValueError, match=message),
+            tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
+            tmp_yaml_file({"languages": languages}, filename="course.yaml"),
+        ):
+            Course.load(tmp_path)
+
+    def test_an_explanation_without_a_course_language_raises(self) -> None:
+        exercise = Exercise.from_dict(
+            dict(make_exercise_data()) | {"explanation": {"ru": "warten + Akk"}}
+        )
+
+        with pytest.raises(
+            ValueError,
+            match=r"explanation has no text for the course languages \['en'\]",
+        ):
+            Course([exercise])
+
+    def test_a_description_without_a_course_language_raises(self) -> None:
+        exercise = make_exercise(description={"ru": "ждать"})
+
+        with pytest.raises(ValueError, match="description has no text"):
+            Course([exercise])
+
+    def test_a_group_title_without_a_course_language_raises(self) -> None:
+        group = TopicGroup(title={"ru": "Группа"}, topics=frozenset({"government"}))
+
+        with pytest.raises(ValueError, match="'group' title has no text"):
+            Course([make_exercise()], topic_groups={"group": group})
+
+    def test_an_instruction_without_a_course_language_raises(self) -> None:
+        with pytest.raises(ValueError, match="'government' instruction has no text"):
+            Course(
+                [make_exercise()],
+                topic_instructions={"government": {"ru": "Вставьте"}},
+            )
+
+    def test_an_instruction_in_an_unknown_language_raises(
+        self, tmp_path: Path, tmp_yaml_file: TmpYamlFile
+    ) -> None:
+        instruction = {"ru": "Вставьте", "en": "Enter", "de": "Ergänzen"}
+        topics = _grouped({"government": {"instruction": instruction}})
+        with (
+            pytest.raises(ValueError, match="instruction keys must be a subset"),
+            tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
+            tmp_yaml_file(topics, filename="topics.yaml"),
+        ):
+            Course.load(tmp_path)

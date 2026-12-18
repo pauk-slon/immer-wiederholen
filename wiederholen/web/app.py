@@ -217,6 +217,14 @@ async def telegram_login_callback(request: Request, state: State) -> Response:
     return response
 
 
+def _check_language(language: Language, course: Course) -> None:
+    # The model checks only that it's a language of the bot
+    if language not in course.languages:
+        raise HTTPException(
+            status_code=400, detail=f"the course has no language {language!r}"
+        )
+
+
 def _to_exercise_dto(
     exercise: Exercise, course: Course, language: Language
 ) -> ExerciseDTO:
@@ -246,6 +254,7 @@ async def next_exercise(
     data: JSONBody[NextExerciseRequest], request: Request, state: State
 ) -> Response[ExerciseDTO | None]:
     course: Course = state["course"]
+    _check_language(data.language, course)
     student_record_book: StudentRecordBook = state["student_record_book"]
     session_store: WebSessionStore = state["session_store"]
     student_id, is_new = await _student_id_from_request(
@@ -282,6 +291,7 @@ async def check_answer(
     data: JSONBody[CheckAnswerRequest], request: Request, state: State
 ) -> Response[CheckAnswerResponse]:
     course: Course = state["course"]
+    _check_language(data.language, course)
     student_record_book: StudentRecordBook = state["student_record_book"]
     session_store: WebSessionStore = state["session_store"]
     # No is_new/cookie handling here, unlike next_exercise: a successful
@@ -322,6 +332,7 @@ async def request_recall(
     data: JSONBody[RecallRequest], request: Request, state: State
 ) -> Response[RecallDTO]:
     course: Course = state["course"]
+    _check_language(data.language, course)
     student_record_book: StudentRecordBook = state["student_record_book"]
     session_store: WebSessionStore = state["session_store"]
     student_id, _ = await _student_id_from_request(

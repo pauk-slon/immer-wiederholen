@@ -1,4 +1,5 @@
 import os
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -124,15 +125,20 @@ def load_bot_info() -> dict[Language, BotInfo] | None:
     }
 
 
-def load_greeting() -> dict[Language, str] | None:
+def load_greeting(languages: Sequence[Language]) -> dict[Language, str] | None:
     # Optional: without it, /start uses the engine's own greeting, which
-    # doesn't name the subject of the course
+    # doesn't name the subject of the course. languages are the course's
     greeting = (_load_bot_yaml() or {}).get("greeting")
     if greeting is None:
         return None
-    if not isinstance(greeting, dict) or set(greeting) != LANGUAGES:
+    if (
+        not isinstance(greeting, dict)
+        or not set(greeting).issubset(LANGUAGES)
+        or not set(languages).issubset(greeting)
+    ):
         raise ValueError(
-            f"bot.yaml greeting must have keys {LANGUAGES}, got {greeting!r}"
+            f"bot.yaml greeting must have keys {list(languages)} and no keys "
+            f"beyond {LANGUAGES}, got {greeting!r}"
         )
     for language, text in greeting.items():
         if not isinstance(text, str) or not text.strip():

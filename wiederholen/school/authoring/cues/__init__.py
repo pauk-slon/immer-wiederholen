@@ -41,7 +41,8 @@ def build_cue_prompt(exercise: Exercise) -> str | None:
         return None
     if exercise.cue is not None:
         return exercise.cue + _STYLE_SUFFIX
-    if exercise.description is None:
+    # A course without English can have a description without it
+    if exercise.description is None or "en" not in exercise.description:
         return None
     return exercise.description["en"] + _STYLE_SUFFIX
 
