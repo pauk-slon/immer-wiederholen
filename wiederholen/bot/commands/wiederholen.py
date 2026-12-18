@@ -308,6 +308,7 @@ def _format_lesson_summary(
     finished_lesson: dict | None,
     language: Language,
     seconds_until_practice: float | None,
+    *,
     gets_lesson_recall: bool,
 ) -> str | None:
     if finished_lesson is None:
@@ -859,7 +860,7 @@ async def _check_answer(
             finished_lesson,
             language,
             seconds_until_practice if limit_reached else None,
-            gets_lesson_recall,
+            gets_lesson_recall=gets_lesson_recall,
         )
         offered = None
         if summary is not None:
