@@ -94,7 +94,9 @@ async def test_shows_the_level_of_each_started_group(
         f"{RU.progress_levels_title}\n"
         f"Формы глаголов: {RU.progress_level.format(percent=33)}\n"
         f"Существительные: {FEW_ANSWERS}\n"
-        f"Предлоги: {NOT_STARTED}\n\n"
+        f"Предлоги: {NOT_STARTED}\n"
+        f"<i>{NOT_STARTED} — {RU.progress_not_started}</i>\n"
+        f"<i>{FEW_ANSWERS} — {RU.progress_few_answers}</i>\n\n"
         f"{RU.progress_today.format(answered_count=0, correct_today=0)}"
     )
 
@@ -206,5 +208,27 @@ async def test_names_the_topics_outside_every_group(
     assert requests[0].text.startswith(
         f"{RU.progress_title}\n\n"
         f"{RU.progress_levels_title}\n"
-        f"{RU.progress_other_topics}: {FEW_ANSWERS}\n\n"
+        f"{RU.progress_other_topics}: {FEW_ANSWERS}\n"
+        f"<i>{FEW_ANSWERS} — {RU.progress_few_answers}</i>\n\n"
     )
+
+
+async def test_escapes_the_title_of_a_group(
+    feed_message: FeedMessage,
+    seed_student_record: SeedStudentRecord,
+    student_id: StudentID,
+) -> None:
+    course = Course(
+        [make_exercise(word="gehen", topic="partizip_ii", level=["A1"])],
+        topic_groups={
+            "verbs": TopicGroup(
+                title={"ru": "Verben <A&B>", "en": "Verbs"},
+                topics=frozenset({"partizip_ii"}),
+            )
+        },
+    )
+
+    requests = await feed_message("/progress", course=course)
+
+    assert f"Verben &lt;A&amp;B&gt;: {NOT_STARTED}" in requests[0].text
+    assert FEW_ANSWERS not in requests[0].text

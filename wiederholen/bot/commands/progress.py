@@ -1,3 +1,5 @@
+import html
+
 from aiogram import Router
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
@@ -27,7 +29,7 @@ FEW_ANSWERS = "⏳"
 def _format_group_level(
     group_level: GroupLevel, course: Course, language: Language
 ) -> str:
-    title = (
+    title = html.escape(
         LOCALES[language].progress_other_topics
         if group_level.group_id is None
         else course.topic_groups[group_level.group_id].title[language]
@@ -61,6 +63,14 @@ async def command_progress(
         streak = tutor.streak()
     blocks = [locale.progress_title]
     if progress.group_levels:
+        legend = []
+        if any(not group_level.is_started for group_level in progress.group_levels):
+            legend.append(f"<i>{NOT_STARTED} — {locale.progress_not_started}</i>")
+        if any(
+            group_level.is_started and group_level.level is None
+            for group_level in progress.group_levels
+        ):
+            legend.append(f"<i>{FEW_ANSWERS} — {locale.progress_few_answers}</i>")
         blocks.append(
             "\n".join(
                 [
@@ -69,6 +79,7 @@ async def command_progress(
                         _format_group_level(group_level, course, language)
                         for group_level in progress.group_levels
                     ),
+                    *legend,
                 ]
             )
         )
@@ -81,6 +92,7 @@ async def command_progress(
     )
     sent = await message.answer(
         "\n\n".join(blocks),
+        parse_mode="HTML",
         reply_markup=make_next_button(locale.btn_continue),
     )
     await remember_buttoned_message(state, sent)

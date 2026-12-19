@@ -173,6 +173,8 @@ class Locale:
     progress_levels_title: str
     progress_other_topics: str
     progress_level: str
+    progress_not_started: str
+    progress_few_answers: str
     nothing_due_text: str
     # Nothing is due, but new words wait over the daily limit
     daily_limit_text: str
@@ -277,6 +279,8 @@ RU: Final = Locale(
     progress_levels_title="Уровень знаний",
     progress_other_topics="Другие темы",
     progress_level="{percent}\u00a0%",
+    progress_not_started="заданий по теме ещё не было",
+    progress_few_answers="мало ответов, чтобы оценить",
     nothing_due_text="🎉 На сегодня всё! Загляните завтра.",
     daily_limit_text="🎉 На сегодня всё!",
     unexpected_message=(
@@ -364,6 +368,8 @@ EN: Final = Locale(
     progress_levels_title="Knowledge level",
     progress_other_topics="Other topics",
     progress_level="{percent}%",
+    progress_not_started="no exercises in this topic yet",
+    progress_few_answers="too few answers to assess",
     nothing_due_text="🎉 That's all for today! Come back tomorrow.",
     daily_limit_text="🎉 That's all for today!",
     unexpected_message=(
@@ -451,6 +457,8 @@ TR: Final = Locale(
     progress_levels_title="Bilgi düzeyi",
     progress_other_topics="Diğer konular",
     progress_level="%{percent}",
+    progress_not_started="bu konuda henüz alıştırma yok",
+    progress_few_answers="değerlendirmek için az cevap",
     nothing_due_text="🎉 Bugünlük bu kadar! Yarın görüşmek üzere!",
     daily_limit_text="🎉 Bugünlük bu kadar!",
     unexpected_message=(
