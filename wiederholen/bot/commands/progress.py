@@ -1,12 +1,10 @@
-import math
-
 from aiogram import Router
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
 
 from wiederholen.bot.commands.wiederholen import make_next_button
-from wiederholen.bot.l10n import LOCALES, append_streak_line, format_count, get_language
+from wiederholen.bot.l10n import LOCALES, format_streak_lines, get_language
 from wiederholen.bot.pending_buttons import (
     clear_stale_buttons,
     remember_buttoned_message,
@@ -22,7 +20,8 @@ from wiederholen.school import (
 
 router = Router()
 
-_LEVEL_BAR_SIZE = 5
+NOT_STARTED = "🆕"
+FEW_ANSWERS = "⏳"
 
 
 def _format_group_level(
@@ -34,11 +33,11 @@ def _format_group_level(
         else course.topic_groups[group_level.group_id].title[language]
     )
     if not group_level.is_started:
-        return f"{title}: {LOCALES[language].progress_not_started}"
+        return f"{title}: {NOT_STARTED}"
     if group_level.level is None:
-        return f"{title}: {LOCALES[language].progress_few_answers}"
-    filled = min(math.floor(group_level.level * _LEVEL_BAR_SIZE + 0.5), _LEVEL_BAR_SIZE)
-    return f"{title}: {'▰' * filled}{'▱' * (_LEVEL_BAR_SIZE - filled)}"
+        return f"{title}: {FEW_ANSWERS}"
+    percent = round(group_level.level * 100)
+    return f"{title}: {LOCALES[language].progress_level.format(percent=percent)}"
 
 
 @router.message(Command("progress"))
@@ -53,8 +52,6 @@ async def command_progress(
     data = await state.get_data()
     language = get_language(data, course)
     locale = LOCALES[language]
-    # progress() and streak() are read-only (see wiederholen.school.tutoring.session) —
-    # open() detects that nothing changed and skips the write on its own.
     student_id = await student_identity_store.resolve_or_create_student_id(
         "telegram", str(message.chat.id)
     )
@@ -62,23 +59,28 @@ async def command_progress(
         tutor = Tutor(course, student_record)
         progress = tutor.progress()
         streak = tutor.streak()
-    text = locale.progress_text.format(
-        answered_today=format_count(progress.answered_today, "exercises", language),
+    blocks = [locale.progress_title]
+    if progress.group_levels:
+        blocks.append(
+            "\n".join(
+                [
+                    locale.progress_levels_title,
+                    *(
+                        _format_group_level(group_level, course, language)
+                        for group_level in progress.group_levels
+                    ),
+                ]
+            )
+        )
+    today = locale.progress_today.format(
         answered_count=progress.answered_today,
         correct_today=progress.correct_today,
     )
-    if progress.group_levels:
-        text += "\n\n" + "\n".join(
-            [
-                locale.progress_levels_title,
-                *(
-                    _format_group_level(group_level, course, language)
-                    for group_level in progress.group_levels
-                ),
-            ]
-        )
+    blocks.append(
+        "\n".join([today, *format_streak_lines(streak, language, locale.streak_text)])
+    )
     sent = await message.answer(
-        append_streak_line(text, streak, language, locale.streak_text),
+        "\n\n".join(blocks),
         reply_markup=make_next_button(locale.btn_continue),
     )
     await remember_buttoned_message(state, sent)

@@ -7,10 +7,15 @@ from aiogram.types import InlineKeyboardMarkup
 from tests.plugins.aiogram import FeedMessage
 from tests.plugins.curriculum import make_exercise
 from tests.plugins.student_record_book import SeedStudentRecord
+from wiederholen.bot.commands.progress import FEW_ANSWERS, NOT_STARTED
 from wiederholen.bot.commands.wiederholen import NEXT_EXERCISE
-from wiederholen.bot.l10n import EN, RU, format_count
+from wiederholen.bot.l10n import EN, RU, Locale, format_count
 from wiederholen.school import Course, StudentID, Tutor
 from wiederholen.school.curriculum import TopicGroup
+
+
+def _without_levels(locale: Locale, **counts: int) -> str:
+    return f"{locale.progress_title}\n\n{locale.progress_today.format(**counts)}"
 
 
 async def test_defaults_to_ru(feed_message: FeedMessage) -> None:
@@ -18,10 +23,7 @@ async def test_defaults_to_ru(feed_message: FeedMessage) -> None:
     requests = await feed_message("/progress", course=Course(exercises))
 
     assert len(requests) == 1
-    assert requests[0].text == RU.progress_text.format(
-        answered_count=0,
-        correct_today=0,
-    )
+    assert requests[0].text == _without_levels(RU, answered_count=0, correct_today=0)
 
 
 async def test_responds_in_current_language(
@@ -33,10 +35,7 @@ async def test_responds_in_current_language(
     requests = await feed_message("/progress", course=Course(exercises))
 
     assert len(requests) == 1
-    assert requests[0].text == EN.progress_text.format(
-        answered_today=format_count(0, "exercises", "en"),
-        correct_today=0,
-    )
+    assert requests[0].text == _without_levels(EN, answered_count=0, correct_today=0)
 
 
 async def test_shows_the_level_of_each_started_group(
@@ -90,13 +89,13 @@ async def test_shows_the_level_of_each_started_group(
     requests = await feed_message("/progress", course=course)
 
     assert len(requests) == 1
-    progress_text = RU.progress_text.format(answered_count=0, correct_today=0)
     assert requests[0].text == (
-        f"{progress_text}\n\n"
+        f"{RU.progress_title}\n\n"
         f"{RU.progress_levels_title}\n"
-        "Формы глаголов: ▰▰▱▱▱\n"
-        f"Существительные: {RU.progress_few_answers}\n"
-        f"Предлоги: {RU.progress_not_started}"
+        f"Формы глаголов: {RU.progress_level.format(percent=33)}\n"
+        f"Существительные: {FEW_ANSWERS}\n"
+        f"Предлоги: {NOT_STARTED}\n\n"
+        f"{RU.progress_today.format(answered_count=0, correct_today=0)}"
     )
 
 
@@ -114,10 +113,7 @@ async def test_reflects_todays_answer_count(
     requests = await feed_message("/progress", course=Course([exercise]))
 
     assert len(requests) == 1
-    assert requests[0].text == RU.progress_text.format(
-        answered_count=12,
-        correct_today=9,
-    )
+    assert requests[0].text == _without_levels(RU, answered_count=12, correct_today=9)
 
 
 async def test_clears_a_stale_button_left_from_wiederholen(
@@ -177,12 +173,9 @@ async def test_reflects_the_streak(
     requests = await feed_message("/progress", course=Course([make_exercise()]))
 
     assert len(requests) == 1
-    progress_text = RU.progress_text.format(
-        answered_count=0,
-        correct_today=0,
-    )
+    today = RU.progress_today.format(answered_count=0, correct_today=0)
     streak_line = RU.streak_text.format(days=format_count(2, "days", "ru"))
-    assert requests[0].text == f"{progress_text}\n\n{streak_line}"
+    assert requests[0].text == f"{RU.progress_title}\n\n{today}\n{streak_line}"
 
 
 async def test_names_the_topics_outside_every_group(
@@ -210,7 +203,8 @@ async def test_names_the_topics_outside_every_group(
         "/progress", course=Course([make_exercise(level=["A1"])])
     )
 
-    assert requests[0].text.endswith(
+    assert requests[0].text.startswith(
+        f"{RU.progress_title}\n\n"
         f"{RU.progress_levels_title}\n"
-        f"{RU.progress_other_topics}: {RU.progress_few_answers}"
+        f"{RU.progress_other_topics}: {FEW_ANSWERS}\n\n"
     )

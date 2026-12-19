@@ -168,11 +168,11 @@ class Locale:
     reminder_snoozed: str
     # After a tap on "Remind me later" when the learner already practiced
     reminder_snooze_not_started: str
-    progress_text: str
+    progress_title: str
+    progress_today: str
     progress_levels_title: str
     progress_other_topics: str
-    progress_few_answers: str
-    progress_not_started: str
+    progress_level: str
     nothing_due_text: str
     # Nothing is due, but new words wait over the daily limit
     daily_limit_text: str
@@ -272,16 +272,11 @@ RU: Final = Locale(
     btn_snooze="Напомнить позже",
     reminder_snoozed="⏰ Хорошо, напомню через час",
     reminder_snooze_not_started="👍 Вы уже занимались",
-    progress_text=(
-        "📊 Ваш прогресс\n"
-        "\n"
-        "Сегодня\n"
-        "📝 Ответов: {answered_count} (верно: {correct_today})"
-    ),
-    progress_levels_title="Уровень по темам",
+    progress_title="📊 Ваш прогресс",
+    progress_today="📝 Сегодня ответов: {answered_count} (верно: {correct_today})",
+    progress_levels_title="Уровень знаний",
     progress_other_topics="Другие темы",
-    progress_few_answers="пока мало ответов",
-    progress_not_started="пока без ответов",
+    progress_level="{percent}\u00a0%",
     nothing_due_text="🎉 На сегодня всё! Загляните завтра.",
     daily_limit_text="🎉 На сегодня всё!",
     unexpected_message=(
@@ -364,16 +359,11 @@ EN: Final = Locale(
     btn_snooze="Remind me later",
     reminder_snoozed="⏰ OK, I'll remind you in an hour",
     reminder_snooze_not_started="👍 You've already practiced",
-    progress_text=(
-        "📊 Your progress\n"
-        "\n"
-        "Today\n"
-        "📝 Answered: {answered_today} (correct: {correct_today})"
-    ),
-    progress_levels_title="Level by topic",
+    progress_title="📊 Your progress",
+    progress_today="📝 Answered today: {answered_count} (correct: {correct_today})",
+    progress_levels_title="Knowledge level",
     progress_other_topics="Other topics",
-    progress_few_answers="not enough answers yet",
-    progress_not_started="no answers yet",
+    progress_level="{percent}%",
     nothing_due_text="🎉 That's all for today! Come back tomorrow.",
     daily_limit_text="🎉 That's all for today!",
     unexpected_message=(
@@ -456,13 +446,11 @@ TR: Final = Locale(
     btn_snooze="Daha sonra hatırlat",
     reminder_snoozed="⏰ Tamam, bir saat sonra hatırlatacağım",
     reminder_snooze_not_started="👍 Zaten çalıştınız",
-    progress_text=(
-        "📊 İlerlemeniz\n\nBugün\n📝 Cevaplar: {answered_count} (doğru: {correct_today})"
-    ),
-    progress_levels_title="Konulara göre seviye",
+    progress_title="📊 İlerlemeniz",
+    progress_today="📝 Bugünkü cevaplar: {answered_count} (doğru: {correct_today})",
+    progress_levels_title="Bilgi düzeyi",
     progress_other_topics="Diğer konular",
-    progress_few_answers="henüz yeterli cevap yok",
-    progress_not_started="henüz cevap yok",
+    progress_level="%{percent}",
     nothing_due_text="🎉 Bugünlük bu kadar! Yarın görüşmek üzere!",
     daily_limit_text="🎉 Bugünlük bu kadar!",
     unexpected_message=(
@@ -514,10 +502,17 @@ def format_practice_streak_line(practice_days: int, language: Language) -> str |
 def append_streak_line(
     text: str, streak: Streak | None, language: Language, line: str
 ) -> str:
+    lines = format_streak_lines(streak, language, line)
+    return f"{text}\n\n" + "\n".join(lines) if lines else text
+
+
+def format_streak_lines(
+    streak: Streak | None, language: Language, line: str
+) -> list[str]:
     # line is streak_text or reminder_streak_text. Without a streak, the
     # message has no streak line at all
     if streak is None:
-        return text
+        return []
     # Rounded up, and at least 1, so the last hour reads "1 h" and not "0 h",
     # even if breaks_at passed after streak() was read
     hours = max(
@@ -529,7 +524,7 @@ def append_streak_line(
         practice_line := format_practice_streak_line(streak.practice_days, language)
     ) is not None:
         lines.append(practice_line)
-    return f"{text}\n\n" + "\n".join(lines)
+    return lines
 
 
 def get_language_code(user: User | None) -> str | None:
