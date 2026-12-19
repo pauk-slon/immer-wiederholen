@@ -2,7 +2,7 @@ import pytest
 
 from tests.plugins.curriculum import make_exercise
 from wiederholen.school.curriculum import Course
-from wiederholen.school.tutoring import AnswerCounts, StudentRecord, Tutor
+from wiederholen.school.tutoring import StudentRecord, Tutor
 
 
 def test_request_recall_records_last_recall_question() -> None:
@@ -132,7 +132,7 @@ def test_check_recall_still_rejects_a_wrong_form_without_the_comma() -> None:
     assert is_correct is False
 
 
-def test_a_recall_doesnt_change_the_answer_counts() -> None:
+def test_a_recall_doesnt_change_the_recent_answers() -> None:
     exercise = make_exercise(recalls=True)
     student_record: dict = {}
     tutor = Tutor(Course([exercise]), student_record)
@@ -142,6 +142,7 @@ def test_a_recall_doesnt_change_the_answer_counts() -> None:
     tutor.check_recall(exercise, recall, "wrong")
     assert tutor.check_recall(exercise, recall, recall.answer[0])
 
-    assert StudentRecord(student_record).get_answer_counts(
+    recent_answers = StudentRecord(student_record).get_recent_answers(
         exercise.word, exercise.topic
-    ) == AnswerCounts(answers=1, mistakes=1)
+    )
+    assert [answer.is_correct for answer in recent_answers] == [False]
