@@ -76,7 +76,6 @@ The date is the day of the decision.
 |---|---|---|---|
 | [0015](0015-web-component-not-iframe.md) | The web widget is a web component, not an iframe | 2026-08-23 | Accepted |
 | [0016](0016-web-sessions-keyed-by-topics.md) | Web sessions are keyed by learner and topics | 2026-08-26 | Accepted |
-| [0038](0038-anonymous-records-expire.md) | Anonymous records expire 90 days after their last change | 2026-12-19 | Accepted |
 
 ### AI-generated content
 

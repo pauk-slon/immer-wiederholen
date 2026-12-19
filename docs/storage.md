@@ -109,4 +109,3 @@ Tests use a real Redis (Valkey), not an in-memory fake. Valkey is fast enough fo
 - [Save a student record only when it changes](adr/0007-save-records-only-when-changed.md) (ADR 0007)
 - [Keep the student record separate from chat state](adr/0008-student-record-separate-from-chat-state.md) (ADR 0008)
 - [One environment variable per store](adr/0009-one-environment-variable-per-store.md) (ADR 0009)
-- [Anonymous records expire 90 days after their last change](adr/0038-anonymous-records-expire.md) (ADR 0038)

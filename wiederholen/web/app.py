@@ -45,7 +45,7 @@ from wiederholen.web.web_student_id import NotAWebStudentIdError, WebStudentID
 _COOKIE_NAME: Final = "wiederholen_student_id"
 _COOKIE_MAX_AGE_SECONDS: Final = 60 * 60 * 24 * 365  # a year — this is the whole point
 # The maximum repetition interval plus a margin, so that a learner who comes
-# back on schedule for a well-learned pair still finds the record (ADR 0038).
+# back on schedule for a well-learned pair still finds the record.
 _ANONYMOUS_RECORD_TTL: Final = timedelta(days=Tutor.MAX_REPETITION_INTERVAL_DAYS + 30)
 
 
@@ -167,8 +167,8 @@ async def _student_id_from_request(
 async def _check_out_record(
     student_record_book: StudentRecordBook, student_id: StudentID
 ) -> AsyncGenerator[dict]:
-    # Every handler opens the record through this, so no handler can save
-    # an anonymous record without its TTL.
+    # Every handler opens the record through this, so every save of an
+    # anonymous record extends its TTL.
     expire_after = (
         _ANONYMOUS_RECORD_TTL if WebStudentID.is_anonymous(student_id) else None
     )
