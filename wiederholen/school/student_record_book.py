@@ -76,8 +76,6 @@ class RedisStudentRecordBook(StudentRecordBook):
             await self.redis.delete(key)
             return
         if expire_after is None:
-            # A plain SET would drop the key's TTL, so a caller that forgot
-            # expire_after would make an expiring record permanent.
             await self.redis.set(key, json.dumps(student_record), keepttl=True)
         else:
             await self.redis.set(key, json.dumps(student_record), ex=expire_after)

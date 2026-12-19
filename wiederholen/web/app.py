@@ -44,8 +44,6 @@ from wiederholen.web.web_student_id import NotAWebStudentIdError, WebStudentID
 
 _COOKIE_NAME: Final = "wiederholen_student_id"
 _COOKIE_MAX_AGE_SECONDS: Final = 60 * 60 * 24 * 365  # a year — this is the whole point
-# The maximum repetition interval plus a margin, so that a learner who comes
-# back on schedule for a well-learned pair still finds the record.
 _ANONYMOUS_RECORD_TTL: Final = timedelta(days=Tutor.MAX_REPETITION_INTERVAL_DAYS + 30)
 
 
@@ -139,10 +137,8 @@ _BROWSER_PREFIX: Final = "browser:"
 async def _student_id_from_request(
     request: Request, student_identity_store: StudentIdentityStore
 ) -> tuple[StudentID, str]:
-    """Returns `(student_id, cookie)`: the cookie value that identifies the
-    learner, which is the request's own value when it resolved and a new
-    anonymous id otherwise. Never the `student_id` of a logged-in learner.
-    """
+    """`cookie` is the request's own value if it resolved, else a new
+    anonymous id, never a logged-in learner's `student_id`."""
     raw = request.cookies.get(_COOKIE_NAME)
     if raw is not None:
         if raw.startswith(_BROWSER_PREFIX):
@@ -167,8 +163,6 @@ async def _student_id_from_request(
 async def _check_out_record(
     student_record_book: StudentRecordBook, student_id: StudentID
 ) -> AsyncGenerator[dict]:
-    # Every handler opens the record through this, so every save of an
-    # anonymous record extends its TTL.
     expire_after = (
         _ANONYMOUS_RECORD_TTL if WebStudentID.is_anonymous(student_id) else None
     )
@@ -305,8 +299,6 @@ async def next_exercise(
         body = _to_exercise_dto(exercise, course, language)
 
     response = Response(body)
-    # Set on every /next, not only for a new id, so the cookie lives a year
-    # from the last visit, not from the first one.
     _set_cookie(response, cookie, state["cookie_domain"])
     return response
 
