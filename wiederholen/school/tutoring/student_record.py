@@ -1,6 +1,6 @@
 from collections.abc import Generator, Iterator
 from datetime import UTC, date, datetime, timedelta
-from typing import Annotated, Final, NotRequired, TypedDict, TypeIs
+from typing import Annotated, Final, NamedTuple, NotRequired, TypedDict, TypeIs
 
 from pydantic import AfterValidator, TypeAdapter, ValidationError
 
@@ -9,6 +9,13 @@ class _ScheduleEntry(TypedDict):
     repetition_interval: int
     due_date: Annotated[str, AfterValidator(date.fromisoformat)]
     introduced_at: NotRequired[Annotated[str, AfterValidator(date.fromisoformat)]]
+    answers: NotRequired[int]
+    mistakes: NotRequired[int]
+
+
+class AnswerCounts(NamedTuple):
+    answers: int
+    mistakes: int
 
 
 class LastExercise(TypedDict):
@@ -98,12 +105,19 @@ class StudentRecord:
         # never been scheduled at all) behind the same 0 an entry that
         # already existed (e.g. queued via a chain) would report.
         prev_repetition_interval = self.get_repetition_interval(word, topic)
-        is_new = self.introduce_pair(word, topic)
+        schedule_entry = self._get_or_create_schedule_entry(word, topic)
+        is_new = self._introduce(schedule_entry)
+        schedule_entry["answers"] = schedule_entry.get("answers", 0) + 1
+        schedule_entry["mistakes"] = schedule_entry.get("mistakes", 0) + (
+            0 if is_answer_correct else 1
+        )
         return is_new, prev_repetition_interval
 
     def introduce_pair(self, word: str, topic: str) -> bool:
         # False if the pair was introduced before
-        schedule_entry = self._get_or_create_schedule_entry(word, topic)
+        return self._introduce(self._get_or_create_schedule_entry(word, topic))
+
+    def _introduce(self, schedule_entry: _ScheduleEntry) -> bool:
         if "introduced_at" in schedule_entry:
             return False
         schedule_entry["introduced_at"] = self._today.isoformat()
@@ -231,6 +245,15 @@ class StudentRecord:
             schedule_entry["repetition_interval"]
             if schedule_entry is not None
             else None
+        )
+
+    def get_answer_counts(self, word: str, topic: str) -> AnswerCounts:
+        schedule_entry = self._get_schedule_entry(word, topic)
+        if schedule_entry is None:
+            return AnswerCounts(answers=0, mistakes=0)
+        return AnswerCounts(
+            answers=schedule_entry.get("answers", 0),
+            mistakes=schedule_entry.get("mistakes", 0),
         )
 
     def _get_or_create_schedule_entry(self, word: str, topic: str) -> _ScheduleEntry:

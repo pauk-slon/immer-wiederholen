@@ -20,7 +20,7 @@ The schedule is per **pair** of word and topic. For example, `singen` in `partiz
 {
   "word_schedule": {
     "singen": {
-      "partizip_ii": {"repetition_interval": 4, "due_date": "2026-10-28", "introduced_at": "2026-10-20"}
+      "partizip_ii": {"repetition_interval": 4, "due_date": "2026-10-28", "introduced_at": "2026-10-20", "answers": 5, "mistakes": 1}
     }
   }
 }
@@ -31,8 +31,12 @@ The schedule is per **pair** of word and topic. For example, `singen` in `partiz
 | `repetition_interval` | the number of days until the pair is due again after a correct answer. It grows with each correct answer |
 | `due_date` | the day when the pair is due next |
 | `introduced_at` | the day of the first answer to the pair. The field is absent until then. It is set once and never changes |
+| `answers` | the number of answers to the exercises of the pair |
+| `mistakes` | the number of wrong answers among them |
 
 A pair can have an entry without `introduced_at`. This happens when a link schedules a topic for a word before the learner has seen it (see [Linked topics](#linked-topics)).
+
+`answers` and `mistakes` keep data for statistics. The schedule doesn't use them. A wrong answer resets the interval to 0, so the interval shows only the answers since the last mistake. The counters show all answers to the pair. Only `check_answer()` changes them. An answer to a [recall](#recalls) or a mistake in a [lesson recall](#mistakes-in-a-lesson-recall) doesn't change them, because these are different tasks. An entry without the counters counts as 0 answers and 0 mistakes. This is true for an entry that a link created and for an entry from before the counters. `/reset` deletes the counters with the schedule.
 
 The record also has these keys:
 
@@ -284,7 +288,7 @@ A record without `practice_streak` has 0 and no marks. `Tutor` reports `Practice
 
 ## Resetting
 
-`/reset` calls `StudentRecord.reset_progress(student_record)`. It deletes the schedule and today's answer counts. Without the reset of the counts, `/progress` would still show today's answers right after a reset.
+`/reset` calls `StudentRecord.reset_progress(student_record)`. It deletes the schedule, which also deletes the counters of each pair. It also deletes today's answer counts. Without the reset of the counts, `/progress` would still show today's answers right after a reset.
 
 It keeps the rest of the record, which is today's "One more lesson" grants, `last_exercise`, `last_reminded_at`, `snoozed_until`, `last_lesson_finished_at`, `streak` and `practice_streak`. A reset changes the schedule, not the practice habit, so the streak and the streak with practice continue. A reset also doesn't cancel a reminder that the learner asked for with a snooze.
 

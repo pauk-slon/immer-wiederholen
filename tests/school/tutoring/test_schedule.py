@@ -6,7 +6,7 @@ import pytest
 
 from tests.plugins.curriculum import make_exercise
 from wiederholen.school.curriculum import Course, Exercise
-from wiederholen.school.tutoring import RecallMode, StudentRecord, Tutor
+from wiederholen.school.tutoring import AnswerCounts, RecallMode, StudentRecord, Tutor
 
 
 def _tomorrow() -> str:
@@ -699,6 +699,73 @@ def test_malformed_schedule_entry_is_overwritten_on_check_answer(
     entry = state["word_schedule"]["warten"]["government"]
     assert entry["repetition_interval"] == 0
     assert entry["due_date"] == today.isoformat()
+
+
+class TestAnswerCounts:
+    def test_counts_the_answers_and_the_mistakes_of_a_pair(self) -> None:
+        exercise = make_exercise(word="warten", answer="auf")
+        state: dict = {}
+        tutor = Tutor(Course([exercise]), state)
+
+        for answer in ["auf", "für", "auf"]:
+            tutor.check_answer(exercise, answer)
+
+        assert StudentRecord(state).get_answer_counts(
+            "warten", "government"
+        ) == AnswerCounts(answers=3, mistakes=1)
+
+    def test_an_entry_without_counters_counts_from_zero(self) -> None:
+        exercise = make_exercise(word="warten", answer="auf")
+        state = {
+            "word_schedule": {
+                "warten": {
+                    "government": {
+                        "repetition_interval": 8,
+                        "due_date": datetime.now(UTC).date().isoformat(),
+                        "introduced_at": "2026-01-01",
+                    },
+                },
+            }
+        }
+        assert StudentRecord(state).get_answer_counts(
+            "warten", "government"
+        ) == AnswerCounts(answers=0, mistakes=0)
+
+        Tutor(Course([exercise]), state).check_answer(exercise, "für")
+
+        assert StudentRecord(state).get_answer_counts(
+            "warten", "government"
+        ) == AnswerCounts(answers=1, mistakes=1)
+
+    def test_a_linked_pair_has_no_answers(self) -> None:
+        partizip = make_exercise(word="singen", topic="partizip_ii", answer="gesungen")
+        wortstellung = make_exercise(
+            word="singen", topic="perfekt_wortstellung", answer="gesungen"
+        )
+        state: dict = {}
+        course = Course(
+            [partizip, wortstellung],
+            word_chained_topics={"partizip_ii": ["perfekt_wortstellung"]},
+        )
+
+        Tutor(course, state).check_answer(partizip, "gesungen")
+
+        record = StudentRecord(state)
+        assert record.get_repetition_interval("singen", "perfekt_wortstellung") == 0
+        assert record.get_answer_counts(
+            "singen", "perfekt_wortstellung"
+        ) == AnswerCounts(answers=0, mistakes=0)
+
+    def test_a_reset_clears_the_counters(self) -> None:
+        exercise = make_exercise(word="warten", answer="auf")
+        state: dict = {}
+        Tutor(Course([exercise]), state).check_answer(exercise, "für")
+
+        StudentRecord.reset_progress(state)
+
+        assert StudentRecord(state).get_answer_counts(
+            "warten", "government"
+        ) == AnswerCounts(answers=0, mistakes=0)
 
 
 class TestChainedTopics:
