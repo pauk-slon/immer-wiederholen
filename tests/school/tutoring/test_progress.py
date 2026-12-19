@@ -1,122 +1,36 @@
 from datetime import UTC, datetime, timedelta
 
 from tests.plugins.curriculum import make_exercise
-from wiederholen.school.curriculum import Course
-from wiederholen.school.tutoring import Tutor
+from wiederholen.school.curriculum import Course, Exercise, TopicGroup
+from wiederholen.school.tutoring import GroupLevel, LevelProgress, Tutor
 
 
-def test_progress_word_with_no_scheduled_topics_is_neither_learning_nor_mastered() -> (
-    None
-):
-    exercise = make_exercise(word="warten")
-
-    progress = Tutor(Course([exercise]), {}).progress()
-
-    assert progress.learning == 0
-    assert progress.mastered == 0
-
-
-def test_progress_word_below_max_interval_is_learning() -> None:
-    exercise = make_exercise(word="warten")
-    student_record = {
-        "word_schedule": {
-            "warten": {
-                "government": {
-                    "repetition_interval": 30,
-                    "due_date": (
-                        datetime.now(UTC).date() + timedelta(days=20)
-                    ).isoformat(),
-                },
-            },
-        }
-    }
-
-    progress = Tutor(Course([exercise]), student_record).progress()
-
-    assert progress.learning == 1
-    assert progress.mastered == 0
-
-
-def test_progress_word_at_max_interval_is_mastered() -> None:
-    exercise = make_exercise(word="warten")
-    student_record = {
-        "word_schedule": {
-            "warten": {
-                "government": {
-                    "repetition_interval": 60,
-                    "due_date": (
-                        datetime.now(UTC).date() + timedelta(days=60)
-                    ).isoformat(),
-                },
-            },
-        }
-    }
-
-    progress = Tutor(Course([exercise]), student_record).progress()
-
-    assert progress.mastered == 1
-    assert progress.learning == 0
-
-
-def test_progress_word_is_learning_until_every_one_of_its_topics_is_mastered() -> None:
-    # sprechen has two independently scheduled topics; only one is maxed out, so
-    # the word as a whole isn't "mastered" yet.
-    government = make_exercise(word="sprechen", topic="government", answer="auf")
-    partizip = make_exercise(word="sprechen", topic="partizip_ii", answer="gesprochen")
+def _entry(repetition_interval: int) -> dict:
     today = datetime.now(UTC).date()
-    student_record = {
-        "word_schedule": {
-            "sprechen": {
-                "government": {
-                    "repetition_interval": 60,
-                    "due_date": (today + timedelta(days=60)).isoformat(),
-                },
-                "partizip_ii": {
-                    "repetition_interval": 4,
-                    "due_date": (today + timedelta(days=4)).isoformat(),
-                },
-            },
-        }
+    return {
+        "repetition_interval": repetition_interval,
+        "due_date": (today + timedelta(days=repetition_interval)).isoformat(),
+        "introduced_at": (today - timedelta(days=30)).isoformat(),
     }
 
-    progress = Tutor(Course([government, partizip]), student_record).progress()
 
-    assert progress.learning == 1
-    assert progress.mastered == 0
-
-
-def test_progress_word_with_no_scheduled_topics_at_all_is_not_learning() -> None:
-    # A word entirely untouched shouldn't inflate "learning" — it's still new,
-    # just not surfaced as its own bucket anymore.
-    government = make_exercise(word="sprechen", topic="government", answer="auf")
-    partizip = make_exercise(word="sprechen", topic="partizip_ii", answer="gesprochen")
-
-    progress = Tutor(Course([government, partizip]), {}).progress()
-
-    assert progress.learning == 0
-    assert progress.mastered == 0
+def _course(exercises: list[Exercise], **groups: set[str]) -> Course:
+    return Course(
+        exercises,
+        topic_groups={
+            group_id: TopicGroup(
+                title={"ru": group_id, "en": group_id}, topics=frozenset(topics)
+            )
+            for group_id, topics in groups.items()
+        },
+    )
 
 
-def test_progress_counts_distinct_words_not_schedule_keys() -> None:
-    # Two YAML entries for the same word+topic share one schedule key.
-    duplicate_1 = make_exercise(word="helfen")
-    duplicate_2 = make_exercise(word="helfen")
-    student_record = {
-        "word_schedule": {
-            "helfen": {
-                "government": {
-                    "repetition_interval": 30,
-                    "due_date": (
-                        datetime.now(UTC).date() + timedelta(days=20)
-                    ).isoformat(),
-                },
-            },
-        }
-    }
-
-    progress = Tutor(Course([duplicate_1, duplicate_2]), student_record).progress()
-
-    assert progress.learning == 1
+def _verbs(levels: dict[str, list[str]]) -> list[Exercise]:
+    return [
+        make_exercise(word=word, topic="partizip_ii", level=level)
+        for word, level in levels.items()
+    ]
 
 
 def test_progress_does_not_persist_entries_for_unscheduled_topics() -> None:
@@ -128,122 +42,184 @@ def test_progress_does_not_persist_entries_for_unscheduled_topics() -> None:
     assert student_record == {}
 
 
-def test_progress_remaining_today_counts_overdue_reviews() -> None:
-    exercise = make_exercise(word="warten")
-    today = datetime.now(UTC).date()
-    student_record = {
+def test_a_group_without_a_started_pair_isnt_shown() -> None:
+    exercises = _verbs({"gehen": ["A1"]})
+
+    progress = Tutor(_course(exercises, verbs={"partizip_ii"}), {}).progress()
+
+    assert progress.group_levels == ()
+
+
+def test_a_group_without_levels_isnt_shown() -> None:
+    exercise = make_exercise(word="gehen", topic="partizip_ii")
+    record = {"word_schedule": {"gehen": {"partizip_ii": _entry(8)}}}
+
+    progress = Tutor(_course([exercise], verbs={"partizip_ii"}), record).progress()
+
+    assert progress.group_levels == ()
+
+
+def test_a_started_group_shows_the_share_of_known_pairs_of_its_lowest_level() -> None:
+    exercises = _verbs({"gehen": ["A1"], "sehen": ["A1"], "fahren": ["A2"]})
+    record = {
         "word_schedule": {
-            "warten": {
-                "government": {
-                    "repetition_interval": 30,
-                    "due_date": (today - timedelta(days=1)).isoformat(),
-                },
-            },
+            "gehen": {"partizip_ii": _entry(4)},
+            "sehen": {"partizip_ii": _entry(2)},
         }
     }
 
-    assert Tutor(Course([exercise]), student_record).progress().remaining_today == 1
+    progress = Tutor(_course(exercises, verbs={"partizip_ii"}), record).progress()
+
+    assert progress.group_levels == (
+        GroupLevel(
+            group_id="verbs",
+            reached_level=None,
+            next_level=LevelProgress(level="A1", known_share=0.5),
+        ),
+    )
 
 
-def test_progress_remaining_today_counts_a_due_but_not_yet_introduced_pair() -> None:
-    # A pair expedited via a chain/gate (real entry, due today) but never
-    # actually answered — next_exercise() would present it right now, so it
-    # counts toward remaining_today even though it isn't "introduced" yet.
-    exercise = make_exercise(word="mit", topic="preposition_meaning")
-    today = datetime.now(UTC).date()
-    student_record = {
+def test_a_level_is_reached_when_70_percent_of_its_pairs_are_known() -> None:
+    a1_words = [f"a1_{i}" for i in range(10)]
+    exercises = _verbs({word: ["A1"] for word in a1_words} | {"fahren": ["A2"]})
+    record = {
+        "word_schedule": {word: {"partizip_ii": _entry(4)} for word in a1_words[:7]}
+    }
+
+    progress = Tutor(_course(exercises, verbs={"partizip_ii"}), record).progress()
+
+    assert progress.group_levels == (
+        GroupLevel(
+            group_id="verbs",
+            reached_level="A1",
+            next_level=LevelProgress(level="A2", known_share=0.0),
+        ),
+    )
+
+
+def test_a_higher_level_isnt_reached_before_the_lower_one() -> None:
+    exercises = _verbs({"gehen": ["A1"], "sehen": ["A1"], "fahren": ["A2"]})
+    record = {
         "word_schedule": {
-            "mit": {
-                "preposition_meaning": {
-                    "repetition_interval": 0,
-                    "due_date": today.isoformat(),
-                },
-            },
+            "gehen": {"partizip_ii": _entry(0)},
+            "fahren": {"partizip_ii": _entry(8)},
         }
     }
 
-    assert Tutor(Course([exercise]), student_record).progress().remaining_today == 1
+    progress = Tutor(_course(exercises, verbs={"partizip_ii"}), record).progress()
+
+    assert progress.group_levels[0].reached_level is None
+    assert progress.group_levels[0].next_level == LevelProgress(
+        level="A1", known_share=0.0
+    )
 
 
-def test_progress_remaining_today_does_not_count_untouched_pairs() -> None:
-    # Untouched pairs (no schedule entry at all) are never "due" — unlike an
-    # earlier design (issue #119), remaining_today no longer estimates new
-    # material at all, so a large untouched course can't inflate it either.
-    exercises = [make_exercise(word=f"untouched{i}") for i in range(50)]
+def test_a_pair_between_two_levels_belongs_to_the_higher_one() -> None:
+    exercises = _verbs({"gehen": ["A1"], "fahren": ["A2", "B1"]})
+    record = {"word_schedule": {"gehen": {"partizip_ii": _entry(4)}}}
 
-    assert Tutor(Course(exercises), {}).progress().remaining_today == 0
+    progress = Tutor(_course(exercises, verbs={"partizip_ii"}), record).progress()
 
-
-def test_progress_new_today_counts_words_introduced_today() -> None:
-    exercise = make_exercise(word="warten", answer="auf")
-    student_record: dict = {}
-    tutor = Tutor(Course([exercise]), student_record)
-
-    tutor.check_answer(exercise, "auf")
-
-    assert tutor.progress().new_today == 1
+    assert progress.group_levels[0].reached_level == "A1"
+    assert progress.group_levels[0].next_level == LevelProgress(
+        level="B1", known_share=0.0
+    )
 
 
-def test_progress_new_today_counts_distinct_words_not_pairs() -> None:
-    # sprechen has two independently scheduled topics; answering both today
-    # is still just one new word for the day, not two.
-    government = make_exercise(word="sprechen", topic="government", answer="auf")
-    partizip = make_exercise(word="sprechen", topic="partizip_ii", answer="gesprochen")
-    student_record: dict = {}
-    tutor = Tutor(Course([government, partizip]), student_record)
-
-    tutor.check_answer(government, "auf")
-    tutor.check_answer(partizip, "gesprochen")
-
-    assert tutor.progress().new_today == 1
-
-
-def test_progress_new_today_is_zero_before_anything_is_answered() -> None:
-    exercise = make_exercise(word="warten")
-
-    assert Tutor(Course([exercise]), {}).progress().new_today == 0
-
-
-def test_progress_new_today_excludes_a_queued_but_never_answered_word() -> None:
-    # A pair expedited via a chain/gate has a real schedule entry (so it's
-    # no longer "untouched") but was never actually answered — no
-    # introduced_at anywhere for this word. Queued isn't introduced.
-    exercise = make_exercise(word="mit", topic="preposition_meaning")
-    today = datetime.now(UTC).date()
-    student_record = {
+def test_a_group_with_every_level_reached_has_no_next_level() -> None:
+    exercises = _verbs({"gehen": ["A1"], "fahren": ["A2"]})
+    record = {
         "word_schedule": {
-            "mit": {
-                "preposition_meaning": {
-                    "repetition_interval": 0,
-                    "due_date": today.isoformat(),
-                },
-            },
+            "gehen": {"partizip_ii": _entry(4)},
+            "fahren": {"partizip_ii": _entry(16)},
         }
     }
 
-    assert Tutor(Course([exercise]), student_record).progress().new_today == 0
+    progress = Tutor(_course(exercises, verbs={"partizip_ii"}), record).progress()
+
+    assert progress.group_levels == (
+        GroupLevel(group_id="verbs", reached_level="A2", next_level=None),
+    )
 
 
-def test_progress_new_today_excludes_a_word_already_introduced_earlier() -> None:
-    # sprechen's government was introduced 3 days ago; today its
-    # partizip_ii gets its first answer too. The word itself started 3
-    # days ago, so today's tally shouldn't count it again.
-    government = make_exercise(word="sprechen", topic="government", answer="auf")
-    partizip = make_exercise(word="sprechen", topic="partizip_ii", answer="gesprochen")
-    today = datetime.now(UTC).date()
-    student_record = {
+def test_a_pair_that_a_link_scheduled_doesnt_start_a_group() -> None:
+    exercises = _verbs({"gehen": ["A1"]})
+    today = datetime.now(UTC).date().isoformat()
+    record = {
         "word_schedule": {
-            "sprechen": {
-                "government": {
-                    "repetition_interval": 4,
-                    "due_date": today.isoformat(),
-                    "introduced_at": (today - timedelta(days=3)).isoformat(),
-                },
-            },
+            "gehen": {"partizip_ii": {"repetition_interval": 0, "due_date": today}}
         }
     }
-    tutor = Tutor(Course([government, partizip]), student_record)
 
-    tutor.check_answer(partizip, "gesprochen")
+    progress = Tutor(_course(exercises, verbs={"partizip_ii"}), record).progress()
 
-    assert tutor.progress().new_today == 0
+    assert progress.group_levels == ()
+
+
+def test_groups_come_in_the_order_of_the_course() -> None:
+    verb = make_exercise(word="gehen", topic="partizip_ii", level=["A1"])
+    noun = make_exercise(word="Haus", topic="genus", answer="das", level=["A1"])
+    record = {
+        "word_schedule": {
+            "gehen": {"partizip_ii": _entry(1)},
+            "Haus": {"genus": _entry(1)},
+        }
+    }
+    course = _course([verb, noun], nouns={"genus"}, verbs={"partizip_ii"})
+
+    progress = Tutor(course, record).progress()
+
+    assert [level.group_id for level in progress.group_levels] == ["nouns", "verbs"]
+
+
+def test_a_group_counts_the_pairs_of_all_its_topics() -> None:
+    exercises = [
+        make_exercise(word="gehen", topic="partizip_ii", level=["A1"]),
+        make_exercise(word="gehen", topic="praeteritum", level=["A1"]),
+    ]
+    record = {"word_schedule": {"gehen": {"partizip_ii": _entry(4)}}}
+
+    progress = Tutor(
+        _course(exercises, verbs={"partizip_ii", "praeteritum"}), record
+    ).progress()
+
+    assert progress.group_levels[0].next_level == LevelProgress(
+        level="A1", known_share=0.5
+    )
+
+
+def test_topics_outside_every_group_come_last_as_one_group() -> None:
+    verb = make_exercise(word="gehen", topic="partizip_ii", level=["A1"])
+    noun = make_exercise(word="Haus", topic="genus", answer="das", level=["A1"])
+    record = {
+        "word_schedule": {
+            "gehen": {"partizip_ii": _entry(4)},
+            "Haus": {"genus": _entry(1)},
+        }
+    }
+
+    progress = Tutor(_course([verb, noun], verbs={"partizip_ii"}), record).progress()
+
+    assert progress.group_levels == (
+        GroupLevel(group_id="verbs", reached_level="A1", next_level=None),
+        GroupLevel(
+            group_id=None,
+            reached_level=None,
+            next_level=LevelProgress(level="A1", known_share=0.0),
+        ),
+    )
+
+
+def test_a_course_without_groups_is_one_group() -> None:
+    exercises = _verbs({"gehen": ["A1"], "fahren": ["A2"]})
+    record = {"word_schedule": {"gehen": {"partizip_ii": _entry(4)}}}
+
+    progress = Tutor(Course(exercises), record).progress()
+
+    assert progress.group_levels == (
+        GroupLevel(
+            group_id=None,
+            reached_level="A1",
+            next_level=LevelProgress(level="A2", known_share=0.0),
+        ),
+    )

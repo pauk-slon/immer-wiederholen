@@ -1,7 +1,9 @@
 from wiederholen.school.tutoring.events import RecallMode
 from wiederholen.school.tutoring.session import (
     FinishedLesson,
+    GroupLevel,
     LessonProgress,
+    LevelProgress,
     Mark,
     Progress,
     ReminderKind,
@@ -14,7 +16,9 @@ from wiederholen.school.tutoring.student_record import AnswerCounts, StudentReco
 __all__ = [
     "AnswerCounts",
     "FinishedLesson",
+    "GroupLevel",
     "LessonProgress",
+    "LevelProgress",
     "Mark",
     "Progress",
     "RecallMode",

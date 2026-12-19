@@ -77,51 +77,6 @@ def test_next_exercise_returns_none_when_the_whole_course_is_gated() -> None:
     assert exercise_ is None
 
 
-def test_progress_remaining_today_is_zero_for_empty_course() -> None:
-    assert Tutor(Course([]), {}).progress().remaining_today == 0
-
-
-def test_progress_remaining_today_excludes_not_yet_due_topics() -> None:
-    exercise = make_exercise(word="warten")
-    student_record = {
-        "word_schedule": {
-            "warten": {
-                "government": {
-                    "repetition_interval": 30,
-                    "due_date": (
-                        datetime.now(UTC).date() + timedelta(days=20)
-                    ).isoformat(),
-                },
-            },
-        }
-    }
-
-    assert Tutor(Course([exercise]), student_record).progress().remaining_today == 0
-
-
-def test_progress_remaining_today_counts_shared_schedule_key_once() -> None:
-    # Two YAML entries for the same word+topic share one schedule key, so a
-    # due review counts once regardless of how many entries back it.
-    duplicate_1 = make_exercise(word="helfen")
-    duplicate_2 = make_exercise(word="helfen")
-    student_record = {
-        "word_schedule": {
-            "helfen": {
-                "government": {
-                    "repetition_interval": 30,
-                    "due_date": (
-                        datetime.now(UTC).date() - timedelta(days=1)
-                    ).isoformat(),
-                },
-            },
-        }
-    }
-
-    progress = Tutor(Course([duplicate_1, duplicate_2]), student_record).progress()
-
-    assert progress.remaining_today == 1
-
-
 def test_new_topic_is_always_due() -> None:
     exercise = make_exercise(word="warten")
     tutor = Tutor(Course([exercise]), {})
@@ -309,7 +264,6 @@ def test_malformed_schedule_entry_is_treated_as_unscheduled(malformed_entry) -> 
 def test_malformed_topic_key_is_ignored() -> None:
     # A topic-level key that isn't a string (e.g. corrupted data) is
     # skipped, not treated as a real topic.
-    exercise = make_exercise(word="warten", answer="auf")
     today = datetime.now(UTC).date()
     state = {
         "word_schedule": {
@@ -327,9 +281,10 @@ def test_malformed_topic_key_is_ignored() -> None:
             },
         }
     }
-    tutor = Tutor(Course([exercise]), state)
 
-    assert tutor.progress().new_today == 1
+    assert list(StudentRecord(state).iter_scheduled_pairs()) == [
+        ("warten", "government")
+    ]
 
 
 def test_malformed_word_schedule_is_treated_as_unscheduled() -> None:
@@ -908,7 +863,6 @@ class TestChainedTopics:
         tutor.check_answer(case_exercise, "Freund")
 
         assert tutor.next_exercise() is None
-        assert tutor.progress().remaining_today == 0
 
     def test_ignores_chained_topic_with_no_exercises(self) -> None:
         case_exercise = make_exercise(
@@ -1160,41 +1114,6 @@ class TestChainedTopicGating:
         for _ in range(50):
             assert _next(tutor).topic == "preposition_case"
 
-    def test_progress_remaining_today_excludes_locked_topics(self) -> None:
-        # A locked (gated, never expedited) topic has no schedule entry at
-        # all, so it can never contribute to remaining_today — only a real
-        # due review of the unlocked source topic does.
-        case_exercise = make_exercise(
-            word="mit", topic="preposition_case", answer="Freund"
-        )
-        meaning_exercise = make_exercise(
-            word="mit", topic="preposition_meaning", answer="mit"
-        )
-        chained_topics = {"preposition_case": ["preposition_meaning"]}
-        gated_topics = frozenset({"preposition_meaning"})
-        student_record = {
-            "word_schedule": {
-                "mit": {
-                    "preposition_case": {
-                        "repetition_interval": 30,
-                        "due_date": (
-                            datetime.now(UTC).date() - timedelta(days=1)
-                        ).isoformat(),
-                    },
-                },
-            }
-        }
-        tutor = Tutor(
-            Course(
-                [case_exercise, meaning_exercise],
-                word_chained_topics=chained_topics,
-                gated_topics=gated_topics,
-            ),
-            student_record,
-        )
-
-        assert tutor.progress().remaining_today == 1
-
     def test_unrelated_topic_is_never_locked(self) -> None:
         government_exercise = make_exercise(word="warten", topic="government")
         chained_topics = {"preposition_case": ["preposition_meaning"]}
@@ -1222,6 +1141,68 @@ def _introduced_today_schedule(count: int, today: date) -> dict:
         }
         for i in range(count)
     }
+
+
+class TestWordsIntroducedToday:
+    def test_counts_words_introduced_today(self) -> None:
+        exercise = make_exercise(word="warten", answer="auf")
+        student_record: dict = {}
+        tutor = Tutor(Course([exercise]), student_record)
+
+        tutor.check_answer(exercise, "auf")
+
+        assert len(StudentRecord(student_record).get_words_introduced_today()) == 1
+
+    def test_counts_distinct_words_not_pairs(self) -> None:
+        government = make_exercise(word="sprechen", topic="government", answer="auf")
+        partizip = make_exercise(
+            word="sprechen", topic="partizip_ii", answer="gesprochen"
+        )
+        student_record: dict = {}
+        tutor = Tutor(Course([government, partizip]), student_record)
+
+        tutor.check_answer(government, "auf")
+        tutor.check_answer(partizip, "gesprochen")
+
+        assert len(StudentRecord(student_record).get_words_introduced_today()) == 1
+
+    def test_excludes_a_queued_but_never_answered_word(self) -> None:
+        today = datetime.now(UTC).date()
+        student_record = {
+            "word_schedule": {
+                "mit": {
+                    "preposition_meaning": {
+                        "repetition_interval": 0,
+                        "due_date": today.isoformat(),
+                    },
+                },
+            }
+        }
+
+        assert len(StudentRecord(student_record).get_words_introduced_today()) == 0
+
+    def test_excludes_a_word_already_introduced_earlier(self) -> None:
+        government = make_exercise(word="sprechen", topic="government", answer="auf")
+        partizip = make_exercise(
+            word="sprechen", topic="partizip_ii", answer="gesprochen"
+        )
+        today = datetime.now(UTC).date()
+        student_record = {
+            "word_schedule": {
+                "sprechen": {
+                    "government": {
+                        "repetition_interval": 4,
+                        "due_date": today.isoformat(),
+                        "introduced_at": (today - timedelta(days=3)).isoformat(),
+                    },
+                },
+            }
+        }
+        tutor = Tutor(Course([government, partizip]), student_record)
+
+        tutor.check_answer(partizip, "gesprochen")
+
+        assert len(StudentRecord(student_record).get_words_introduced_today()) == 0
 
 
 class TestNewWordDailyCap:

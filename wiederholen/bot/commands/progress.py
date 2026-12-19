@@ -1,3 +1,5 @@
+import math
+
 from aiogram import Router
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
@@ -9,9 +11,40 @@ from wiederholen.bot.pending_buttons import (
     clear_stale_buttons,
     remember_buttoned_message,
 )
-from wiederholen.school import Course, StudentIdentityStore, StudentRecordBook, Tutor
+from wiederholen.school import (
+    Course,
+    GroupLevel,
+    Language,
+    StudentIdentityStore,
+    StudentRecordBook,
+    Tutor,
+)
 
 router = Router()
+
+_LEVEL_BAR_SIZE = 5
+
+
+def _format_group_level(
+    group_level: GroupLevel, course: Course, language: Language
+) -> str:
+    title = (
+        LOCALES[language].progress_other_topics
+        if group_level.group_id is None
+        else course.topic_groups[group_level.group_id].title[language]
+    )
+    if group_level.next_level is None:
+        return f"{title}: {group_level.reached_level} ✅"
+    # Only whole segments, so the bar never shows more than the learner knows
+    filled = math.floor(group_level.next_level.known_share * _LEVEL_BAR_SIZE)
+    bar = "▰" * filled + "▱" * (_LEVEL_BAR_SIZE - filled)
+    reached_level = group_level.reached_level
+    progress = f"{bar} → {group_level.next_level.level}"
+    return (
+        f"{title}: {reached_level} {progress}"
+        if reached_level
+        else f"{title}: {progress}"
+    )
 
 
 @router.message(Command("progress"))
@@ -36,22 +69,20 @@ async def command_progress(
         progress = tutor.progress()
         streak = tutor.streak()
     text = locale.progress_text.format(
-        remaining_today=format_count(
-            progress.remaining_today,
-            "exercises",
-            language,
-        ),
-        new_today=format_count(progress.new_today, "words", language),
-        learning=format_count(progress.learning, "words", language),
-        mastered=format_count(progress.mastered, "words", language),
-        answered_today=format_count(
-            progress.answered_today,
-            "exercises",
-            language,
-        ),
+        answered_today=format_count(progress.answered_today, "exercises", language),
         answered_count=progress.answered_today,
         correct_today=progress.correct_today,
     )
+    if progress.group_levels:
+        text += "\n\n" + "\n".join(
+            [
+                locale.progress_levels_title,
+                *(
+                    _format_group_level(group_level, course, language)
+                    for group_level in progress.group_levels
+                ),
+            ]
+        )
     sent = await message.answer(
         append_streak_line(text, streak, language, locale.streak_text),
         reply_markup=make_next_button(locale.btn_continue),

@@ -169,6 +169,8 @@ class Locale:
     # After a tap on "Remind me later" when the learner already practiced
     reminder_snooze_not_started: str
     progress_text: str
+    progress_levels_title: str
+    progress_other_topics: str
     nothing_due_text: str
     # Nothing is due, but new words wait over the daily limit
     daily_limit_text: str
@@ -272,14 +274,10 @@ RU: Final = Locale(
         "📊 Ваш прогресс\n"
         "\n"
         "Сегодня\n"
-        "✍️ Ответов: {answered_count} (верно: {correct_today})\n"
-        "🆕 Новых: {new_today}\n"
-        "🎯 Осталось: {remaining_today}\n"
-        "\n"
-        "Всего\n"
-        "📈 В процессе: {learning}\n"
-        "✅ Выучено: {mastered}"
+        "📝 Ответов: {answered_count} (верно: {correct_today})"
     ),
+    progress_levels_title="Уровень по темам",
+    progress_other_topics="Другие темы",
     nothing_due_text="🎉 На сегодня всё! Загляните завтра.",
     daily_limit_text="🎉 На сегодня всё!",
     unexpected_message=(
@@ -366,14 +364,10 @@ EN: Final = Locale(
         "📊 Your progress\n"
         "\n"
         "Today\n"
-        "✍️ Answered: {answered_today} (correct: {correct_today})\n"
-        "🆕 New: {new_today}\n"
-        "🎯 Left: {remaining_today}\n"
-        "\n"
-        "Overall\n"
-        "📈 Learning: {learning}\n"
-        "✅ Mastered: {mastered}"
+        "📝 Answered: {answered_today} (correct: {correct_today})"
     ),
+    progress_levels_title="Level by topic",
+    progress_other_topics="Other topics",
     nothing_due_text="🎉 That's all for today! Come back tomorrow.",
     daily_limit_text="🎉 That's all for today!",
     unexpected_message=(
@@ -457,17 +451,10 @@ TR: Final = Locale(
     reminder_snoozed="⏰ Tamam, bir saat sonra hatırlatacağım",
     reminder_snooze_not_started="👍 Zaten çalıştınız",
     progress_text=(
-        "📊 İlerlemeniz\n"
-        "\n"
-        "Bugün\n"
-        "✍️ Cevaplar: {answered_count} (doğru: {correct_today})\n"
-        "🆕 Yeni: {new_today}\n"
-        "🎯 Kalan: {remaining_today}\n"
-        "\n"
-        "Toplam\n"
-        "📈 Öğreniliyor: {learning}\n"
-        "✅ Öğrenildi: {mastered}"
+        "📊 İlerlemeniz\n\nBugün\n📝 Cevaplar: {answered_count} (doğru: {correct_today})"
     ),
+    progress_levels_title="Konulara göre seviye",
+    progress_other_topics="Diğer konular",
     nothing_due_text="🎉 Bugünlük bu kadar! Yarın görüşmek üzere!",
     daily_limit_text="🎉 Bugünlük bu kadar!",
     unexpected_message=(
