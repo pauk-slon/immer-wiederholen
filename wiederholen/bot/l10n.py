@@ -171,6 +171,8 @@ class Locale:
     progress_text: str
     progress_levels_title: str
     progress_other_topics: str
+    progress_few_answers: str
+    progress_not_started: str
     nothing_due_text: str
     # Nothing is due, but new words wait over the daily limit
     daily_limit_text: str
@@ -278,6 +280,8 @@ RU: Final = Locale(
     ),
     progress_levels_title="Уровень по темам",
     progress_other_topics="Другие темы",
+    progress_few_answers="пока мало ответов",
+    progress_not_started="пока без ответов",
     nothing_due_text="🎉 На сегодня всё! Загляните завтра.",
     daily_limit_text="🎉 На сегодня всё!",
     unexpected_message=(
@@ -368,6 +372,8 @@ EN: Final = Locale(
     ),
     progress_levels_title="Level by topic",
     progress_other_topics="Other topics",
+    progress_few_answers="not enough answers yet",
+    progress_not_started="no answers yet",
     nothing_due_text="🎉 That's all for today! Come back tomorrow.",
     daily_limit_text="🎉 That's all for today!",
     unexpected_message=(
@@ -455,6 +461,8 @@ TR: Final = Locale(
     ),
     progress_levels_title="Konulara göre seviye",
     progress_other_topics="Diğer konular",
+    progress_few_answers="henüz yeterli cevap yok",
+    progress_not_started="henüz cevap yok",
     nothing_due_text="🎉 Bugünlük bu kadar! Yarın görüşmek üzere!",
     daily_limit_text="🎉 Bugünlük bu kadar!",
     unexpected_message=(

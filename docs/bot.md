@@ -10,7 +10,7 @@ Each command has its own module under [`wiederholen/bot/commands/`](https://gith
 |---|---|---|
 | `/start` | `start` | greets the learner with the `greeting` of the course's `bot.yaml`, or with a greeting of its own (see [Course format](course-format.md#botyaml)). In a new chat, it also does the onboarding, which sets the language, the topic groups of a link and `boarded_at` (see [Onboarding](#onboarding)) |
 | `/wiederholen` | `wiederholen` | shows the next exercise, or the current one again if it has no answer yet. The same module handles answers, recalls and the "next" and "one more lesson" buttons |
-| `/progress` | `progress` | shows today's answers, the learner's level in each started topic group (see [Progress](repetition-schedule.md#progress)) and, if there is one, the streak and the streak with practice (see [Streak](repetition-schedule.md#streak)). The streak with practice shows [only when it is 1 or more days](#lessons) |
+| `/progress` | `progress` | shows today's answers, the learner's level in each topic group (see [Progress](repetition-schedule.md#progress)) and, if there is one, the streak and the streak with practice (see [Streak](repetition-schedule.md#streak)). The streak with practice shows [only when it is 1 or more days](#lessons) |
 | `/topics` | `topics` | lets the learner choose the topic groups to practice (see [Topic selection](#topic-selection)) |
 | `/lesson` | `lesson` | lets the learner choose the size of a lesson (see [The /lesson setting](#the-lesson-setting)) |
 | `/reminders` | `reminders` | lets the learner choose how long after the last session the bot sends a reminder (see [Reminders](#reminders)) |

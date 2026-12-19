@@ -36,7 +36,7 @@ flowchart TD
 | Module | What it holds |
 |---|---|
 | [`curriculum`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/school/curriculum.py) | the course model (`Exercise`, `Recall`, `TopicGroup`, `Course`) and its loading from YAML (see [Course format](course-format.md)) |
-| [`tutoring`](https://github.com/pauk-slon/immer-wiederholen/tree/main/wiederholen/school/tutoring) | the repetition engine. `Tutor` works on a `StudentRecord`. It picks the next exercise, checks answers and decides on reminders. `SelectablePairs` chooses the word and topic. `events` reports what happened to the current trace |
+| [`tutoring`](https://github.com/pauk-slon/immer-wiederholen/tree/main/wiederholen/school/tutoring) | the repetition engine. `Tutor` works on a `StudentRecord`. It picks the next exercise, checks answers and decides on reminders. `SelectablePairs` chooses the word and topic. `ability` estimates the level of the learner for `/progress`. `events` reports what happened to the current trace |
 | [`authoring`](https://github.com/pauk-slon/immer-wiederholen/tree/main/wiederholen/school/authoring) | content from generative AI. `lesson_recall` is a translation task that Claude writes after a lesson and checks. `cues` are illustrations from Workers AI, and `cues/__main__.py` is their generator |
 | [`student_record_book`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/school/student_record_book.py) | `StudentRecordBook`, the storage for learners' records, and its Redis implementation |
 | [`student_identity_store`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/school/student_identity_store.py) | `StudentIdentityStore`, which maps logins (a Telegram chat, a browser) to learners |
