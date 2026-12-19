@@ -1,6 +1,6 @@
 from collections.abc import Generator, Iterator
 from datetime import UTC, date, datetime, timedelta
-from typing import Annotated, Final, NotRequired, TypedDict, TypeIs
+from typing import Annotated, Final, NamedTuple, NotRequired, TypedDict, TypeIs
 
 from pydantic import AfterValidator, TypeAdapter, ValidationError
 
@@ -9,10 +9,13 @@ class _ScheduleEntry(TypedDict):
     repetition_interval: int
     due_date: Annotated[str, AfterValidator(date.fromisoformat)]
     introduced_at: NotRequired[Annotated[str, AfterValidator(date.fromisoformat)]]
-    # Answers to exercises, never to a lesson recall. Absent means 0, as in an
-    # entry from before the counters
     answers: NotRequired[int]
     mistakes: NotRequired[int]
+
+
+class AnswerCounts(NamedTuple):
+    answers: int
+    mistakes: int
 
 
 class LastExercise(TypedDict):
@@ -244,12 +247,14 @@ class StudentRecord:
             else None
         )
 
-    def get_answer_counts(self, word: str, topic: str) -> tuple[int, int]:
-        # (answers, mistakes)
+    def get_answer_counts(self, word: str, topic: str) -> AnswerCounts:
         schedule_entry = self._get_schedule_entry(word, topic)
         if schedule_entry is None:
-            return 0, 0
-        return schedule_entry.get("answers", 0), schedule_entry.get("mistakes", 0)
+            return AnswerCounts(answers=0, mistakes=0)
+        return AnswerCounts(
+            answers=schedule_entry.get("answers", 0),
+            mistakes=schedule_entry.get("mistakes", 0),
+        )
 
     def _get_or_create_schedule_entry(self, word: str, topic: str) -> _ScheduleEntry:
         topic_schedule = self._get_topic_schedule(word, create_if_missing=True)

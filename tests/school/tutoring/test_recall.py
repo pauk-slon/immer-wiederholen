@@ -2,7 +2,7 @@ import pytest
 
 from tests.plugins.curriculum import make_exercise
 from wiederholen.school.curriculum import Course
-from wiederholen.school.tutoring import StudentRecord, Tutor
+from wiederholen.school.tutoring import AnswerCounts, StudentRecord, Tutor
 
 
 def test_request_recall_records_last_recall_question() -> None:
@@ -144,4 +144,4 @@ def test_a_recall_doesnt_change_the_answer_counts() -> None:
 
     assert StudentRecord(student_record).get_answer_counts(
         exercise.word, exercise.topic
-    ) == (1, 1)
+    ) == AnswerCounts(answers=1, mistakes=1)

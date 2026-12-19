@@ -6,7 +6,7 @@ import pytest
 
 from tests.plugins.curriculum import make_exercise
 from wiederholen.school.curriculum import Course, Exercise
-from wiederholen.school.tutoring import RecallMode, StudentRecord, Tutor
+from wiederholen.school.tutoring import AnswerCounts, RecallMode, StudentRecord, Tutor
 
 
 def _tomorrow() -> str:
@@ -710,10 +710,9 @@ class TestAnswerCounts:
         for answer in ["auf", "für", "auf"]:
             tutor.check_answer(exercise, answer)
 
-        assert StudentRecord(state).get_answer_counts("warten", "government") == (
-            3,
-            1,
-        )
+        assert StudentRecord(state).get_answer_counts(
+            "warten", "government"
+        ) == AnswerCounts(answers=3, mistakes=1)
 
     def test_an_entry_without_counters_counts_from_zero(self) -> None:
         exercise = make_exercise(word="warten", answer="auf")
@@ -728,17 +727,15 @@ class TestAnswerCounts:
                 },
             }
         }
-        assert StudentRecord(state).get_answer_counts("warten", "government") == (
-            0,
-            0,
-        )
+        assert StudentRecord(state).get_answer_counts(
+            "warten", "government"
+        ) == AnswerCounts(answers=0, mistakes=0)
 
         Tutor(Course([exercise]), state).check_answer(exercise, "für")
 
-        assert StudentRecord(state).get_answer_counts("warten", "government") == (
-            1,
-            1,
-        )
+        assert StudentRecord(state).get_answer_counts(
+            "warten", "government"
+        ) == AnswerCounts(answers=1, mistakes=1)
 
     def test_a_linked_pair_has_no_answers(self) -> None:
         partizip = make_exercise(word="singen", topic="partizip_ii", answer="gesungen")
@@ -755,7 +752,9 @@ class TestAnswerCounts:
 
         record = StudentRecord(state)
         assert record.get_repetition_interval("singen", "perfekt_wortstellung") == 0
-        assert record.get_answer_counts("singen", "perfekt_wortstellung") == (0, 0)
+        assert record.get_answer_counts(
+            "singen", "perfekt_wortstellung"
+        ) == AnswerCounts(answers=0, mistakes=0)
 
     def test_a_reset_clears_the_counters(self) -> None:
         exercise = make_exercise(word="warten", answer="auf")
@@ -764,10 +763,9 @@ class TestAnswerCounts:
 
         StudentRecord.reset_progress(state)
 
-        assert StudentRecord(state).get_answer_counts("warten", "government") == (
-            0,
-            0,
-        )
+        assert StudentRecord(state).get_answer_counts(
+            "warten", "government"
+        ) == AnswerCounts(answers=0, mistakes=0)
 
 
 class TestChainedTopics:

@@ -9,9 +9,10 @@ from wiederholen.school.tutoring.session import (
     Streak,
     Tutor,
 )
-from wiederholen.school.tutoring.student_record import StudentRecord
+from wiederholen.school.tutoring.student_record import AnswerCounts, StudentRecord
 
 __all__ = [
+    "AnswerCounts",
     "FinishedLesson",
     "LessonProgress",
     "Mark",
