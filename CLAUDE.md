@@ -85,7 +85,8 @@ Lesson recalls (`wiederholen.school.authoring.lesson_recall`, ADR 0031) and cues
 - Responses never carry an exercise's or recall's answer; `/check` and `/recall/check` look it up in `WebSessionStore`.
 - `WebSessionStore` is keyed by student *and* topics, so every endpoint sends `topics`, even those that don't restrict the course with it.
 - `check_answer()` isn't idempotent: when the widget adds a card, the previous card's controls are removed, never just disabled visually.
-- An anonymous learner's record expires 90 days after its last change: every handler opens the record through `_check_out_record()`, never `check_out()` directly. `/next` sets the cookie again with the value the browser sent, never `student_id`.
+- An anonymous learner's record expires 90 days after its last change: every handler opens the record through `_check_out_record()`, never `check_out()` directly.
+- Every `/next` sets the cookie again with the value the browser sent, never `student_id`, so the cookie lives a year from the last visit.
 - A failed answer isn't retried with the same request (a 409 from an expired session would repeat); recovery is loading a new exercise.
 - Embed and app are one component that differs only by attributes; don't fork it.
 
