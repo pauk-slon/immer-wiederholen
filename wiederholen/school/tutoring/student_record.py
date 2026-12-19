@@ -9,6 +9,10 @@ class _ScheduleEntry(TypedDict):
     repetition_interval: int
     due_date: Annotated[str, AfterValidator(date.fromisoformat)]
     introduced_at: NotRequired[Annotated[str, AfterValidator(date.fromisoformat)]]
+    # Answers to exercises, never to a lesson recall. Absent means 0, as in an
+    # entry from before the counters
+    answers: NotRequired[int]
+    mistakes: NotRequired[int]
 
 
 class LastExercise(TypedDict):
@@ -98,12 +102,19 @@ class StudentRecord:
         # never been scheduled at all) behind the same 0 an entry that
         # already existed (e.g. queued via a chain) would report.
         prev_repetition_interval = self.get_repetition_interval(word, topic)
-        is_new = self.introduce_pair(word, topic)
+        schedule_entry = self._get_or_create_schedule_entry(word, topic)
+        is_new = self._introduce(schedule_entry)
+        schedule_entry["answers"] = schedule_entry.get("answers", 0) + 1
+        schedule_entry["mistakes"] = schedule_entry.get("mistakes", 0) + (
+            0 if is_answer_correct else 1
+        )
         return is_new, prev_repetition_interval
 
     def introduce_pair(self, word: str, topic: str) -> bool:
         # False if the pair was introduced before
-        schedule_entry = self._get_or_create_schedule_entry(word, topic)
+        return self._introduce(self._get_or_create_schedule_entry(word, topic))
+
+    def _introduce(self, schedule_entry: _ScheduleEntry) -> bool:
         if "introduced_at" in schedule_entry:
             return False
         schedule_entry["introduced_at"] = self._today.isoformat()
@@ -232,6 +243,13 @@ class StudentRecord:
             if schedule_entry is not None
             else None
         )
+
+    def get_answer_counts(self, word: str, topic: str) -> tuple[int, int]:
+        # (answers, mistakes)
+        schedule_entry = self._get_schedule_entry(word, topic)
+        if schedule_entry is None:
+            return 0, 0
+        return schedule_entry.get("answers", 0), schedule_entry.get("mistakes", 0)
 
     def _get_or_create_schedule_entry(self, word: str, topic: str) -> _ScheduleEntry:
         topic_schedule = self._get_topic_schedule(word, create_if_missing=True)
