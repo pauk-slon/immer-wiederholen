@@ -52,8 +52,6 @@ async def command_progress(
     data = await state.get_data()
     language = get_language(data, course)
     locale = LOCALES[language]
-    # progress() and streak() are read-only (see wiederholen.school.tutoring.session) —
-    # open() detects that nothing changed and skips the write on its own.
     student_id = await student_identity_store.resolve_or_create_student_id(
         "telegram", str(message.chat.id)
     )
