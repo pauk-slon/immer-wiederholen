@@ -10,7 +10,7 @@ A **student record** holds the learner's repetition schedule and progress. It is
 
 [`StudentRecordBook`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/school/student_record_book.py) stores records by `StudentID`. It has two public members:
 
-- **`check_out(student_id)`** is an async context manager. It loads the record, gives it to the caller to change in place, and saves it when the block ends.
+- **`check_out(student_id, expire_after=None)`** is an async context manager. It loads the record, gives it to the caller to change in place, and saves it when the block ends. With `expire_after`, the saved record expires after that time. Only the web app passes it, for anonymous learners (see [Web frontend](web-frontend.md#anonymous-records-expire)).
 - **Iteration.** `async for student_id in student_record_book` yields the id of each learner with a stored record. Like the iteration of a `dict`, it yields only keys. To read a record, use `check_out()`. Today only the tests use iteration. The reminder finds learners through their Telegram logins instead (see [Student identity](#student-identity)).
 
 Every handler that uses a record opens exactly one `check_out()` per request. It does all its work inside the block, including the replies:
@@ -47,6 +47,8 @@ The comparison runs in a `finally` block, so a change made before an error is st
 ### Redis implementation
 
 `RedisStudentRecordBook` stores one JSON value per learner under `student_record:{student_id}`. An empty record has no key at all, so iteration doesn't show a learner with nothing recorded.
+
+`expire_after` becomes the TTL of the key, and every save with it sets the TTL again. A save without `expire_after` writes with `KEEPTTL` and keeps the TTL that the key has. A plain `SET` would remove the TTL. Then a caller that forgets `expire_after` would make an expiring record permanent.
 
 The abstract stores have no close step. Only the Redis implementations hold a connection, and they close it as async context managers (`async with RedisStudentRecordBook.from_url(url) as book:`). They have no public `close()` that a caller could forget, because `async with` is the protocol that Python developers expect from an object that holds a resource. Only the tests use stores this way. The bot and the reminder never close their stores, and the connection closes when the process exits.
 

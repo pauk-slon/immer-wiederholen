@@ -61,7 +61,23 @@ The server doesn't send a recall's answer either. `/recall/check` returns the ex
 
 One cookie identifies the learner, `wiederholen_student_id`. It is valid for a year and is `Secure`, `HttpOnly` and `SameSite=Lax`, on the domain in `WEB_COOKIE_DOMAIN`. A first-time visitor gets an anonymous id, `web:<random token>` (`WebStudentID`), which the server sets on its first response. The server generates a random id, so a visitor can't pick a value that addresses another learner's record. After a Telegram login, the cookie holds a login token instead (see [The cookie](#the-cookie) under Telegram login).
 
+Every `/next` response sets the cookie again, valid for a year from that response. The response sets the value that the browser sent. If that value didn't resolve to a learner, the response sets a new anonymous id. So the cookie lives a year from the last visit, not from the first one.
+
+`/next` is enough for this. Every visit starts with a `/next`, and the other exercise endpoints always come after one. A reload in the same visit shows the stored exercise without a `/next` (see [Reloading the page](#reloading-the-page)), but the first `/next` of the visit already set the cookie again.
+
 Set `WEB_COOKIE_DOMAIN` to the parent domain of both the landing pages and the API, such as `example.com` for `www.example.com` and `app.example.com`. Requests between subdomains count as same-site, so with `SameSite=Lax` the requests of the widget carry the cookie. This avoids `SameSite=None` and its restrictions on third-party cookies. The widget sends every request with `credentials: "include"`, and `WEB_ALLOWED_ORIGINS` lists the pages that can make such requests (CORS).
+
+### Anonymous records expire
+
+An anonymous learner is a learner with a `web:` id, without a Telegram login. Their record expires 90 days after its last change. The records of logged-in learners don't expire.
+
+Most anonymous learners come once. A client that doesn't keep the cookie gets a new learner for every exercise. Without the expiry, all these records would stay in the store.
+
+The maximum repetition interval is 60 days (see [Repetition schedule](repetition-schedule.md)). A learner who comes back on schedule for a well-learned pair must still find the record. So the expiry is the 60 days plus a margin of 30 days.
+
+All exercise endpoints open the record through one helper, `_check_out_record()`. It passes `expire_after` to `check_out()` for a `WebStudentID` (see [Storage and identity](storage.md#redis-implementation)).
+
+An expired record reads as an empty one. A learner who comes back later starts again with the same id, without an error. For the same reason, a cookie that lives longer than the record does no harm.
 
 ### What's shown: WebSessionStore
 

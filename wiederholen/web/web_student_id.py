@@ -31,7 +31,11 @@ class WebStudentID:
         return f"{cls._PREFIX}{secrets.token_urlsafe(32)}"
 
     @classmethod
+    def is_anonymous(cls, student_id: StudentID) -> bool:
+        return student_id.startswith(cls._PREFIX)
+
+    @classmethod
     def validate(cls, student_id: str) -> StudentID:
-        if not student_id.startswith(cls._PREFIX):
+        if not cls.is_anonymous(student_id):
             raise NotAWebStudentIdError(student_id)
         return student_id

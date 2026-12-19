@@ -3,6 +3,7 @@ import json
 from abc import ABC, abstractmethod
 from collections.abc import AsyncGenerator, AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import timedelta
 from typing import Self
 
 from redis.asyncio import Redis
@@ -16,18 +17,26 @@ class StudentRecordBook(ABC):
         """That student's record dict, or `{}` if they have none yet."""
 
     @abstractmethod
-    async def _save(self, student_id: StudentID, student_record: dict) -> None:
-        """Overwrite that student's record dict wholesale."""
+    async def _save(
+        self,
+        student_id: StudentID,
+        student_record: dict,
+        expire_after: timedelta | None,
+    ) -> None:
+        """Overwrite that student's record dict wholesale. Without
+        `expire_after`, keep the record's current expiry, if it has one."""
 
     @asynccontextmanager
-    async def check_out(self, student_id: StudentID) -> AsyncGenerator[dict]:
+    async def check_out(
+        self, student_id: StudentID, *, expire_after: timedelta | None = None
+    ) -> AsyncGenerator[dict]:
         student_record = await self._get(student_id)
         before = copy.deepcopy(student_record)
         try:
             yield student_record
         finally:
             if student_record != before:
-                await self._save(student_id, student_record)
+                await self._save(student_id, student_record, expire_after)
 
     @abstractmethod
     def __aiter__(self) -> AsyncIterator[StudentID]: ...
@@ -53,7 +62,12 @@ class RedisStudentRecordBook(StudentRecordBook):
             value = value.decode("utf-8")
         return json.loads(value)
 
-    async def _save(self, student_id: StudentID, student_record: dict) -> None:
+    async def _save(
+        self,
+        student_id: StudentID,
+        student_record: dict,
+        expire_after: timedelta | None,
+    ) -> None:
         key = self._key(student_id)
         if not student_record:
             # An empty record is stored as "no key at all" rather than a
@@ -61,7 +75,10 @@ class RedisStudentRecordBook(StudentRecordBook):
             # linger in __aiter__() as a hollow entry.
             await self.redis.delete(key)
             return
-        await self.redis.set(key, json.dumps(student_record))
+        if expire_after is None:
+            await self.redis.set(key, json.dumps(student_record), keepttl=True)
+        else:
+            await self.redis.set(key, json.dumps(student_record), ex=expire_after)
 
     async def __aiter__(self) -> AsyncIterator[StudentID]:
         async for raw_key in self.redis.scan_iter(match=self._key("*")):

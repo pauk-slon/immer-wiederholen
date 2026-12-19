@@ -2,7 +2,10 @@ import logging
 import os
 import random
 import secrets
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
+from datetime import timedelta
 from pathlib import Path
 from typing import Final
 from urllib.parse import urlsplit
@@ -41,6 +44,7 @@ from wiederholen.web.web_student_id import NotAWebStudentIdError, WebStudentID
 
 _COOKIE_NAME: Final = "wiederholen_student_id"
 _COOKIE_MAX_AGE_SECONDS: Final = 60 * 60 * 24 * 365  # a year — this is the whole point
+_ANONYMOUS_RECORD_TTL: Final = timedelta(days=Tutor.MAX_REPETITION_INTERVAL_DAYS + 30)
 
 
 @dataclass
@@ -132,10 +136,9 @@ _BROWSER_PREFIX: Final = "browser:"
 
 async def _student_id_from_request(
     request: Request, student_identity_store: StudentIdentityStore
-) -> tuple[StudentID, bool]:
-    """Returns `(student_id, is_new)` — `is_new` tells the caller whether it
-    still needs to set the cookie in its response.
-    """
+) -> tuple[StudentID, str]:
+    """`cookie` is the request's own value if it resolved, else a new
+    anonymous id, never a logged-in learner's `student_id`."""
     raw = request.cookies.get(_COOKIE_NAME)
     if raw is not None:
         if raw.startswith(_BROWSER_PREFIX):
@@ -143,15 +146,30 @@ async def _student_id_from_request(
                 "browser", raw.removeprefix(_BROWSER_PREFIX)
             )
             if student_id is not None:
-                return student_id, False
+                return student_id, raw
             # Falls through to the same fresh-anonymous-id fallback the
             # except branch below uses for a foreign web: cookie.
         else:
             try:
-                return WebStudentID.validate(raw), False
+                student_id = WebStudentID.validate(raw)
+                return student_id, student_id
             except NotAWebStudentIdError:
                 pass
-    return WebStudentID.generate(), True
+    student_id = WebStudentID.generate()
+    return student_id, student_id
+
+
+@asynccontextmanager
+async def _check_out_record(
+    student_record_book: StudentRecordBook, student_id: StudentID
+) -> AsyncGenerator[dict]:
+    expire_after = (
+        _ANONYMOUS_RECORD_TTL if WebStudentID.is_anonymous(student_id) else None
+    )
+    async with student_record_book.check_out(
+        student_id, expire_after=expire_after
+    ) as student_record:
+        yield student_record
 
 
 def _set_cookie(response: Response, value: str, cookie_domain: str) -> None:
@@ -164,12 +182,6 @@ def _set_cookie(response: Response, value: str, cookie_domain: str) -> None:
         httponly=True,
         samesite="lax",
     )
-
-
-def _remember_student_id(
-    response: Response, student_id: StudentID, *, cookie_domain: str
-) -> None:
-    _set_cookie(response, student_id, cookie_domain)
 
 
 async def _remember_browser_login(
@@ -263,7 +275,7 @@ async def next_exercise(
     language = _resolve_language(data.language, course)
     student_record_book: StudentRecordBook = state["student_record_book"]
     session_store: WebSessionStore = state["session_store"]
-    student_id, is_new = await _student_id_from_request(
+    student_id, cookie = await _student_id_from_request(
         request, state["student_identity_store"]
     )
 
@@ -275,7 +287,7 @@ async def next_exercise(
     # page's embedded widget, which always names its own specific topics.
     restricted_course = course.restricted_to(data.topics) if data.topics else course
     lesson = await session_store.get_lesson(student_id, data.topics)
-    async with student_record_book.check_out(student_id) as student_record:
+    async with _check_out_record(student_record_book, student_id) as student_record:
         exercise = Tutor(
             restricted_course, student_record, lesson=lesson
         ).next_exercise()
@@ -287,8 +299,7 @@ async def next_exercise(
         body = _to_exercise_dto(exercise, course, language)
 
     response = Response(body)
-    if is_new:
-        _remember_student_id(response, student_id, cookie_domain=state["cookie_domain"])
+    _set_cookie(response, cookie, state["cookie_domain"])
     return response
 
 
@@ -300,7 +311,7 @@ async def check_answer(
     language = _resolve_language(data.language, course)
     student_record_book: StudentRecordBook = state["student_record_book"]
     session_store: WebSessionStore = state["session_store"]
-    # No is_new/cookie handling here, unlike next_exercise: a successful
+    # No cookie handling here, unlike next_exercise: a successful
     # check_answer() requires a shown exercise to already exist for this
     # exact student_id, which only next_exercise() ever creates — so by the
     # time this call succeeds, the caller has necessarily already been
@@ -317,7 +328,7 @@ async def check_answer(
         )
 
     lesson = await session_store.get_lesson(student_id, data.topics)
-    async with student_record_book.check_out(student_id) as student_record:
+    async with _check_out_record(student_record_book, student_id) as student_record:
         mark = Tutor(course, student_record, lesson=lesson).check_answer(
             shown_exercise, data.answer
         )
@@ -361,7 +372,7 @@ async def request_recall(
     # request_recall(), which already excludes the immediately-previous
     # recall_question when alternatives exist, so a retry naturally varies
     # like it does in the bot.
-    async with student_record_book.check_out(student_id) as student_record:
+    async with _check_out_record(student_record_book, student_id) as student_record:
         recall = Tutor(course, student_record).request_recall(shown_exercise)
 
     await session_store.set_shown_recall(student_id, data.topics, recall)
@@ -395,7 +406,7 @@ async def check_recall(
     # check_recall() doesn't change student_record — same as the
     # bot's own comment on this — so check_out()'s own change-detection
     # skips the write on its own; no separate read-only path needed here.
-    async with student_record_book.check_out(student_id) as student_record:
+    async with _check_out_record(student_record_book, student_id) as student_record:
         is_correct = Tutor(course, student_record).check_recall(
             shown_exercise, shown_recall, data.answer
         )
