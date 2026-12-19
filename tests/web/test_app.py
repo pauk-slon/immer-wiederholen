@@ -1,5 +1,6 @@
 import os
 from collections.abc import Callable
+from datetime import timedelta
 
 import pytest
 from litestar import Litestar
@@ -203,7 +204,7 @@ async def test_next_exercise_word_bank_for_a_single_chunk_answer_is_unshuffled(
     assert response.json()["word_bank"] == ["Ja"]
 
 
-async def test_next_exercise_reuses_an_existing_session_without_resetting_the_cookie(
+async def test_next_exercise_sets_the_same_cookie_again(
     web_app_factory: WebAppFactory,
 ) -> None:
     exercise = make_exercise(word="warten")
@@ -215,8 +216,9 @@ async def test_next_exercise_reuses_an_existing_session_without_resetting_the_co
             "/api/exercise/next", json={"topics": ["government"]}
         )
 
-    assert first.cookies.get("wiederholen_student_id") is not None
-    assert "set-cookie" not in second.headers
+    first_cookie = first.cookies.get("wiederholen_student_id")
+    assert first_cookie is not None
+    assert second.cookies.get("wiederholen_student_id") == first_cookie
 
 
 async def test_next_exercise_restricts_to_the_given_topics(
@@ -918,3 +920,85 @@ async def test_a_request_without_a_language_gets_the_default_language(
         )
 
     assert response.json()["explanation"] == exercise.explanation["en"]
+
+
+async def test_next_exercise_sets_a_logged_in_cookie_again(
+    web_app_factory: WebAppFactory,
+    telegram_login_payload_factory: TelegramLoginPayloadFactory,
+) -> None:
+    app = web_app_factory(Course([make_exercise(word="warten")]))
+
+    async with AsyncTestClient(app=app, base_url="https://testserver.local") as client:
+        login = await client.get(
+            "/api/auth/telegram/callback",
+            params=telegram_login_payload_factory(),
+            follow_redirects=False,
+        )
+        response = await client.post(
+            "/api/exercise/next", json={"topics": ["government"]}
+        )
+
+    login_cookie = login.cookies.get("wiederholen_student_id")
+    assert login_cookie is not None
+    assert login_cookie.startswith("browser:")
+    assert response.cookies.get("wiederholen_student_id") == login_cookie
+
+
+async def _record_ttl(
+    student_record_book: StudentRecordBook, student_id: str
+) -> timedelta:
+    assert isinstance(student_record_book, RedisStudentRecordBook)
+    ttl = await student_record_book.redis.ttl(f"student_record:{student_id}")
+    return timedelta(seconds=ttl)
+
+
+async def test_an_anonymous_record_expires_90_days_after_its_last_change(
+    web_app_factory: WebAppFactory,
+    student_record_book: StudentRecordBook,
+) -> None:
+    exercise = make_exercise(
+        word="warten", answer="auf", recalls=[{"answer": ["Ich warte auf den Bus."]}]
+    )
+    app = web_app_factory(Course([exercise]))
+
+    async with AsyncTestClient(app=app, base_url="https://testserver.local") as client:
+        await client.post("/api/exercise/next", json={"topics": ["government"]})
+        student_id = WebStudentID.validate(client.cookies["wiederholen_student_id"])
+        await client.post(
+            "/api/exercise/check", json={"answer": "um", "topics": ["government"]}
+        )
+        await client.post("/api/exercise/recall", json={"topics": ["government"]})
+        await client.post(
+            "/api/exercise/recall/check",
+            json={"answer": "Ich warte auf den Bus.", "topics": ["government"]},
+        )
+
+    ttl = await _record_ttl(student_record_book, student_id)
+    assert timedelta(days=90) - timedelta(minutes=1) < ttl <= timedelta(days=90)
+
+
+async def test_a_logged_in_learners_record_doesnt_expire(
+    web_app_factory: WebAppFactory,
+    telegram_login_payload_factory: TelegramLoginPayloadFactory,
+    student_identity_store: StudentIdentityStore,
+    student_record_book: StudentRecordBook,
+) -> None:
+    app = web_app_factory(Course([make_exercise(word="warten", answer="auf")]))
+    student_id = await student_identity_store.resolve_or_create_student_id(
+        "telegram", "777"
+    )
+
+    async with AsyncTestClient(app=app, base_url="https://testserver.local") as client:
+        await client.get(
+            "/api/auth/telegram/callback",
+            params=telegram_login_payload_factory(id="777"),
+            follow_redirects=False,
+        )
+        await client.post("/api/exercise/next", json={"topics": ["government"]})
+        await client.post(
+            "/api/exercise/check", json={"answer": "auf", "topics": ["government"]}
+        )
+
+    async with student_record_book.check_out(student_id) as student_record:
+        assert student_record != {}
+    assert await _record_ttl(student_record_book, student_id) == timedelta(seconds=-1)

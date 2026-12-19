@@ -61,6 +61,14 @@ The server doesn't send a recall's answer either. `/recall/check` returns the ex
 
 One cookie identifies the learner, `wiederholen_student_id`. It is valid for a year and is `Secure`, `HttpOnly` and `SameSite=Lax`, on the domain in `WEB_COOKIE_DOMAIN`. A first-time visitor gets an anonymous id, `web:<random token>` (`WebStudentID`), which the server sets on its first response. The server generates a random id, so a visitor can't pick a value that addresses another learner's record. After a Telegram login, the cookie holds a login token instead (see [The cookie](#the-cookie) under Telegram login).
 
+Every `/next` response sets the cookie again, with the value that the browser sent and the same lifetime. So the cookie lives a year from the last visit, not from the first one. The widget calls `/next` when a page loads and after every exercise, and the other exercise endpoints always come after a `/next`. If the value didn't resolve to a learner, the response sets a new anonymous id instead.
+
+### Anonymous records expire
+
+The record of an anonymous learner expires 90 days after its last change (see [ADR 0038](adr/0038-anonymous-records-expire.md)). The records of logged-in learners don't expire. All exercise endpoints open the record through one helper, `_check_out_record()`, which passes `expire_after` for a `WebStudentID`. An expired record reads as an empty one, so a learner who comes back later starts again with the same id.
+
+The cookie lives longer than the record, and this does no harm for the same reason.
+
 Set `WEB_COOKIE_DOMAIN` to the parent domain of both the landing pages and the API, such as `example.com` for `www.example.com` and `app.example.com`. Requests between subdomains count as same-site, so with `SameSite=Lax` the requests of the widget carry the cookie. This avoids `SameSite=None` and its restrictions on third-party cookies. The widget sends every request with `credentials: "include"`, and `WEB_ALLOWED_ORIGINS` lists the pages that can make such requests (CORS).
 
 ### What's shown: WebSessionStore
@@ -258,3 +266,4 @@ Litestar's `OpenTelemetryPlugin` traces the requests (see [Observability](tracin
 - [Separate learners from the ways they log in](adr/0003-separate-accounts-from-logins.md) (ADR 0003)
 - [The web widget is a web component, not an iframe](adr/0015-web-component-not-iframe.md) (ADR 0015)
 - [Web sessions are keyed by learner and topics](adr/0016-web-sessions-keyed-by-topics.md) (ADR 0016)
+- [Anonymous records expire 90 days after their last change](adr/0038-anonymous-records-expire.md) (ADR 0038)
