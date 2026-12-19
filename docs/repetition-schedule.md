@@ -231,19 +231,25 @@ The pair makes its word new today, so it counts in the [daily limit on new words
 
 ## Progress
 
-`progress()` reports six numbers for `/progress` and changes nothing:
+`progress()` reports what `/progress` shows and changes nothing:
 
-| Number | Meaning |
+| Field | Meaning |
 |---|---|
-| `remaining_today` | pairs due today, which are reviews and pairs that a link scheduled on an earlier day |
-| `new_today` | words started today, counted the same way as for the daily limit |
 | `answered_today`, `correct_today` | today's answers to main exercises and the number of right ones. These count attempts, not pairs |
-| `learning` | words with any schedule entry that aren't mastered yet |
-| `mastered` | words with all topics at the 60-day interval |
+| `group_levels` | the CEFR level of the learner in each started topic group, as a `GroupLevel` |
 
-`learning` and `mastered` count words, not pairs, because a learner thinks "I'm learning `sprechen`", not about its topics separately. A word is mastered only when all its topics are mastered. If the learner knows a verb's Partizip II well but has barely started its preposition, the verb isn't mastered.
+A `GroupLevel` has the highest level that the learner reached in the group, or none. It also has the next level of the group with the share of its pairs that the learner knows. A group whose levels are all reached has no next level.
 
-`remaining_today` counts only pairs that are actually due, not new material. The number of new pairs in a day can't be known in advance, because one new word can lead to more pairs through links. For the same reason, `/progress` shows no total of untouched pairs. Such a total would be misleading, because most of those pairs won't be due for weeks.
+- **A known pair** has an interval of 4 days or more (`KNOWN_PAIR_INTERVAL_DAYS`). The interval doubles only after a right answer, so such a pair had several right answers on different days in a row.
+- **A reached level** has 70% or more known pairs (`LEVEL_REACHED_KNOWN_SHARE`), and so do all lower levels of the group. So a level is never reached before a lower one.
+- **The level of a pair** comes from `Course.pair_levels`. A pair between two levels, such as `[A2, B1]`, belongs to the higher one, because its exercises also test the higher level. The levels of a group are only those of its pairs, so a group of B1 topics starts at B1.
+- **Groups.** `group_levels` has only the groups with an answered pair (`introduced_at`) and with levels, in the order of the course. A pair that a link scheduled doesn't start a group. The topics outside every group come last as one more group, with `group_id` set to `None`. So a course without `topics.yaml` gets one level for all its topics. `/topics` doesn't change the list (see [Topic selection](bot.md#topic-selection)).
+
+The level is per group, not for the whole course. A learner can know verb forms at B1 and still mix up prepositions at A2. A single level would hide this. A mean of all pairs would show mostly the largest group. The level isn't per topic, because many topics have one level and only a few pairs.
+
+The level uses the intervals, not the [answer counters](#the-schedule). Every record has intervals. The counters exist only for answers after the release that added them.
+
+`/progress` shows no counts of due or new pairs and no totals of words. They told the learner little about the learning. A count of mastered words stays at 0 for months, because a word is mastered only when all its topics reach the 60-day interval.
 
 ## Streak
 

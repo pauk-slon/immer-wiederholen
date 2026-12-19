@@ -32,7 +32,9 @@ from wiederholen.school.student_record_book import (
 )
 from wiederholen.school.tutoring import (
     FinishedLesson,
+    GroupLevel,
     LessonProgress,
+    LevelProgress,
     Mark,
     Progress,
     RecallMode,
@@ -52,11 +54,13 @@ __all__ = [
     "CueStore",
     "Exercise",
     "FinishedLesson",
+    "GroupLevel",
     "IdentityAlreadyLinkedError",
     "Language",
     "LessonProgress",
     "LessonRecall",
     "LessonRecallSentence",
+    "LevelProgress",
     "Mark",
     "Pair",
     "Progress",

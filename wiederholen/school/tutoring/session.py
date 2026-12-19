@@ -1,3 +1,4 @@
+import math
 import random
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -6,7 +7,15 @@ from enum import StrEnum
 from functools import cached_property
 from typing import Final, Literal
 
-from wiederholen.school.curriculum import Course, Exercise, Pair, Recall, fold_case
+from wiederholen.school.curriculum import (
+    CEFR_LEVELS,
+    Course,
+    Exercise,
+    Pair,
+    Recall,
+    Topic,
+    fold_case,
+)
 from wiederholen.school.tutoring.events import (
     ExerciseAnswered,
     ExerciseSelected,
@@ -62,13 +71,24 @@ class LessonProgress:
 
 
 @dataclass(frozen=True)
+class LevelProgress:
+    level: str
+    known_share: float
+
+
+@dataclass(frozen=True)
+class GroupLevel:
+    # None for the topics outside every group
+    group_id: str | None
+    reached_level: str | None
+    next_level: LevelProgress | None
+
+
+@dataclass(frozen=True)
 class Progress:
-    remaining_today: int
-    new_today: int
-    learning: int
-    mastered: int
     answered_today: int
     correct_today: int
+    group_levels: tuple[GroupLevel, ...]
 
 
 @dataclass(frozen=True)
@@ -120,6 +140,8 @@ def _get_recall_mode(last_exercise: LastExercise) -> RecallMode:
 
 class Tutor:
     MAX_REPETITION_INTERVAL_DAYS: Final = 60
+    KNOWN_PAIR_INTERVAL_DAYS: Final = 4
+    LEVEL_REACHED_KNOWN_SHARE: Final = 0.7
     LINKED_PAIR_DUE_AFTER_DAYS: Final = 1
     REMIND_AFTER: Final = timedelta(hours=24)
     NEW_WORDS_PER_DAY: Final = 7
@@ -462,34 +484,71 @@ class Tutor:
         return exercise
 
     def progress(self) -> Progress:
-        learning = 0
-        mastered = 0
-        for word, topics in self._exercises_by_word_topic.items():
-            repetition_intervals = [
-                self._student_record.get_repetition_interval(word, topic)
-                for topic in topics
-            ]
-            if all(
-                repetition_interval is None
-                for repetition_interval in repetition_intervals
-            ):
-                continue
-            if all(
-                repetition_interval is not None
-                and repetition_interval >= self.MAX_REPETITION_INTERVAL_DAYS
-                for repetition_interval in repetition_intervals
-            ):
-                mastered += 1
-            else:
-                learning += 1
         answered_today, correct_today = self._student_record.get_answer_stats_today()
+        topics_by_group: dict[str | None, frozenset[Topic]] = {
+            group_id: group.topics
+            for group_id, group in self._course.topic_groups.items()
+        }
+        topics_by_group[None] = frozenset(
+            topic
+            for word_topics in self._exercises_by_word_topic.values()
+            for topic in word_topics
+        ).difference(*topics_by_group.values())
         return Progress(
-            remaining_today=len(self._get_due_pairs()),
-            new_today=len(self._get_words_introduced_today()),
-            learning=learning,
-            mastered=mastered,
             answered_today=answered_today,
             correct_today=correct_today,
+            group_levels=tuple(
+                group_level
+                for group_id, topics in topics_by_group.items()
+                if (group_level := self._get_group_level(group_id, topics)) is not None
+            ),
+        )
+
+    def _get_group_level(
+        self, group_id: str | None, topics: frozenset[Topic]
+    ) -> GroupLevel | None:
+        pairs_by_level: dict[int, list[tuple[str, str]]] = {}
+        is_started = False
+        for word, word_topics in self._exercises_by_word_topic.items():
+            for topic in word_topics:
+                if topic not in topics:
+                    continue
+                is_started = is_started or self._student_record.is_introduced(
+                    word, topic
+                )
+                # A pair between two levels, such as [A2, B1], belongs to the
+                # higher one
+                if (level_key := self._course.pair_levels.get((word, topic))) is None:
+                    continue
+                pairs_by_level.setdefault(math.ceil(level_key), []).append(
+                    (word, topic)
+                )
+        if not is_started or not pairs_by_level:
+            return None
+        reached_level = None
+        for level in sorted(pairs_by_level):
+            pairs = pairs_by_level[level]
+            known_share = sum(
+                self._is_known(word, topic) for word, topic in pairs
+            ) / len(pairs)
+            if known_share < self.LEVEL_REACHED_KNOWN_SHARE:
+                return GroupLevel(
+                    group_id=group_id,
+                    reached_level=reached_level,
+                    next_level=LevelProgress(
+                        level=CEFR_LEVELS[level - 1], known_share=known_share
+                    ),
+                )
+            reached_level = CEFR_LEVELS[level - 1]
+        return GroupLevel(
+            group_id=group_id, reached_level=reached_level, next_level=None
+        )
+
+    def _is_known(self, word: str, topic: str) -> bool:
+        repetition_interval = self._student_record.get_repetition_interval(word, topic)
+        return (
+            repetition_interval is not None
+            and repetition_interval >= self.KNOWN_PAIR_INTERVAL_DAYS
         )
 
     def _calc_next_repetition_interval(

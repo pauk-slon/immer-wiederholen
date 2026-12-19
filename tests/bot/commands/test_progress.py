@@ -10,6 +10,7 @@ from tests.plugins.student_record_book import SeedStudentRecord
 from wiederholen.bot.commands.wiederholen import NEXT_EXERCISE
 from wiederholen.bot.l10n import EN, RU, format_count
 from wiederholen.school import Course, StudentID
+from wiederholen.school.curriculum import TopicGroup
 
 
 async def test_defaults_to_ru(feed_message: FeedMessage) -> None:
@@ -18,10 +19,6 @@ async def test_defaults_to_ru(feed_message: FeedMessage) -> None:
 
     assert len(requests) == 1
     assert requests[0].text == RU.progress_text.format(
-        remaining_today=format_count(0, "exercises", "ru"),
-        new_today=format_count(0, "words", "ru"),
-        learning=format_count(0, "words", "ru"),
-        mastered=format_count(0, "words", "ru"),
         answered_count=0,
         correct_today=0,
     )
@@ -37,56 +34,67 @@ async def test_responds_in_current_language(
 
     assert len(requests) == 1
     assert requests[0].text == EN.progress_text.format(
-        remaining_today=format_count(0, "exercises", "en"),
-        new_today=format_count(0, "words", "en"),
-        learning=format_count(0, "words", "en"),
-        mastered=format_count(0, "words", "en"),
         answered_today=format_count(0, "exercises", "en"),
         correct_today=0,
     )
 
 
-async def test_reflects_student_record_breakdown(
-    state: FSMContext,
+async def test_shows_the_level_of_each_started_group(
     feed_message: FeedMessage,
     seed_student_record: SeedStudentRecord,
     student_id: StudentID,
 ) -> None:
-    new = make_exercise(word="warten")
-    learning = make_exercise(word="hoffen")
-    mastered = make_exercise(word="helfen")
-    student_record = {
-        "word_schedule": {
-            "hoffen": {
-                "government": {
-                    "repetition_interval": 30,
-                    "due_date": (
-                        datetime.now(UTC).date() + timedelta(days=20)
-                    ).isoformat(),
-                },
-            },
-            "helfen": {
-                "government": {
-                    "repetition_interval": 60,
-                    "due_date": (
-                        datetime.now(UTC).date() + timedelta(days=60)
-                    ).isoformat(),
-                },
-            },
-        }
+    today = datetime.now(UTC).date()
+    known = {
+        "repetition_interval": 8,
+        "due_date": (today + timedelta(days=8)).isoformat(),
+        "introduced_at": (today - timedelta(days=30)).isoformat(),
     }
-    await seed_student_record(student_id, student_record)
+    course = Course(
+        [
+            make_exercise(word="gehen", topic="partizip_ii", level=["A1"]),
+            make_exercise(word="sehen", topic="partizip_ii", level=["A2"]),
+            make_exercise(word="fahren", topic="partizip_ii", level=["A2"]),
+            make_exercise(word="Haus", topic="genus", answer="das", level=["A1"]),
+            make_exercise(word="warten", topic="government", level=["A2"]),
+        ],
+        topic_groups={
+            "verbs": TopicGroup(
+                title={"ru": "Формы глаголов", "en": "Verb forms"},
+                topics=frozenset({"partizip_ii"}),
+            ),
+            "nouns": TopicGroup(
+                title={"ru": "Существительные", "en": "Nouns"},
+                topics=frozenset({"genus"}),
+            ),
+            "government": TopicGroup(
+                title={"ru": "Управление", "en": "Government"},
+                topics=frozenset({"government"}),
+            ),
+        },
+    )
+    await seed_student_record(
+        student_id,
+        {
+            "word_schedule": {
+                "gehen": {"partizip_ii": known},
+                "sehen": {"partizip_ii": known},
+                "Haus": {"genus": known},
+                "warten": {"government": {**known, "repetition_interval": 1}},
+            }
+        },
+    )
 
-    requests = await feed_message("/progress", course=Course([new, learning, mastered]))
+    requests = await feed_message("/progress", course=course)
 
     assert len(requests) == 1
-    assert requests[0].text == RU.progress_text.format(
-        remaining_today=format_count(0, "exercises", "ru"),
-        new_today=format_count(0, "words", "ru"),
-        learning=format_count(1, "words", "ru"),
-        mastered=format_count(1, "words", "ru"),
-        answered_count=0,
-        correct_today=0,
+    progress_text = RU.progress_text.format(answered_count=0, correct_today=0)
+    assert requests[0].text == (
+        f"{progress_text}\n\n"
+        f"{RU.progress_levels_title}\n"
+        "Формы глаголов: A1 ▰▰▱▱▱ → A2\n"
+        "Существительные: A1 ✅\n"
+        "Управление: ▱▱▱▱▱ → A2"
     )
 
 
@@ -105,10 +113,6 @@ async def test_reflects_todays_answer_count(
 
     assert len(requests) == 1
     assert requests[0].text == RU.progress_text.format(
-        remaining_today=format_count(0, "exercises", "ru"),
-        new_today=format_count(0, "words", "ru"),
-        learning=format_count(0, "words", "ru"),
-        mastered=format_count(0, "words", "ru"),
         answered_count=12,
         correct_today=9,
     )
@@ -172,12 +176,38 @@ async def test_reflects_the_streak(
 
     assert len(requests) == 1
     progress_text = RU.progress_text.format(
-        remaining_today=format_count(0, "exercises", "ru"),
-        new_today=format_count(0, "words", "ru"),
-        learning=format_count(0, "words", "ru"),
-        mastered=format_count(0, "words", "ru"),
         answered_count=0,
         correct_today=0,
     )
     streak_line = RU.streak_text.format(days=format_count(2, "days", "ru"))
     assert requests[0].text == f"{progress_text}\n\n{streak_line}"
+
+
+async def test_names_the_topics_outside_every_group(
+    feed_message: FeedMessage,
+    seed_student_record: SeedStudentRecord,
+    student_id: StudentID,
+) -> None:
+    today = datetime.now(UTC).date()
+    await seed_student_record(
+        student_id,
+        {
+            "word_schedule": {
+                "warten": {
+                    "government": {
+                        "repetition_interval": 8,
+                        "due_date": (today + timedelta(days=8)).isoformat(),
+                        "introduced_at": today.isoformat(),
+                    }
+                }
+            }
+        },
+    )
+
+    requests = await feed_message(
+        "/progress", course=Course([make_exercise(level=["A1"])])
+    )
+
+    assert requests[0].text.endswith(
+        f"{RU.progress_levels_title}\n{RU.progress_other_topics}: A1 ✅"
+    )

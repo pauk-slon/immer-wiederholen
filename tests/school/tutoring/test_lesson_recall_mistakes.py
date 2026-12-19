@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 from tests.plugins.curriculum import make_exercise
 from wiederholen.school.curriculum import Course, Pair
-from wiederholen.school.tutoring import Tutor
+from wiederholen.school.tutoring import StudentRecord, Tutor
 
 
 def _today() -> str:
@@ -86,11 +86,12 @@ def test_a_new_pair_from_a_mistake_schedules_its_chain_for_tomorrow() -> None:
 
 def test_a_new_pair_from_a_mistake_counts_as_a_new_word_of_the_day() -> None:
     film = make_exercise(word="Film", topic="genus", answer="der")
-    tutor = Tutor(Course([film]), {})
+    record: dict = {}
+    tutor = Tutor(Course([film]), record)
 
     tutor.record_lesson_recall_mistakes([Pair(word="Film", topic="genus")])
 
-    assert tutor.progress().new_today == 1
+    assert StudentRecord(record).get_words_introduced_today() == {"Film"}
 
 
 def test_a_lesson_recall_introduces_a_limited_number_of_pairs() -> None:
