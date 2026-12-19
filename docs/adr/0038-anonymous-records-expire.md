@@ -1,6 +1,6 @@
 # 0038. Anonymous records expire 90 days after their last change
 
-**Status:** Accepted, 2026-12-19 ([#PR](https://github.com/pauk-slon/immer-wiederholen/pull/PR)). The change is discussed in [#483](https://github.com/pauk-slon/immer-wiederholen/issues/483).
+**Status:** Accepted, 2026-12-19 ([#484](https://github.com/pauk-slon/immer-wiederholen/pull/484)). The change is discussed in [#483](https://github.com/pauk-slon/immer-wiederholen/issues/483).
 
 ## Context
 
