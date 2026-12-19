@@ -33,18 +33,12 @@ def _format_group_level(
         if group_level.group_id is None
         else course.topic_groups[group_level.group_id].title[language]
     )
-    if group_level.next_level is None:
-        return f"{title}: {group_level.reached_level} ✅"
-    # Only whole segments, so the bar never shows more than the learner knows
-    filled = math.floor(group_level.next_level.known_share * _LEVEL_BAR_SIZE)
-    bar = "▰" * filled + "▱" * (_LEVEL_BAR_SIZE - filled)
-    reached_level = group_level.reached_level
-    progress = f"{bar} → {group_level.next_level.level}"
-    return (
-        f"{title}: {reached_level} {progress}"
-        if reached_level
-        else f"{title}: {progress}"
-    )
+    if not group_level.is_started:
+        return f"{title}: {LOCALES[language].progress_not_started}"
+    if group_level.level is None:
+        return f"{title}: {LOCALES[language].progress_few_answers}"
+    filled = min(math.floor(group_level.level * _LEVEL_BAR_SIZE + 0.5), _LEVEL_BAR_SIZE)
+    return f"{title}: {'▰' * filled}{'▱' * (_LEVEL_BAR_SIZE - filled)}"
 
 
 @router.message(Command("progress"))

@@ -9,7 +9,7 @@ from tests.plugins.curriculum import make_exercise
 from tests.plugins.student_record_book import SeedStudentRecord
 from wiederholen.bot.commands.wiederholen import NEXT_EXERCISE
 from wiederholen.bot.l10n import EN, RU, format_count
-from wiederholen.school import Course, StudentID
+from wiederholen.school import Course, StudentID, Tutor
 from wiederholen.school.curriculum import TopicGroup
 
 
@@ -45,18 +45,16 @@ async def test_shows_the_level_of_each_started_group(
     student_id: StudentID,
 ) -> None:
     today = datetime.now(UTC).date()
-    known = {
-        "repetition_interval": 8,
-        "due_date": (today + timedelta(days=8)).isoformat(),
-        "introduced_at": (today - timedelta(days=30)).isoformat(),
-    }
+    verbs = [f"verb{i}" for i in range(Tutor.GROUP_LEVEL_MIN_RESULTS)]
     course = Course(
         [
-            make_exercise(word="gehen", topic="partizip_ii", level=["A1"]),
-            make_exercise(word="sehen", topic="partizip_ii", level=["A2"]),
-            make_exercise(word="fahren", topic="partizip_ii", level=["A2"]),
+            *(
+                make_exercise(word=word, topic="partizip_ii", level=["A1"])
+                for word in verbs
+            ),
+            make_exercise(word="fahren", topic="partizip_ii", level=["B1"]),
             make_exercise(word="Haus", topic="genus", answer="das", level=["A1"]),
-            make_exercise(word="warten", topic="government", level=["A2"]),
+            make_exercise(word="mit", topic="dativ", answer="mit", level=["A1"]),
         ],
         topic_groups={
             "verbs": TopicGroup(
@@ -67,20 +65,24 @@ async def test_shows_the_level_of_each_started_group(
                 title={"ru": "Существительные", "en": "Nouns"},
                 topics=frozenset({"genus"}),
             ),
-            "government": TopicGroup(
-                title={"ru": "Управление", "en": "Government"},
-                topics=frozenset({"government"}),
+            "prepositions": TopicGroup(
+                title={"ru": "Предлоги", "en": "Prepositions"},
+                topics=frozenset({"dativ"}),
             ),
         },
     )
+    entry = {
+        "repetition_interval": 1,
+        "due_date": today.isoformat(),
+        "introduced_at": (today - timedelta(days=30)).isoformat(),
+        "recent_answers": [[(today - timedelta(days=1)).isoformat(), True]],
+    }
     await seed_student_record(
         student_id,
         {
             "word_schedule": {
-                "gehen": {"partizip_ii": known},
-                "sehen": {"partizip_ii": known},
-                "Haus": {"genus": known},
-                "warten": {"government": {**known, "repetition_interval": 1}},
+                **{word: {"partizip_ii": entry} for word in verbs},
+                "Haus": {"genus": entry},
             }
         },
     )
@@ -92,9 +94,9 @@ async def test_shows_the_level_of_each_started_group(
     assert requests[0].text == (
         f"{progress_text}\n\n"
         f"{RU.progress_levels_title}\n"
-        "Формы глаголов: A1 ▰▰▱▱▱ → A2\n"
-        "Существительные: A1 ✅\n"
-        "Управление: ▱▱▱▱▱ → A2"
+        "Формы глаголов: ▰▰▱▱▱\n"
+        f"Существительные: {RU.progress_few_answers}\n"
+        f"Предлоги: {RU.progress_not_started}"
     )
 
 
@@ -195,8 +197,8 @@ async def test_names_the_topics_outside_every_group(
             "word_schedule": {
                 "warten": {
                     "government": {
-                        "repetition_interval": 8,
-                        "due_date": (today + timedelta(days=8)).isoformat(),
+                        "repetition_interval": 1,
+                        "due_date": (today + timedelta(days=1)).isoformat(),
                         "introduced_at": today.isoformat(),
                     }
                 }
@@ -209,5 +211,6 @@ async def test_names_the_topics_outside_every_group(
     )
 
     assert requests[0].text.endswith(
-        f"{RU.progress_levels_title}\n{RU.progress_other_topics}: A1 ✅"
+        f"{RU.progress_levels_title}\n"
+        f"{RU.progress_other_topics}: {RU.progress_few_answers}"
     )

@@ -1,5 +1,6 @@
 import math
 import random
+from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
@@ -8,7 +9,6 @@ from functools import cached_property
 from typing import Final, Literal
 
 from wiederholen.school.curriculum import (
-    CEFR_LEVELS,
     Course,
     Exercise,
     Pair,
@@ -16,6 +16,7 @@ from wiederholen.school.curriculum import (
     Topic,
     fold_case,
 )
+from wiederholen.school.tutoring.ability import estimate_ability
 from wiederholen.school.tutoring.events import (
     ExerciseAnswered,
     ExerciseSelected,
@@ -71,17 +72,14 @@ class LessonProgress:
 
 
 @dataclass(frozen=True)
-class LevelProgress:
-    level: str
-    known_share: float
-
-
-@dataclass(frozen=True)
 class GroupLevel:
     # None for the topics outside every group
     group_id: str | None
-    reached_level: str | None
-    next_level: LevelProgress | None
+    # Whether the learner answered a pair of the group
+    is_started: bool
+    # From 0 (below the easiest exercises of the group) to 1 (above the
+    # hardest), None until the group has enough answers
+    level: float | None
 
 
 @dataclass(frozen=True)
@@ -140,10 +138,10 @@ def _get_recall_mode(last_exercise: LastExercise) -> RecallMode:
 
 class Tutor:
     MAX_REPETITION_INTERVAL_DAYS: Final = 60
-    KNOWN_PAIR_INTERVAL_DAYS: Final = 4
-    KNOWN_PAIR_CORRECT_SHARE: Final = 0.75
-    KNOWN_PAIR_CORRECT_DAYS: Final = 3
-    LEVEL_REACHED_KNOWN_SHARE: Final = 0.7
+    GROUP_LEVEL_MIN_RESULTS: Final = 30
+    GROUP_LEVEL_MIN_RESULTS_PER_PAIR: Final = 3
+    # A level widens the range of the estimate only with this many results
+    LEVEL_RANGE_MIN_RESULTS: Final = 5
     LINKED_PAIR_DUE_AFTER_DAYS: Final = 1
     REMIND_AFTER: Final = timedelta(hours=24)
     NEW_WORDS_PER_DAY: Final = 7
@@ -509,7 +507,8 @@ class Tutor:
     def _get_group_level(
         self, group_id: str | None, topics: frozenset[Topic]
     ) -> GroupLevel | None:
-        pairs_by_level: dict[int, list[tuple[str, str]]] = {}
+        difficulties: list[float] = []
+        results: list[tuple[float, bool]] = []
         is_started = False
         for word, word_topics in self._exercises_by_word_topic.items():
             for topic in word_topics:
@@ -518,50 +517,43 @@ class Tutor:
                 is_started = is_started or self._student_record.is_introduced(
                     word, topic
                 )
-                # A pair between two levels, such as [A2, B1], belongs to the
-                # higher one
                 if (level_key := self._course.pair_levels.get((word, topic))) is None:
                     continue
-                pairs_by_level.setdefault(math.ceil(level_key), []).append(
-                    (word, topic)
+                difficulties.append(level_key)
+                results.extend(
+                    (level_key, is_correct)
+                    for is_correct in self._get_day_results(word, topic)
                 )
-        if not is_started or not pairs_by_level:
+        if not difficulties:
             return None
-        reached_level = None
-        for level in sorted(pairs_by_level):
-            pairs = pairs_by_level[level]
-            known_share = sum(
-                self._is_known(word, topic) for word, topic in pairs
-            ) / len(pairs)
-            if known_share < self.LEVEL_REACHED_KNOWN_SHARE:
-                return GroupLevel(
-                    group_id=group_id,
-                    reached_level=reached_level,
-                    next_level=LevelProgress(
-                        level=CEFR_LEVELS[level - 1], known_share=known_share
-                    ),
-                )
-            reached_level = CEFR_LEVELS[level - 1]
+        min_results = min(
+            self.GROUP_LEVEL_MIN_RESULTS,
+            self.GROUP_LEVEL_MIN_RESULTS_PER_PAIR * len(difficulties),
+        )
+        if len(results) < min_results:
+            return GroupLevel(group_id=group_id, is_started=is_started, level=None)
+        # A level spans half a level on each side of its key, so a group of
+        # one level still has a range
+        lowest, highest = min(difficulties) - 0.5, max(difficulties) + 0.5
+        ability = estimate_ability(
+            results, lowest, self._get_highest_known_difficulty(results) + 0.5
+        )
         return GroupLevel(
-            group_id=group_id, reached_level=reached_level, next_level=None
+            group_id=group_id,
+            is_started=True,
+            level=(ability - lowest) / (highest - lowest),
         )
 
-    def _is_known(self, word: str, topic: str) -> bool:
-        repetition_interval = self._student_record.get_repetition_interval(word, topic)
-        if (
-            repetition_interval is not None
-            and repetition_interval >= self.KNOWN_PAIR_INTERVAL_DAYS
-        ):
-            return True
-        day_results = self._get_day_results(word, topic)
-        if not day_results:
-            return False
-        correct_days = sum(day_results)
-        return (
-            day_results[-1]
-            and correct_days / len(day_results) >= self.KNOWN_PAIR_CORRECT_SHARE
-            and correct_days >= self.KNOWN_PAIR_CORRECT_DAYS
-        )
+    def _get_highest_known_difficulty(self, results: list[tuple[float, bool]]) -> float:
+        # A result also counts for every easier difficulty, so one more result
+        # never lowers this
+        results_by_difficulty = Counter(difficulty for difficulty, _ in results)
+        results_at_or_above = 0
+        for difficulty in sorted(results_by_difficulty, reverse=True):
+            results_at_or_above += results_by_difficulty[difficulty]
+            if results_at_or_above >= self.LEVEL_RANGE_MIN_RESULTS:
+                return difficulty
+        return min(results_by_difficulty)
 
     def _get_day_results(self, word: str, topic: str) -> list[bool]:
         # Whether all answers of each day were right, the oldest day first. A
@@ -581,7 +573,18 @@ class Tutor:
             introduced_at := self._student_record.get_introduced_at(word, topic)
         ) is not None:
             day_results.pop(introduced_at, None)
-        return list(day_results.values())
+        results = list(day_results.values())
+        # Each doubling of the interval from 1 was a right answer on a later
+        # day, which a short history may not have
+        repetition_interval = self._student_record.get_repetition_interval(word, topic)
+        right_days_in_a_row = (
+            int(math.log2(repetition_interval)) if repetition_interval else 0
+        )
+        trailing_right_days = next(
+            (i for i, is_correct in enumerate(reversed(results)) if not is_correct),
+            len(results),
+        )
+        return [True] * max(right_days_in_a_row - trailing_right_days, 0) + results
 
     def _calc_next_repetition_interval(
         self,
