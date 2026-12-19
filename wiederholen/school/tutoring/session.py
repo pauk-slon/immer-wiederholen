@@ -2,7 +2,7 @@ import math
 import random
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from enum import StrEnum
 from functools import cached_property
 from typing import Final, Literal
@@ -141,6 +141,8 @@ def _get_recall_mode(last_exercise: LastExercise) -> RecallMode:
 class Tutor:
     MAX_REPETITION_INTERVAL_DAYS: Final = 60
     KNOWN_PAIR_INTERVAL_DAYS: Final = 4
+    KNOWN_PAIR_CORRECT_SHARE: Final = 0.75
+    KNOWN_PAIR_CORRECT_DAYS: Final = 3
     LEVEL_REACHED_KNOWN_SHARE: Final = 0.7
     LINKED_PAIR_DUE_AFTER_DAYS: Final = 1
     REMIND_AFTER: Final = timedelta(hours=24)
@@ -546,10 +548,40 @@ class Tutor:
 
     def _is_known(self, word: str, topic: str) -> bool:
         repetition_interval = self._student_record.get_repetition_interval(word, topic)
-        return (
+        if (
             repetition_interval is not None
             and repetition_interval >= self.KNOWN_PAIR_INTERVAL_DAYS
+        ):
+            return True
+        day_results = self._get_day_results(word, topic)
+        if not day_results:
+            return False
+        correct_days = sum(day_results)
+        return (
+            day_results[-1]
+            and correct_days / len(day_results) >= self.KNOWN_PAIR_CORRECT_SHARE
+            and correct_days >= self.KNOWN_PAIR_CORRECT_DAYS
         )
+
+    def _get_day_results(self, word: str, topic: str) -> list[bool]:
+        # Whether all answers of each day were right, the oldest day first. A
+        # right retry after a mistake comes from short-term memory, so it
+        # doesn't make up for the mistake
+        recent_answers = self._student_record.get_recent_answers(word, topic)
+        day_results: dict[date, bool] = {}
+        for answer in recent_answers:
+            day_results[answer.day] = (
+                day_results.get(answer.day, True) and answer.is_correct
+            )
+        # A full history may have lost an answer of its oldest day
+        if len(recent_answers) == StudentRecord.RECENT_ANSWERS_KEPT:
+            day_results.pop(recent_answers[0].day)
+        # The first meeting with a pair isn't forgetting (ADR 0034)
+        if (
+            introduced_at := self._student_record.get_introduced_at(word, topic)
+        ) is not None:
+            day_results.pop(introduced_at, None)
+        return list(day_results.values())
 
     def _calc_next_repetition_interval(
         self,

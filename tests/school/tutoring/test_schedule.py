@@ -6,7 +6,7 @@ import pytest
 
 from tests.plugins.curriculum import make_exercise
 from wiederholen.school.curriculum import Course, Exercise
-from wiederholen.school.tutoring import AnswerCounts, RecallMode, StudentRecord, Tutor
+from wiederholen.school.tutoring import RecallMode, RecentAnswer, StudentRecord, Tutor
 
 
 def _tomorrow() -> str:
@@ -656,20 +656,37 @@ def test_malformed_schedule_entry_is_overwritten_on_check_answer(
     assert entry["due_date"] == today.isoformat()
 
 
-class TestAnswerCounts:
-    def test_counts_the_answers_and_the_mistakes_of_a_pair(self) -> None:
+class TestRecentAnswers:
+    def test_keeps_the_day_and_the_result_of_each_answer(self) -> None:
         exercise = make_exercise(word="warten", answer="auf")
         state: dict = {}
         tutor = Tutor(Course([exercise]), state)
 
-        for answer in ["auf", "für", "auf"]:
+        for answer in ["auf", "für"]:
             tutor.check_answer(exercise, answer)
 
-        assert StudentRecord(state).get_answer_counts(
-            "warten", "government"
-        ) == AnswerCounts(answers=3, mistakes=1)
+        today = datetime.now(UTC).date()
+        assert StudentRecord(state).get_recent_answers("warten", "government") == [
+            RecentAnswer(day=today, is_correct=True),
+            RecentAnswer(day=today, is_correct=False),
+        ]
 
-    def test_an_entry_without_counters_counts_from_zero(self) -> None:
+    def test_keeps_only_the_last_answers(self) -> None:
+        exercise = make_exercise(word="warten", answer="auf")
+        state: dict = {}
+        tutor = Tutor(Course([exercise]), state)
+
+        tutor.check_answer(exercise, "für")
+        for _ in range(StudentRecord.RECENT_ANSWERS_KEPT):
+            tutor.check_answer(exercise, "auf")
+
+        recent_answers = StudentRecord(state).get_recent_answers("warten", "government")
+        assert len(recent_answers) == StudentRecord.RECENT_ANSWERS_KEPT
+        assert all(answer.is_correct for answer in recent_answers)
+
+    def test_an_entry_without_a_history_starts_one_and_drops_the_old_counters(
+        self,
+    ) -> None:
         exercise = make_exercise(word="warten", answer="auf")
         state = {
             "word_schedule": {
@@ -678,21 +695,52 @@ class TestAnswerCounts:
                         "repetition_interval": 8,
                         "due_date": datetime.now(UTC).date().isoformat(),
                         "introduced_at": "2026-01-01",
+                        "answers": 3,
+                        "mistakes": 1,
                     },
                 },
             }
         }
-        assert StudentRecord(state).get_answer_counts(
-            "warten", "government"
-        ) == AnswerCounts(answers=0, mistakes=0)
 
         Tutor(Course([exercise]), state).check_answer(exercise, "für")
 
-        assert StudentRecord(state).get_answer_counts(
-            "warten", "government"
-        ) == AnswerCounts(answers=1, mistakes=1)
+        entry = state["word_schedule"]["warten"]["government"]
+        assert entry["recent_answers"] == [
+            [datetime.now(UTC).date().isoformat(), False]
+        ]
+        assert "answers" not in entry
+        assert "mistakes" not in entry
 
-    def test_a_linked_pair_has_no_answers(self) -> None:
+    @pytest.mark.parametrize(
+        "malformed_history",
+        ["not a list", [["not a date", True]], [["2026-12-19", "yes"]], [42]],
+    )
+    def test_a_malformed_history_keeps_the_schedule(self, malformed_history) -> None:
+        exercise = make_exercise(word="warten", answer="auf")
+        state = {
+            "word_schedule": {
+                "warten": {
+                    "government": {
+                        "repetition_interval": 8,
+                        "due_date": datetime.now(UTC).date().isoformat(),
+                        "introduced_at": "2026-01-01",
+                        "recent_answers": malformed_history,
+                    },
+                },
+            }
+        }
+        record = StudentRecord(state)
+
+        assert record.get_repetition_interval("warten", "government") == 8
+        assert record.get_recent_answers("warten", "government") == []
+
+        Tutor(Course([exercise]), state).check_answer(exercise, "auf")
+
+        assert (
+            StudentRecord(state).get_repetition_interval("warten", "government") == 16
+        )
+
+    def test_a_linked_pair_has_no_history(self) -> None:
         partizip = make_exercise(word="singen", topic="partizip_ii", answer="gesungen")
         wortstellung = make_exercise(
             word="singen", topic="perfekt_wortstellung", answer="gesungen"
@@ -707,20 +755,16 @@ class TestAnswerCounts:
 
         record = StudentRecord(state)
         assert record.get_repetition_interval("singen", "perfekt_wortstellung") == 0
-        assert record.get_answer_counts(
-            "singen", "perfekt_wortstellung"
-        ) == AnswerCounts(answers=0, mistakes=0)
+        assert record.get_recent_answers("singen", "perfekt_wortstellung") == []
 
-    def test_a_reset_clears_the_counters(self) -> None:
+    def test_a_reset_clears_the_history(self) -> None:
         exercise = make_exercise(word="warten", answer="auf")
         state: dict = {}
         Tutor(Course([exercise]), state).check_answer(exercise, "für")
 
         StudentRecord.reset_progress(state)
 
-        assert StudentRecord(state).get_answer_counts(
-            "warten", "government"
-        ) == AnswerCounts(answers=0, mistakes=0)
+        assert StudentRecord(state).get_recent_answers("warten", "government") == []
 
 
 class TestChainedTopics:

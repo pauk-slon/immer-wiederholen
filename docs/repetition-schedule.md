@@ -20,7 +20,7 @@ The schedule is per **pair** of word and topic. For example, `singen` in `partiz
 {
   "word_schedule": {
     "singen": {
-      "partizip_ii": {"repetition_interval": 4, "due_date": "2026-10-28", "introduced_at": "2026-10-20", "answers": 5, "mistakes": 1}
+      "partizip_ii": {"repetition_interval": 4, "due_date": "2026-10-28", "introduced_at": "2026-10-20", "recent_answers": [["2026-10-20", true], ["2026-10-21", true], ["2026-10-24", true]]}
     }
   }
 }
@@ -31,12 +31,13 @@ The schedule is per **pair** of word and topic. For example, `singen` in `partiz
 | `repetition_interval` | the number of days until the pair is due again after a correct answer. It grows with each correct answer |
 | `due_date` | the day when the pair is due next |
 | `introduced_at` | the day of the first answer to the pair. The field is absent until then. It is set once and never changes |
-| `answers` | the number of answers to the exercises of the pair |
-| `mistakes` | the number of wrong answers among them |
+| `recent_answers` | the last 8 answers to the exercises of the pair (`RECENT_ANSWERS_KEPT`), the oldest first. Each answer is the UTC day and whether it was right |
 
 A pair can have an entry without `introduced_at`. This happens when a link schedules a topic for a word before the learner has seen it (see [Linked topics](#linked-topics)).
 
-`answers` and `mistakes` keep data for statistics. The schedule doesn't use them. A wrong answer resets the interval to 0, so the interval shows only the answers since the last mistake. The counters show all answers to the pair. Only `check_answer()` changes them. An answer to a [recall](#recalls) or a mistake in a [lesson recall](#mistakes-in-a-lesson-recall) doesn't change them, because these are different tasks. An entry without the counters counts as 0 answers and 0 mistakes. This is true for an entry that a link created and for an entry from before the counters. `/reset` deletes the counters with the schedule.
+A wrong answer resets the interval to 0, so the interval shows only the answers since the last mistake. `recent_answers` also keeps the answers before it, so `/progress` can tell a single slip from forgetting (see [Progress](#progress)). The history keeps only the last answers, because the record is read and written whole on every request, and a full history would grow without limit. The days are enough, because the schedule counts in days. Only `check_answer()` adds to the history. An answer to a [recall](#recalls) or a mistake in a [lesson recall](#mistakes-in-a-lesson-recall) doesn't, because these are different tasks. An entry that a link created, or an entry from before the history, has no history. `/reset` deletes the history with the schedule.
+
+`StudentRecord` doesn't validate `recent_answers` with the rest of the entry. It reads only the well-formed answers, so a malformed history never makes the schedule of the pair invalid. The next answer also removes the `answers` and `mistakes` counters that an earlier release kept.
 
 The record also has these keys:
 
@@ -241,13 +242,13 @@ The pair makes its word new today, so it counts in the [daily limit on new words
 A `GroupLevel` has the highest level that the learner reached in the group, or none. It also has the next level of the group with the share of its pairs that the learner knows. A group whose levels are all reached has no next level.
 
 - **A known pair** has an interval of 4 days or more (`KNOWN_PAIR_INTERVAL_DAYS`). The interval doubles only after a right answer, so such a pair had several right answers on different days in a row.
+- **A pair that survived a slip** is known too. A wrong answer resets its interval to 0, but its `recent_answers` keep the days before. A day counts as right only if all its answers are right. A right retry after a mistake comes from short-term memory, so it doesn't make up for the mistake. A mistake after a right answer on the same day counts too. The pair is known if its last day is right, and 75% or more of its days are right (`KNOWN_PAIR_CORRECT_SHARE`), and 3 or more days are right (`KNOWN_PAIR_CORRECT_DAYS`). So the history only adds known pairs to those of the interval, and a mistake today counts until the next day.
+- **Two days don't count** in this share. The day of `introduced_at` doesn't, because a wrong first answer is a first meeting, not forgetting ([ADR 0034](adr/0034-no-required-recall-on-a-new-pair.md)). When the history is full, its oldest day doesn't, because an answer of that day can be out of the history already.
 - **A reached level** has 70% or more known pairs (`LEVEL_REACHED_KNOWN_SHARE`), and so do all lower levels of the group. So a level is never reached before a lower one.
 - **The level of a pair** comes from `Course.pair_levels`. A pair between two levels, such as `[A2, B1]`, belongs to the higher one, because its exercises also test the higher level. The levels of a group are only those of its pairs, so a group of B1 topics starts at B1.
 - **Groups.** `group_levels` has only the groups with an answered pair (`introduced_at`) and with levels, in the order of the course. A pair that a link scheduled doesn't start a group. The topics outside every group come last as one more group, with `group_id` set to `None`. So a course without `topics.yaml` gets one level for all its topics. `/topics` doesn't change the list (see [Topic selection](bot.md#topic-selection)).
 
 The level is per group, not for the whole course. A learner can know verb forms at B1 and still mix up prepositions at A2. A single level would hide this. A mean of all pairs would show mostly the largest group. The level isn't per topic, because many topics have one level and only a few pairs.
-
-The level uses the intervals, not the [answer counters](#the-schedule). Every record has intervals. The counters exist only for answers after the release that added them.
 
 `/progress` shows no counts of due or new pairs and no totals of words. They told the learner little about the learning. A count of mastered words stays at 0 for months, because a word is mastered only when all its topics reach the 60-day interval.
 
@@ -294,7 +295,7 @@ A record without `practice_streak` has 0 and no marks. `Tutor` reports `Practice
 
 ## Resetting
 
-`/reset` calls `StudentRecord.reset_progress(student_record)`. It deletes the schedule, which also deletes the counters of each pair. It also deletes today's answer counts. Without the reset of the counts, `/progress` would still show today's answers right after a reset.
+`/reset` calls `StudentRecord.reset_progress(student_record)`. It deletes the schedule, which also deletes the history of answers of each pair. It also deletes today's answer counts. Without the reset of the counts, `/progress` would still show today's answers right after a reset.
 
 It keeps the rest of the record, which is today's "One more lesson" grants, `last_exercise`, `last_reminded_at`, `snoozed_until`, `last_lesson_finished_at`, `streak` and `practice_streak`. A reset changes the schedule, not the practice habit, so the streak and the streak with practice continue. A reset also doesn't cancel a reminder that the learner asked for with a snooze.
 

@@ -11,10 +11,9 @@ from wiederholen.school.tutoring.session import (
     Streak,
     Tutor,
 )
-from wiederholen.school.tutoring.student_record import AnswerCounts, StudentRecord
+from wiederholen.school.tutoring.student_record import RecentAnswer, StudentRecord
 
 __all__ = [
-    "AnswerCounts",
     "FinishedLesson",
     "GroupLevel",
     "LessonProgress",
@@ -22,6 +21,7 @@ __all__ = [
     "Mark",
     "Progress",
     "RecallMode",
+    "RecentAnswer",
     "ReminderKind",
     "SnoozeResult",
     "Streak",
