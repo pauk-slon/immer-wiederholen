@@ -275,7 +275,7 @@ def _with_history(*answers: tuple[int, bool], **entry: object) -> dict:
     return {**_entry(0), **entry, "recent_answers": _history(*answers)}
 
 
-def test_a_pair_counts_by_the_first_answer_of_its_last_day() -> None:
+def test_a_pair_counts_by_its_last_day() -> None:
     wrong = _level_of_one_pair(_with_history((0, False)))
     right = _level_of_one_pair(_with_history((0, True)))
 
@@ -355,6 +355,32 @@ def test_a_short_interval_forgives_3_days_overdue() -> None:
 
 
 def test_a_forgotten_pair_gives_no_result_even_with_a_history() -> None:
-    entry = _overdue(0, days=4, recent_answers=_history((10, False)))
+    entry = _overdue(8, days=5, recent_answers=_history((13, True)))
 
     assert _level_of_one_pair(entry) is None
+
+
+def test_a_wrong_pair_isnt_forgotten() -> None:
+    wrong = _level_of_one_pair(_with_history((0, False)))
+    entry = _overdue(0, days=10, recent_answers=_history((10, False)))
+
+    assert _level_of_one_pair(entry) == wrong
+
+
+def test_a_mistake_after_a_right_answer_on_the_same_day_counts() -> None:
+    right_then_wrong = _level_of_one_pair(_with_history((0, True), (0, False)))
+
+    assert right_then_wrong == _level_of_one_pair(_with_history((0, False)))
+
+
+def test_a_wrong_answer_doesnt_raise_the_upper_limit() -> None:
+    known = {**_entry(0), "recent_answers": _history((1, True))}
+    a1_pairs = {f"a1_{i}": known for i in range(10)}
+    levels = {word: ["A1"] for word in a1_pairs} | {"fahren": ["B1"]}
+    wrong = {**_entry(0), "recent_answers": _history((1, False))}
+
+    without = _group_level(a1_pairs, levels)
+    with_mistake = _group_level(a1_pairs | {"fahren": wrong}, levels)
+
+    assert without is not None and with_mistake is not None
+    assert with_mistake <= without

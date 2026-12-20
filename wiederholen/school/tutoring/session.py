@@ -545,10 +545,12 @@ class Tutor:
     def _get_highest_known_difficulty(
         self, results: list[tuple[float, bool]], difficulties: list[float]
     ) -> float:
-        # A result also counts for every easier difficulty, so one more result
-        # never lowers this. A level with fewer pairs at it or above needs them
-        # all, or a learner without mistakes could never reach it
-        results_by_difficulty = Counter(difficulty for difficulty, _ in results)
+        # A right result also counts for every easier difficulty, so one more
+        # result never lowers this. A level with fewer pairs at it or above
+        # needs them all, or a learner without mistakes could never reach it
+        results_by_difficulty = Counter(
+            difficulty for difficulty, is_known in results if is_known
+        )
         results_at_or_above = 0
         for difficulty in sorted(results_by_difficulty, reverse=True):
             results_at_or_above += results_by_difficulty[difficulty]
@@ -560,20 +562,25 @@ class Tutor:
         return min(difficulties)
 
     def _is_pair_known(self, word: str, topic: str) -> bool | None:
-        if self._is_pair_forgotten(word, topic):
+        is_known = self._get_last_day_result(word, topic)
+        # Only what was known can be forgotten
+        if is_known and self._is_pair_forgotten(word, topic):
             return None
-        # Not the last answer: a retry after a mistake comes from short-term
-        # memory
+        return is_known
+
+    def _get_last_day_result(self, word: str, topic: str) -> bool | None:
         if recent_answers := self._student_record.get_recent_answers(word, topic):
             last_day = recent_answers[-1].day
-            first = next(
-                i for i, answer in enumerate(recent_answers) if answer.day == last_day
-            )
+            # A right retry after a mistake comes from short-term memory, and a
+            # mistake after a right answer shows the pair isn't known yet
+            last_day_answers = [
+                answer.is_correct for answer in recent_answers if answer.day == last_day
+            ]
             # The first answer of such a day may be out of the history, but so
             # many answers in a day come only with mistakes
-            if first == 0 and len(recent_answers) == StudentRecord.RECENT_ANSWERS_KEPT:
+            if len(last_day_answers) == StudentRecord.RECENT_ANSWERS_KEPT:
                 return False
-            return recent_answers[first].is_correct
+            return all(last_day_answers)
         # Without a history, only an interval of 2 or more tells: it follows a
         # day without mistakes. A first answer sets 0 even when it's right
         repetition_interval = self._student_record.get_repetition_interval(word, topic)
