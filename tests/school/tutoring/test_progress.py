@@ -85,6 +85,11 @@ def _group_level(
     return progress.group_levels[0].level
 
 
+_CONFIRMED = {**_entry(4), "recent_answers": _history((5, True), (1, True))}
+_GUESSED = {**_entry(0), "recent_answers": _history((0, True))}
+_WRONG = {**_entry(0), "recent_answers": _history((1, False))}
+
+
 def _level(results_by_level: dict[tuple[str, ...], list[bool]]) -> float | None:
     # One pair for each result, answered yesterday, a right one confirmed. A
     # level without results gets one pair that wasn't answered
@@ -168,8 +173,15 @@ def test_wrong_answers_on_the_hardest_level_lower_the_level() -> None:
 
 
 def test_one_answer_on_a_harder_level_doesnt_move_the_level_much() -> None:
-    without = _level({("A1",): [True] * 10, ("A2",): [], ("B1",): []})
-    with_one = _level({("A1",): [True] * 10, ("A2",): [], ("B1",): [True]})
+    a1_pairs = {f"a1_{i}": _CONFIRMED for i in range(10)}
+    levels = (
+        {word: ["A1"] for word in a1_pairs}
+        | {f"a2_{i}": ["A2"] for i in range(3)}
+        | {f"b1_{i}": ["B1"] for i in range(3)}
+    )
+
+    without = _group_level(a1_pairs, levels)
+    with_one = _group_level(a1_pairs | {"b1_0": _CONFIRMED}, levels)
 
     assert without is not None and with_one is not None
     assert with_one - without < 0.1
@@ -317,11 +329,6 @@ def test_without_a_history_an_interval_below_2_tells_nothing() -> None:
     assert _level_of_one_pair(_entry(1)) is None
 
 
-_CONFIRMED = {**_entry(4), "recent_answers": _history((5, True), (1, True))}
-_GUESSED = {**_entry(0), "recent_answers": _history((0, True))}
-_WRONG = {**_entry(0), "recent_answers": _history((1, False))}
-
-
 def test_a_small_group_without_mistakes_reaches_a_high_level() -> None:
     levels = {"gehen": ["A1"], "sehen": ["A2"], "fahren": ["B1"], "laufen": ["B2"]}
     entry_by_word = {word: _CONFIRMED for word in levels}
@@ -432,3 +439,53 @@ def test_without_a_history_an_interval_of_4_confirms_a_pair() -> None:
 
     assert without is not None and with_old_pair is not None
     assert with_old_pair > without + 0.1
+
+
+def test_a_right_answer_keeps_an_old_pair_confirmed() -> None:
+    answered = {**_entry(8), "recent_answers": _history((0, True))}
+    a1_pairs = {f"a1_{i}": _CONFIRMED for i in range(10)}
+    levels = {word: ["A1"] for word in a1_pairs} | {"fahren": ["B2"]}
+
+    before = _group_level(a1_pairs | {"fahren": _entry(8)}, levels)
+    after = _group_level(a1_pairs | {"fahren": answered}, levels)
+
+    assert after == before
+
+
+def test_a_confirmed_pair_opens_an_easier_level_of_a_single_pair() -> None:
+    a1_pairs = {f"a1_{i}": _CONFIRMED for i in range(10)}
+    levels = (
+        {word: ["A1"] for word in a1_pairs}
+        | {"between": ["A2", "B1"]}
+        | {f"b1_{i}": ["B1"] for i in range(5)}
+    )
+
+    without = _group_level(a1_pairs, levels)
+    with_b1 = _group_level(a1_pairs | {"b1_0": _CONFIRMED}, levels)
+
+    assert without is not None and with_b1 is not None
+    assert with_b1 > without + 0.1
+
+
+def test_the_oldest_day_of_a_full_history_doesnt_confirm_a_pair() -> None:
+    # The first answer of day 3, a mistake, is out of the history
+    history = _history(
+        (3, True),
+        (2, False),
+        (2, True),
+        (2, False),
+        (2, True),
+        (2, False),
+        (2, True),
+        (0, True),
+    )
+    assert len(history) == StudentRecord.RECENT_ANSWERS_KEPT
+    retried = {**_entry(1), "recent_answers": history}
+    a1_pairs = {f"a1_{i}": _CONFIRMED for i in range(10)}
+    levels = {word: ["A1"] for word in a1_pairs} | {"fahren": ["B2"]}
+
+    without = _group_level(a1_pairs, levels)
+    with_retried = _group_level(a1_pairs | {"fahren": retried}, levels)
+
+    assert without is not None and with_retried is not None
+    assert with_retried - without < 0.1

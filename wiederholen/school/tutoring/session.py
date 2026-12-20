@@ -140,8 +140,7 @@ class Tutor:
     # Pairs right on 2 days or more at a level or above that let the
     # estimate reach it
     LEVEL_RANGE_MIN_CONFIRMED_PAIRS: Final = 2
-    # Without a history, only 4 or more means 2 right days besides a retry
-    # after a mistake
+    # Only 4 or more means 2 right days besides a retry after a mistake
     CONFIRMED_PAIR_MIN_INTERVAL: Final = 4
     CONFIRMED_PAIR_MIN_RIGHT_DAYS: Final = 2
     LINKED_PAIR_DUE_AFTER_DAYS: Final = 1
@@ -553,7 +552,7 @@ class Tutor:
         # A pair also counts for every easier difficulty, so one more pair
         # never lowers this. A level with a single pair needs only that pair,
         # or a learner without mistakes could never reach it
-        for difficulty in sorted(set(confirmed), reverse=True):
+        for difficulty in sorted(set(difficulties), reverse=True):
             confirmed_at_or_above = sum(d >= difficulty for d in confirmed)
             if confirmed_at_or_above >= min(
                 self.LEVEL_RANGE_MIN_CONFIRMED_PAIRS, difficulties.count(difficulty)
@@ -563,17 +562,21 @@ class Tutor:
 
     def _is_pair_confirmed(self, word: str, topic: str) -> bool:
         # A right first answer can be a guess. A drill halves the interval, so
-        # the interval tells only for a pair without a history
-        if recent_answers := self._student_record.get_recent_answers(word, topic):
-            first_answers: dict[date, bool] = {}
-            for answer in recent_answers:
-                first_answers.setdefault(answer.day, answer.is_correct)
-            return sum(first_answers.values()) >= self.CONFIRMED_PAIR_MIN_RIGHT_DAYS
+        # the history can confirm a pair that the interval doesn't
         repetition_interval = self._student_record.get_repetition_interval(word, topic)
-        return (
+        if (
             repetition_interval is not None
             and repetition_interval >= self.CONFIRMED_PAIR_MIN_INTERVAL
-        )
+        ):
+            return True
+        recent_answers = self._student_record.get_recent_answers(word, topic)
+        first_answers: dict[date, bool] = {}
+        for answer in recent_answers:
+            first_answers.setdefault(answer.day, answer.is_correct)
+        # A full history may have lost the first answer of its oldest day
+        if len(recent_answers) == StudentRecord.RECENT_ANSWERS_KEPT:
+            first_answers.pop(recent_answers[0].day)
+        return sum(first_answers.values()) >= self.CONFIRMED_PAIR_MIN_RIGHT_DAYS
 
     def _is_pair_known(self, word: str, topic: str) -> bool | None:
         if recent_answers := self._student_record.get_recent_answers(word, topic):
