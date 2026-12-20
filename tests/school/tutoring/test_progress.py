@@ -172,21 +172,6 @@ def test_wrong_answers_on_the_hardest_level_lower_the_level() -> None:
     assert level is not None and level < 0.5
 
 
-def test_one_answer_on_a_harder_level_doesnt_move_the_level_much() -> None:
-    a1_pairs = {f"a1_{i}": _CONFIRMED for i in range(10)}
-    levels = (
-        {word: ["A1"] for word in a1_pairs}
-        | {f"a2_{i}": ["A2"] for i in range(3)}
-        | {f"b1_{i}": ["B1"] for i in range(3)}
-    )
-
-    without = _group_level(a1_pairs, levels)
-    with_one = _group_level(a1_pairs | {"b1_0": _CONFIRMED}, levels)
-
-    assert without is not None and with_one is not None
-    assert with_one - without < 0.1
-
-
 def test_a_pair_between_two_levels_is_harder_than_the_lower_one() -> None:
     results = [True, False] * 5
     lower = _level({("A1",): results, ("A1", "A2"): [], ("B1",): []})

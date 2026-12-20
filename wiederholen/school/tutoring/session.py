@@ -137,9 +137,6 @@ def _get_recall_mode(last_exercise: LastExercise) -> RecallMode:
 class Tutor:
     MAX_REPETITION_INTERVAL_DAYS: Final = 60
     GROUP_LEVEL_MIN_PAIRS: Final = 5
-    # Pairs right on 2 days or more at a level or above that let the
-    # estimate reach it
-    LEVEL_RANGE_MIN_CONFIRMED_PAIRS: Final = 2
     # Only 4 or more means 2 right days besides a retry after a mistake
     CONFIRMED_PAIR_MIN_INTERVAL: Final = 4
     CONFIRMED_PAIR_MIN_RIGHT_DAYS: Final = 2
@@ -535,30 +532,14 @@ class Tutor:
         # A level spans half a level on each side of its key, so a group of
         # one level still has a range
         lowest, highest = min(difficulties) - 0.5, max(difficulties) + 0.5
-        ability = estimate_ability(
-            results,
-            lowest,
-            self._get_highest_known_difficulty(confirmed, difficulties) + 0.5,
-        )
+        # Right answers on easy pairs say nothing about the hard ones
+        highest_confirmed = max(confirmed, default=min(difficulties))
+        ability = estimate_ability(results, lowest, highest_confirmed + 0.5)
         return GroupLevel(
             group_id=group_id,
             is_started=True,
             level=(ability - lowest) / (highest - lowest),
         )
-
-    def _get_highest_known_difficulty(
-        self, confirmed: list[float], difficulties: list[float]
-    ) -> float:
-        # A pair also counts for every easier difficulty, so one more pair
-        # never lowers this. A level with a single pair needs only that pair,
-        # or a learner without mistakes could never reach it
-        for difficulty in sorted(set(difficulties), reverse=True):
-            confirmed_at_or_above = sum(d >= difficulty for d in confirmed)
-            if confirmed_at_or_above >= min(
-                self.LEVEL_RANGE_MIN_CONFIRMED_PAIRS, difficulties.count(difficulty)
-            ):
-                return difficulty
-        return min(difficulties)
 
     def _is_pair_confirmed(self, word: str, topic: str) -> bool:
         # A right first answer can be a guess. A drill halves the interval, so
