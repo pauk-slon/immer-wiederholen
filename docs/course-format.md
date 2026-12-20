@@ -149,13 +149,13 @@ A recall asks the learner to type a whole sentence with the word they just answe
 | `answer` | yes | the accepted sentence, or a list of accepted sentences |
 | `hint` | no | `ru`, `en` or both, shown under the prompt, such as a translation of a rare word |
 
-After a wrong answer, the learner must complete a recall before the next exercise. The exception is the first answer to a word in a topic, because the learner meets this exercise for the first time (see [ADR 0034](adr/0034-no-required-recall-on-a-new-pair.md)). After a correct answer, the recall is optional, and the learner sees a "Drill" button ("Закрепить" in Russian). Each time, one of the exercise's recalls is picked at random. If the learner answers a recall wrong and asks for another one, a different recall is picked when possible. After a wrong answer to a recall, the bot and the web widget show the recall's first accepted sentence.
+After a wrong answer, the learner must complete a recall before the next exercise. The exception is the first answer to a word in a topic, because the learner meets this exercise for the first time (see [ADR 0034](adr/0034-no-required-recall-on-a-new-pair.md)). After a correct answer, the recall is optional, and the learner sees a "Drill" button. Each time, one of the exercise's recalls is picked at random. If the learner answers a recall wrong and asks for another one, a different recall is picked when possible. After a wrong answer to a recall, the bot and the web widget show the recall's first accepted sentence.
 
 The recall check ignores case, extra spaces, a final `.`, `!` or `?`, and every comma. A recall tests a form or the word order, not commas. It compares by Unicode case folding too.
 
 ### Hints from grammar classes
 
-**Bot only.** A hint appears when the learner has learned another word with the same grammar class in the same topic. The hint names that word, such as "Same as for singen" ("Так же, как у singen" in Russian). The learner taps the hint to open it.
+**Bot only.** A hint appears when the learner has learned another word with the same grammar class in the same topic. The hint names that word, and the learner taps the hint to open it.
 
 The hint shows only the word, not its answer, because the answers can match. For example, in a class like `an+Akk` (verbs with `an` and the accusative), the other word's answer is often the answer to this question too.
 
@@ -219,7 +219,7 @@ Each topic can have these settings, all optional:
 
 | Setting | Meaning |
 |---|---|
-| `chains` | topics to schedule for today, for the same word, after the learner answers this topic |
+| `chains` | topics to schedule for the next day, for the same word, after the learner answers this topic |
 | `gates` | topics to keep hidden for a word until the learner answers this topic for that word |
 | `chains_by_answer` | like `chains`, but for the word that is this exercise's primary answer |
 | `instruction` | `{ru, en}`, shown under every question of this topic, such as "Enter the missing word". The Russian text addresses the learner as "вы", as the rest of the interface does. For typed text, it says "напишите", as the recall prompt does, for example "Напишите пропущенное слово" |
@@ -241,7 +241,7 @@ The same links apply to `trinken` and every other word with exercises in these t
 
 A link **schedules** a pair for the next day. Until then, the pair isn't picked. The only exception is a lesson that started before the link (see [Repetition schedule](repetition-schedule.md#linked-topics)). The link does this only if the learner hasn't started that pair yet, and only if the course has an exercise for it. For example, without a `preposition_meaning` exercise for `auf`, the link has no effect. The link works after any answer to the source pair, right or wrong.
 
-The pair waits a day, because a gap between two topics helps the learner remember. On the same day, the learner would answer the second topic from short-term memory. For example, a learner who wrote `gebacken` a minute ago doesn't need to recall it for `partizip_ii_meaning`.
+The pair waits a day, because on the same day the learner would answer the second topic from short-term memory.
 
 - **`chains`**. Answering `partizip_ii` for `singen` schedules `perfekt_wortstellung` for `singen`. Without the link, the pair can appear on any day among other new material, also on the day of the answer to `partizip_ii`. With the link, it appears from the next day. Two topics may chain to each other.
 - **`gates`**. The bot doesn't show `partizip_ii_meaning` for `singen` until the learner answers `partizip_ii` for `singen`. After that, the gate schedules the pair for the next day, like a chain. Use a gate when one topic makes sense only after another. For example, a sentence with a Partizip II form makes sense only after the learner has practiced the form itself. Gates are not derived from chains (see [ADR 0012](adr/0012-gates-declared-explicitly.md)).

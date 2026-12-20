@@ -261,7 +261,7 @@ The level is per group, not for the whole course. A learner can know verb forms 
 
 The streak is the number of days that a learner practices without a break. `Tutor.streak()` returns it as a `Streak` with `days` and `breaks_at`, or `None` if there's no streak now. It changes nothing.
 
-- **Practice.** A finished [lesson](#lessons) counts. Its answers can be right or wrong. A lesson that is shorter than the lesson size also counts. An answer that doesn't finish a lesson changes nothing. Recall answers don't count. For now, a lesson has one exercise, so every answer finishes a lesson.
+- **Practice.** A finished [lesson](#lessons) counts. Its answers can be right or wrong. A lesson that is shorter than the lesson size also counts. An answer that doesn't finish a lesson changes nothing. Recall answers don't count.
 - **Break.** The streak breaks when more than 36 hours (`STREAK_BREAKS_AFTER`) pass without a finished lesson. `breaks_at` is the time of the last finished lesson (`last_lesson_finished_at`) plus 36 hours. After that time, `streak()` returns `None`, and the next finished lesson starts a new streak of 1 day.
 - **Days.** The record stores the number of days and the time of the finished lesson that added the last day (`counted_at`). A lesson adds a day if it is finished at least 18 hours (`STREAK_DAY_AFTER`) after `counted_at`. Then its time becomes the new `counted_at`. Other lessons change nothing.
 

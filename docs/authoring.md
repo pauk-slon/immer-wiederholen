@@ -7,7 +7,7 @@
 
 `topics.yaml` sets which topics get cues (see [Course format](course-format.md#illustrations)). [Configuration](configuration.md#optional-integrations) lists the environment variables and the Cloudflare setup.
 
-`authoring` is a sibling of `tutoring`, not a part of it. It depends only on the course model (`wiederholen.school.curriculum`), so the repetition engine never gets a network dependency. The parts share only `AIGenerationError` (in `errors.py`). Lesson recalls use Anthropic. Cues use another provider with other credentials. No part imports another.
+`authoring` depends only on the course model (`wiederholen.school.curriculum`, see [Architecture](architecture.md#rules)). The parts share only `AIGenerationError` (in `errors.py`). Lesson recalls use Anthropic. Cues use another provider with other credentials. No part imports another.
 
 ## Lesson recalls
 
@@ -65,7 +65,7 @@ A **cue** is an illustration of an exercise's sentence. The bot shows it with th
 
 [`cues/__main__.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/school/authoring/cues/__main__.py) is the generator. You run it after content changes (`python -m wiederholen.school.authoring.cues`). For each exercise of a topic with `cue_generation`, it checks with a cheap `HEAD` request whether a cue exists. If not, it generates a cue and uploads it. It skips an exercise with `cue: false` without a request. At the end it logs one summary line with five counts: generated, already had one, no description, turned off, failed. There's no review step before the upload. The person who runs the generator reads the summary and checks samples of the result.
 
-The generator is a one-off command, not a service, because exercises change rarely, at authoring time. It is next to the code that it uses, not next to `bot` and `web`, because it is an authoring tool and not a frontend. It is the `__main__` of a package, not a `cues.py` with `if __name__ == "__main__"`. The reason is that `authoring/__init__.py` imports `cues`, and `python -m` on a module that is already imported runs it a second time (runpy's "found in sys.modules" warning). It is the one module under `wiederholen.school` that reads environment variables. This is acceptable, because no module imports it.
+The generator is a one-off command, not a service, because exercises change rarely, at authoring time. It is next to the code that it uses, not next to `bot` and `web`, because it is an authoring tool and not a frontend. It is the `__main__` of a package, not a `cues.py` with `if __name__ == "__main__"`. The reason is that `authoring/__init__.py` imports `cues`, and `python -m` on a module that is already imported runs it a second time (runpy's "found in sys.modules" warning). It is the one module under `wiederholen.school` that reads environment variables (see [Architecture](architecture.md#rules)).
 
 ### Keys
 
