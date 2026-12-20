@@ -140,7 +140,8 @@ class Tutor:
     # Pairs right on 2 days or more at a level or above that let the
     # estimate reach it
     LEVEL_RANGE_MIN_CONFIRMED_PAIRS: Final = 2
-    CONFIRMED_PAIR_MIN_INTERVAL: Final = 2
+    # Only 4 or more means 2 right days besides a retry after a mistake
+    CONFIRMED_PAIR_MIN_INTERVAL: Final = 4
     LINKED_PAIR_DUE_AFTER_DAYS: Final = 1
     REMIND_AFTER: Final = timedelta(hours=24)
     NEW_WORDS_PER_DAY: Final = 7
@@ -548,19 +549,18 @@ class Tutor:
         self, confirmed: list[float], difficulties: list[float]
     ) -> float:
         # A pair also counts for every easier difficulty, so one more pair
-        # never lowers this. A level with a single pair at it or above needs
-        # only that pair, or a learner without mistakes could never reach it
+        # never lowers this. A level with a single pair needs only that pair,
+        # or a learner without mistakes could never reach it
         for difficulty in sorted(set(confirmed), reverse=True):
             confirmed_at_or_above = sum(d >= difficulty for d in confirmed)
-            pairs_at_or_above = sum(d >= difficulty for d in difficulties)
             if confirmed_at_or_above >= min(
-                self.LEVEL_RANGE_MIN_CONFIRMED_PAIRS, pairs_at_or_above
+                self.LEVEL_RANGE_MIN_CONFIRMED_PAIRS, difficulties.count(difficulty)
             ):
                 return difficulty
         return min(difficulties)
 
     def _is_pair_confirmed(self, word: str, topic: str) -> bool:
-        # Right on 2 days or more: a right first answer can be a guess
+        # A right first answer can be a guess
         repetition_interval = self._student_record.get_repetition_interval(word, topic)
         return (
             repetition_interval is not None

@@ -86,7 +86,7 @@ def _group_level(
 
 
 def _level(results_by_level: dict[tuple[str, ...], list[bool]]) -> float | None:
-    # One pair for each result, answered yesterday, a right one on 2 days. A
+    # One pair for each result, answered yesterday, a right one confirmed. A
     # level without results gets one pair that wasn't answered
     entry_by_word: dict[str, dict] = {}
     levels: dict[str, list[str]] = {}
@@ -96,7 +96,7 @@ def _level(results_by_level: dict[tuple[str, ...], list[bool]]) -> float | None:
         for i, is_correct in enumerate(results):
             levels[f"{name}_{i}"] = list(level)
             entry_by_word[f"{name}_{i}"] = {
-                **_entry(2 if is_correct else 0),
+                **_entry(4 if is_correct else 0),
                 "recent_answers": _history((1, is_correct)),
             }
     return _group_level(entry_by_word, levels)
@@ -317,7 +317,7 @@ def test_without_a_history_an_interval_below_2_tells_nothing() -> None:
     assert _level_of_one_pair(_entry(1)) is None
 
 
-_CONFIRMED = {**_entry(2), "recent_answers": _history((1, True))}
+_CONFIRMED = {**_entry(4), "recent_answers": _history((1, True))}
 _GUESSED = {**_entry(0), "recent_answers": _history((0, True))}
 _WRONG = {**_entry(0), "recent_answers": _history((1, False))}
 
@@ -378,3 +378,33 @@ def test_a_guess_on_a_single_hard_pair_doesnt_raise_the_upper_limit() -> None:
 
     assert without is not None and with_guess is not None
     assert with_guess - without < 0.1
+
+
+def test_a_harder_single_pair_not_met_yet_doesnt_block_a_single_pair() -> None:
+    a1_pairs = {f"a1_{i}": _CONFIRMED for i in range(10)}
+    levels = {word: ["A1"] for word in a1_pairs} | {
+        "fahren": ["B1"],
+        "laufen": ["B2"],
+    }
+
+    without = _group_level(a1_pairs, levels)
+    with_b1 = _group_level(a1_pairs | {"fahren": _CONFIRMED}, levels)
+
+    assert without is not None and with_b1 is not None
+    assert with_b1 > without + 0.1
+
+
+def test_a_right_retry_doesnt_help_to_confirm_a_pair() -> None:
+    # Wrong, a right retry (interval 1), then right the next day (interval 2)
+    retried = {
+        **_entry(2),
+        "recent_answers": _history((1, False), (1, True), (0, True)),
+    }
+    a1_pairs = {f"a1_{i}": _CONFIRMED for i in range(10)}
+    levels = {word: ["A1"] for word in a1_pairs} | {"fahren": ["B2"]}
+
+    without = _group_level(a1_pairs, levels)
+    with_retried = _group_level(a1_pairs | {"fahren": retried}, levels)
+
+    assert without is not None and with_retried is not None
+    assert with_retried - without < 0.1
