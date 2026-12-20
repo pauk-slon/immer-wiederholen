@@ -139,9 +139,9 @@ class Tutor:
     MAX_REPETITION_INTERVAL_DAYS: Final = 60
     # Also how many results at a level or above let the estimate reach it
     GROUP_LEVEL_MIN_PAIRS: Final = 5
-    # A pair overdue by more than this share of its interval may be forgotten
-    FORGOTTEN_AFTER_INTERVAL_SHARE: Final = 0.5
-    FORGOTTEN_AFTER_MIN_DAYS: Final = 3
+    # Right results at a level or above that let the estimate reach it, even
+    # when the group has fewer pairs there: one could be a guess
+    LEVEL_RANGE_MIN_RIGHT_PAIRS: Final = 2
     LINKED_PAIR_DUE_AFTER_DAYS: Final = 1
     REMIND_AFTER: Final = timedelta(hours=24)
     NEW_WORDS_PER_DAY: Final = 7
@@ -555,20 +555,14 @@ class Tutor:
         for difficulty in sorted(results_by_difficulty, reverse=True):
             results_at_or_above += results_by_difficulty[difficulty]
             pairs_at_or_above = sum(d >= difficulty for d in difficulties)
-            if results_at_or_above >= min(
-                self.GROUP_LEVEL_MIN_PAIRS, pairs_at_or_above
+            if results_at_or_above >= max(
+                min(self.GROUP_LEVEL_MIN_PAIRS, pairs_at_or_above),
+                self.LEVEL_RANGE_MIN_RIGHT_PAIRS,
             ):
                 return difficulty
         return min(difficulties)
 
     def _is_pair_known(self, word: str, topic: str) -> bool | None:
-        is_known = self._get_last_day_result(word, topic)
-        # Only what was known can be forgotten
-        if is_known and self._is_pair_forgotten(word, topic):
-            return None
-        return is_known
-
-    def _get_last_day_result(self, word: str, topic: str) -> bool | None:
         if recent_answers := self._student_record.get_recent_answers(word, topic):
             last_day = recent_answers[-1].day
             # A right retry after a mistake comes from short-term memory, and a
@@ -587,17 +581,6 @@ class Tutor:
         if repetition_interval is not None and repetition_interval >= 2:
             return True
         return None
-
-    def _is_pair_forgotten(self, word: str, topic: str) -> bool:
-        due_date = self._student_record.get_due_date(word, topic)
-        repetition_interval = self._student_record.get_repetition_interval(word, topic)
-        if due_date is None or repetition_interval is None:
-            return False
-        allowed_days = max(
-            repetition_interval * self.FORGOTTEN_AFTER_INTERVAL_SHARE,
-            self.FORGOTTEN_AFTER_MIN_DAYS,
-        )
-        return (self._today - due_date).days > allowed_days
 
     def _calc_next_repetition_interval(
         self,

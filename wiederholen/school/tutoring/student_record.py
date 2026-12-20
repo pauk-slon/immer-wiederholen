@@ -256,14 +256,6 @@ class StudentRecord:
             else None
         )
 
-    def get_due_date(self, word: str, topic: str) -> date | None:
-        schedule_entry = self._get_schedule_entry(word, topic)
-        return (
-            date.fromisoformat(schedule_entry["due_date"])
-            if schedule_entry is not None
-            else None
-        )
-
     def get_recent_answers(self, word: str, topic: str) -> list[RecentAnswer]:
         schedule_entry = self._get_schedule_entry(word, topic)
         if schedule_entry is None:

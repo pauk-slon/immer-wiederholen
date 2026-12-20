@@ -328,45 +328,6 @@ def test_a_small_group_without_mistakes_reaches_a_high_level() -> None:
     assert level is not None and level > 0.5
 
 
-def _overdue(repetition_interval: int, days: int, **entry: object) -> dict:
-    due_date = datetime.now(UTC).date() - timedelta(days=days)
-    return {
-        **_entry(repetition_interval),
-        "due_date": due_date.isoformat(),
-        **entry,
-    }
-
-
-def test_a_pair_overdue_by_half_of_its_interval_stays_known() -> None:
-    right = _level_of_one_pair(_with_history((1, True)))
-
-    assert _level_of_one_pair(_overdue(8, days=4)) == right
-
-
-def test_a_pair_overdue_by_more_than_half_of_its_interval_may_be_forgotten() -> None:
-    assert _level_of_one_pair(_overdue(8, days=5)) is None
-
-
-def test_a_short_interval_forgives_3_days_overdue() -> None:
-    right = _level_of_one_pair(_with_history((1, True)))
-
-    assert _level_of_one_pair(_overdue(2, days=3)) == right
-    assert _level_of_one_pair(_overdue(2, days=4)) is None
-
-
-def test_a_forgotten_pair_gives_no_result_even_with_a_history() -> None:
-    entry = _overdue(8, days=5, recent_answers=_history((13, True)))
-
-    assert _level_of_one_pair(entry) is None
-
-
-def test_a_wrong_pair_isnt_forgotten() -> None:
-    wrong = _level_of_one_pair(_with_history((0, False)))
-    entry = _overdue(0, days=10, recent_answers=_history((10, False)))
-
-    assert _level_of_one_pair(entry) == wrong
-
-
 def test_a_mistake_after_a_right_answer_on_the_same_day_counts() -> None:
     right_then_wrong = _level_of_one_pair(_with_history((0, True), (0, False)))
 
@@ -384,3 +345,15 @@ def test_a_wrong_answer_doesnt_raise_the_upper_limit() -> None:
 
     assert without is not None and with_mistake is not None
     assert with_mistake <= without
+
+
+def test_one_right_answer_on_a_single_hard_pair_doesnt_raise_the_upper_limit() -> None:
+    known = {**_entry(0), "recent_answers": _history((1, True))}
+    a1_pairs = {f"a1_{i}": known for i in range(10)}
+    levels = {word: ["A1"] for word in a1_pairs} | {"fahren": ["B2"]}
+
+    without = _group_level(a1_pairs, levels)
+    with_guess = _group_level(a1_pairs | {"fahren": known}, levels)
+
+    assert without is not None and with_guess is not None
+    assert with_guess - without < 0.1
