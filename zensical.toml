@@ -13,7 +13,9 @@ copyright = "Copyright &copy; 2026 Dmitry Kolyagin"
 # reached from their index, so a new ADR doesn't need a nav entry.
 nav = [
   { "Home" = "index.md" },
+  { "Glossary" = "glossary.md" },
   { "Course authors" = [
+    { "Your first course" = "first-course.md" },
     { "Course format" = "course-format.md" },
   ] },
   { "Operators" = [
@@ -21,6 +23,7 @@ nav = [
   ] },
   { "Contributors" = [
     { "Architecture" = "architecture.md" },
+    { "Common changes" = "common-changes.md" },
     { "Repetition schedule" = "repetition-schedule.md" },
     { "Storage and identity" = "storage.md" },
     { "Telegram bot" = "bot.md" },

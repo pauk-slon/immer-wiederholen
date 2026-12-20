@@ -13,7 +13,7 @@ Each command has its own module under [`wiederholen/bot/commands/`](https://gith
 | `/progress` | `progress` | shows the learner's level in each topic group (see [Progress](repetition-schedule.md#progress)), today's answers and, if there is one, the streak and the streak with practice (see [Streak](repetition-schedule.md#streak)) |
 | `/topics` | `topics` | lets the learner choose the topic groups to practice (see [Topic selection](#topic-selection)) |
 | `/lesson` | `lesson` | lets the learner choose the size of a lesson (see [The /lesson setting](#the-lesson-setting)) |
-| `/reminders` | `reminders` | lets the learner choose how long after the last session the bot sends a reminder (see [Reminders](#reminders)) |
+| `/reminders` | `reminders` | lets the learner choose how long after the last answer the bot sends a reminder (see [Reminders](#reminders)) |
 | `/language` | `language` | lets the learner choose the language to learn in (see [The /language setting](#the-language-setting)) |
 | `/reset` | `reset` | after a confirmation, deletes the learner's schedule and today's answer counts and ends the current lesson. The streak stays |
 
@@ -82,7 +82,7 @@ The bot doesn't use other ways ([#393](https://github.com/pauk-slon/immer-wieder
 
 After a wrong answer to an exercise or a recall, [`answer_diff.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/answer_diff.py) shows where the answer differs from the correct one (see [#319](https://github.com/pauk-slon/immer-wiederholen/issues/319)). A lesson recall uses the same marks for its correction (see [The states](#the-states)). The module compares the two texts word by word:
 
-- **Similar words.** In a pair of similar words, only the letters that differ are underlined. In declension, one letter carries the case, so the learner must see that letter. Two words are similar if `difflib.SequenceMatcher.ratio()` is more than 0.5.
+- **Similar words.** In a pair of similar words, only the letters that differ are underlined. In declension, one letter carries the case, so the learner must see that letter. Two words are similar if `difflib.SequenceMatcher.ratio()` is more than 0.5 (`_SIMILAR_WORDS_RATIO`).
 - **Other words.** A word that has little in common with the learner's word is underlined as a whole. A letter diff of unrelated words would mark letters that match by chance.
 
 | Learner | Correct | Shown |
@@ -137,13 +137,27 @@ The options have these reasons:
 
 A lesson recall is a short translation task after a lesson (see [ADR 0031](adr/0031-model-writes-and-checks-a-lesson-recall.md)). [AI-generated content](authoring.md#lesson-recalls) describes the model calls. Every chat gets it if `ANTHROPIC_API_KEY` is set (see [ADR 0033](adr/0033-lesson-recall-for-every-chat-with-a-daily-limit.md)), within a [daily limit](#the-daily-limit). The handlers are in [`commands/lesson_recall.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/commands/lesson_recall.py).
 
+A lesson recall goes through these steps:
+
+1. The last answer of a lesson of 3 or more exercises finishes the lesson. Its summary has the "Practice" button (see [The start](#the-start)).
+2. A tap on the button makes the model write one to three sentences from the exercises of the lesson (see [Writing the task](authoring.md#writing-the-task)).
+3. The learner translates each sentence, and the model checks each translation (see [Checking a translation](authoring.md#checking-a-translation)). Each result waits for a tap (see [The states](#the-states)).
+4. A mistake in a pair that the learner hasn't answered yet introduces the pair (see [Mistakes in a lesson recall](repetition-schedule.md#mistakes-in-a-lesson-recall)).
+5. After the last sentence, a summary shows the number of right translations and the [streak with practice](repetition-schedule.md#streak-with-practice).
+
+Other pages describe the rest of the feature:
+
+- [Course format](course-format.md#lesson_recallmd) describes the guide, which the course writes.
+- [Configuration](configuration.md#lesson-recalls) describes how to turn the feature on.
+- [Observability](tracing.md#what-gets-traced) describes the `lesson_recall.*` spans and attributes.
+
 ### The start
 
 Only a lesson of 3 or more exercises gets a lesson recall (`_MIN_LESSON_RECALL_SIZE`). A lesson of 2 gives one or two short sentences, which aren't worth the wait of a generation. 3 exercises are enough for the one to three sentences that a guide usually asks for. A course whose guide wants more sentences needs a larger minimum. Small lessons come on the first day, at the end of a day and with few topics in `/topics`. A small lesson works as a lesson without a lesson recall.
 
 The bot takes the size from the counter of the shown exercise ("2/5"). So it decides for the whole lesson at its first exercise. A lesson that gets smaller, for example after `/topics`, gets the recalls after answers back and no lesson recall.
 
-The lesson recall is required, because a learner who declined it lost the practice of the lesson's mistakes, and few learners chose it. Earlier, the summary offered it next to the next lesson ([#397](https://github.com/pauk-slon/immer-wiederholen/pull/397)). The interface calls it "practice" (see the list of words in `l10n.py`). Such a lesson gets no recall after an answer, neither optional nor required. The lesson recall practices the mistakes of the lesson, and a wrong answer makes the pair due again today anyway. The bot ignores the `RecallMode` that `Tutor` returns and shows the "next" button. A setting for this in `bot.yaml` can come with a second course that wants another method.
+The lesson recall is required, because a learner who declined it lost the practice of the lesson's mistakes, and few learners chose it. The interface calls it "practice" (see the list of words in `l10n.py`). Such a lesson gets no recall after an answer, neither optional nor required. The lesson recall practices the mistakes of the lesson, and a wrong answer makes the pair due again today anyway. The bot ignores the `RecallMode` that `Tutor` returns and shows the "next" button. A setting for this in `bot.yaml` can come with a second course that wants another method.
 
 The summary of such a lesson has one button, "Practice", with the `LESSON_RECALL` callback. The button tells the learner what comes after the summary, so the task isn't a surprise. It is the only one, so it has no style (see [Button styles](#button-styles)). A tap starts the generation. The bot sends no message before the first sentence, and the "typing" status shows the wait. The sentences are in the interface language at the start. The learner can still get out: the task is one to three sentences, "Skip" needs no model call, and `/wiederholen` leaves the lesson recall at once.
 
@@ -154,8 +168,8 @@ The summary of such a lesson has one button, "Practice", with the `LESSON_RECALL
 Each lesson recall costs model calls, so a chat gets 3 lesson recalls in 24 hours (`DAILY_LESSON_RECALLS` in [`lesson_recall_limit.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/lesson_recall_limit.py)). A chat with the `lesson_recall_unlimited` [feature flag](#feature-flags) has no limit.
 
 - **The 24 hours move with time.** The bot counts the lesson recalls that started in the last 24 hours, not in a calendar day. The bot doesn't know the learner's time zone, so a calendar day would end at a random time of the learner's day.
-- **Only a generated task counts.** The bot counts a lesson recall after the model wrote the sentences. A failed generation doesn't use up the limit, because the learner got nothing. A task that the chat left during the generation counts, because the call was paid.
-- **A lesson after the limit works as a lesson without a lesson recall.** It gets the recalls after answers back, and no lesson recall starts. The bot checks the limit at each answer. If the limit ends during a lesson, the rest of the lesson gets no recall after an answer, and the lesson gets a lesson recall.
+- **Only a generated task counts.** The bot counts a lesson recall after the model wrote the sentences. A failed generation doesn't count, because the learner got nothing. A task that the chat left during the generation counts, because the call was paid.
+- **A lesson after the limit works as a lesson without a lesson recall.** It gets the recalls after answers back, and no lesson recall starts. The bot checks the limit at each answer. If a lesson recall becomes available again during a lesson, the rest of the lesson gets no recall after an answer, and the lesson gets a lesson recall.
 - **The summary says when the next lesson recall is available.** Without this line, the lesson recall wouldn't come, and the learner wouldn't know why. The time is when the last 24 hours have fewer than 3 lesson recalls. Usually the oldest lesson recall stops counting then. But a chat can have more than 3 in 24 hours, for example if it had the unlimited flag before. The time is in minutes under two hours and in hours otherwise. It is rounded up, so the learner never comes too early. Every such summary has the line, not only the first one. The learner can come back hours later, and the time changes.
 
 The limit is per chat, because the bot keeps it in the FSM data of the chat. `/reset` doesn't change it.
@@ -211,7 +225,7 @@ The handlers open `check_out()` only for these reasons, and only while the lesso
 
 - **The first answered sentence of a lesson recall.** `Tutor.record_lesson_recall_answer()` marks the day of the streak as a day with practice (see [Repetition schedule](repetition-schedule.md#streak-with-practice)). The bot marks it after the model call, also when the check failed, because the learner answered. A mark before the call would add a write for every answer and could race with other handlers ([#249](https://github.com/pauk-slon/immer-wiederholen/issues/249)). The bot keeps the result in `lesson_recall_practice_days`, so the summary of the lesson recall doesn't read the record. Later answers of the same lesson recall don't open `check_out()` for this.
 - **A check that lists mistakes.** `Tutor.record_lesson_recall_mistakes()` introduces the new pairs of the mistakes (see [Repetition schedule](repetition-schedule.md#mistakes-in-a-lesson-recall)).
-- **A failed generation.** `Tutor.record_lesson_recall_failure()` marks the day, so the learner doesn't lose the streak with practice because of the model (see [Failures](#failures)).
+- **A failed generation.** `Tutor.record_lesson_recall_failure()` marks the day, so the learner doesn't lose the streak with practice because of the model (see [Failed model calls](#failed-model-calls)).
 
 None of these changes what the learner sees. So if a step raises an error, the bot records it on the span and still sends the verdict or the message.
 
@@ -223,17 +237,17 @@ One more mark comes with the answer that finishes a lesson, in the `check_out()`
 
 After a model call, the handler reads the FSM data again. It continues only if the same `lesson_recall_id` is there, the state is the one that it set before the call, and after a check the sentence is the same. Otherwise a command, a button or a second message moved the chat on during the call, and the bot drops the result. A button tap during a check gets a busy notice.
 
-### A second tap on the button
+### Two taps on Practice
 
-A second fast tap on the button of the summary (`LESSON_RECALL`) can come before the first tap has removed the button. Without a check, the bot would generate the lesson recall twice, and both generations would count toward the daily limit. So the bot sets `generating` before its first call to Telegram, and a tap in this state gets a busy notice. A tap in a later state of the lesson recall gets no reply, so the current lesson recall goes on. A tap more than 60 seconds after the start of the generation starts the lesson recall again, because the bot treats the call as lost (see [Failures](#failures)).
+A second fast tap on the button of the summary (`LESSON_RECALL`) can come before the first tap has removed the button. Without a check, the bot would generate the lesson recall twice, and both generations would count toward the daily limit. So the bot sets `generating` before its first call to Telegram, and a tap in this state gets a busy notice. A tap in a later state of the lesson recall gets no reply, so the current lesson recall goes on. A tap more than 60 seconds after the start of the generation starts the lesson recall again, because the bot treats the call as lost (see [Failed model calls](#failed-model-calls)).
 
 The check reads the FSM data and doesn't lock it. So two taps at almost the same time can still both start a lesson recall (see [#249](https://github.com/pauk-slon/immer-wiederholen/issues/249)).
 
-### Failures
+### Failed model calls
 
 A failed generation shows an error message with "Next exercise". It also marks the day of the streak, so it doesn't reset the streak with practice (see [The data](#the-data)). The learner can't get the lesson recall now, so the bot lets them go on, with no retry loop. The lesson had no recall after its answers, so after a failed generation the learner doesn't practice the lesson's mistakes at once. The pairs with a wrong answer are still due again today, and failures are rare, so the bot doesn't offer a recall instead. After a failed check, the answer stays in `lesson_recall_answer`, and "Check again" sends it to the model again. The learner can also type a new translation or skip the sentence.
 
-A restart of the bot during a model call loses the call, and the chat stays in `generating` or `checking`. If a message comes more than 60 seconds after the call started, the bot treats the call as lost. 60 seconds is longer than both model timeouts. The bot then shows the same message as after a failed generation or a failed check.
+A restart of the bot during a model call loses the call, and the chat stays in `generating` or `checking`. If a message comes more than 60 seconds (`_LOST_WAIT_SECONDS`) after the call started, the bot treats the call as lost. 60 seconds is longer than both model timeouts. The bot then shows the same message as after a failed generation or a failed check.
 
 ## Chat settings
 
@@ -311,7 +325,7 @@ The offer has no button. A button doesn't fit into the summary, because the summ
 
 After Telegram accepted the summary with the offer, the bot sets `language_settled`, so the offer comes once. If Telegram doesn't accept the summary, the offer comes again after the next lesson.
 
-A chat without `boarded_at` gets no delayed offer. It started before the bot stored `boarded_at` for new chats. Such a chat usually practiced in Russian, and a learner who practiced in Russian for a long time with Telegram in English most likely reads Russian.
+A chat without `boarded_at` gets no delayed offer. It started before the bot stored `boarded_at` for new chats, so its learner has used the bot in its language for a long time. Such a learner most likely reads this language, even with Telegram in another language.
 
 The delayed offer comes only after a lesson, not with a reminder. The app language comes only with an update from the learner, and the reminder worker has no update.
 
@@ -358,7 +372,7 @@ If one chat fails, the reminder logs the error and continues with the next chat.
 `Tutor.due_reminder(remind_after)` makes the decision, so the rule stays with the rest of the schedule. It returns the kind of reminder (`usual`, `streak`, `comeback` or `snoozed`) or `None`. For `snoozed`, see [Snooze](#snooze). Every reminder needs these conditions:
 
 - **The learner has answered at least once.** A learner who pressed `/start` and never answered never gets a reminder.
-- **There's something to practice.** A review is due, or new material is available. Here the daily limit on new words doesn't count. A learner at the limit who has overdue reviews should still get a reminder. An earlier version checked only for new material and missed such learners.
+- **There's something to practice.** A review is due, or new material is available. Here the daily limit on new words doesn't count. A learner at the daily limit on new words who has overdue reviews should still get a reminder.
 
 A **usual reminder** also needs these conditions:
 
@@ -367,7 +381,7 @@ A **usual reminder** also needs these conditions:
 
 A **streak reminder** is for a learner with a streak of at least 2 days. It also needs these conditions:
 
-- **The time is right.** It is the hour after the 24-hour mark since the last finished lesson. So the reminder comes at the time of day of the last session and about 12 hours before the streak ends.
+- **The time is right.** It is the hour after the 24-hour mark since the last finished lesson. So the reminder comes at the time of day of the last finished lesson and about 12 hours before the streak ends.
 - **No recent reminder.** The last reminder came at least 6 hours (`MIN_GAP_BETWEEN_REMINDERS`) before that mark, or there was none. So two reminders that the learner didn't ask for never come close together. A snoozed reminder comes an hour after the reminder that the learner snoozed (see [Snooze](#snooze)).
 
 Usually the streak reminder is a second reminder. It comes after a usual reminder with a short interval (see [ADR 0025](adr/0025-second-reminder-for-a-streak.md)). With the default interval of 24 hours, the usual reminder comes after the mark, so there's no streak reminder. The streak reminder comes first if the learner answered in an unfinished lesson after the last finished lesson. Then the usual reminder counts from that answer and comes later (see [ADR 0027](adr/0027-streaks-count-finished-lessons.md)).
@@ -378,7 +392,7 @@ A **comeback reminder** is for a learner who didn't answer for 7 days (`COMEBACK
 - **The silence isn't too long.** The last answer was less than 60 days ago (`COMEBACK_REMIND_UNTIL`). A message after months of silence annoys more than it helps.
 - **No comeback reminder in this period of inactivity, and no recent reminder.** The last reminder came at least 6 hours (`MIN_GAP_BETWEEN_REMINDERS`) before the 7-day mark, or there was none. After the comeback reminder, the bot doesn't write again until the next answer.
 
-So a period of inactivity gets no comeback reminder when a usual reminder came less than 6 hours before the 7-day mark, or between two comeback hours. A usual reminder comes that late only after it was held back. We accept this, because the learner got a reminder.
+So a period of inactivity gets no comeback reminder when a usual reminder came less than 6 hours before the 7-day mark, or between two comeback hours. A usual reminder comes that late only after it was held back. This is acceptable, because the learner got a reminder.
 
 The comeback reminder is checked before the usual reminder. A usual reminder that was held back, for example while reminders were off, could otherwise take its place. Its send would set `last_reminded_at` after the 7-day mark, and that stops the comeback reminder. The streak reminder can't come after 7 days, because a streak breaks 36 hours after the last finished lesson.
 
@@ -402,15 +416,15 @@ During an active snooze, no other reminder comes, because the learner asked for 
 
 The reminder doesn't show the button when the streak ends sooner than the snooze interval plus the poll interval (`Tutor.can_snooze()`). Otherwise the snoozed reminder could come after the end of the streak.
 
-#### A second tap on the button
+#### Two taps on Remind me later
 
-A second tap on the same reminder, when the first tap was already saved, doesn't change the snooze and gets no reply. It only removes the buttons, in case the first tap saved the snooze and then failed before its reply. Two taps at almost the same time can both start a snooze, because the two handlers run at the same time and `check_out()` isn't atomic ([#249](https://github.com/pauk-slon/immer-wiederholen/issues/249)). Then the learner gets the reply twice. We accept this, because the snooze itself stays correct.
+A second tap on the same reminder, when the first tap was already saved, doesn't change the snooze and gets no reply. It only removes the buttons, in case the first tap saved the snooze and then failed before its reply. Two taps at almost the same time can both start a snooze, because the two handlers run at the same time and `check_out()` isn't atomic ([#249](https://github.com/pauk-slon/immer-wiederholen/issues/249)). Then the learner gets the reply twice. This is acceptable, because the snooze itself stays correct.
 
 ### The /reminders setting
 
 `/reminders` offers 4, 8, 12 or 24 hours after the last answer, or off. The default is 24 hours. The bot stores the choice as `remind_after_hours`. The value `0` means off, which is different from "never chosen". "Never chosen" means the default. If the stored value is no longer offered, [`reminder_settings.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/reminder_settings.py) uses the default. The interval counts from the last answer and doesn't follow a fixed schedule (see [ADR 0011](adr/0011-remind-after-the-last-session.md)).
 
-The setting is an interval since the last session, not "every N hours" or "N times a day". Without a [snooze](#snooze), a period of inactivity has at most two reminders soon after the last answer and one [comeback reminder](#when-a-reminder-is-due) after 7 days. So reminders don't accumulate. The interval of `/reminders` doesn't change the 7 days. A snooze adds the reminders that the learner asks for. An active learner can get several reminders a day, one after each session. The bot doesn't handle time zones. The learner's phone can mute notifications at night.
+The setting is an interval since the last answer, not "every N hours" or "N times a day". Without a [snooze](#snooze), a period of inactivity has at most two reminders soon after the last answer and one [comeback reminder](#when-a-reminder-is-due) after 7 days. So reminders don't accumulate. The interval of `/reminders` doesn't change the 7 days. A snooze adds the reminders that the learner asks for. An active learner can get several reminders a day, one after each session. The bot doesn't handle time zones. The learner's phone can mute notifications at night.
 
 ### Blocked chats
 
@@ -424,7 +438,7 @@ The flag isn't in `_LASTING_CHAT_STATE_KEYS`, so the end of an exercise would re
 
 The Bot API refuses a request with `TelegramRetryAfter` when a bot sends too much too fast. The error says how many seconds to wait. aiogram doesn't send the request again by itself. When the bot sends the result of an answer, the answer is already recorded, so a refused send can leave the learner without the result.
 
-[`flood_wait.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/flood_wait.py) is a request middleware of the bot's session. `load_bot_course_and_storage()` adds it, so the bot and the reminder both have it. After a flood limit, it waits the given time and sends the request again, at most 2 times (`MAX_RETRIES`). All waits of one request together are at most 10 seconds (`MAX_WAIT_SECONDS`), because the learner waits as long for the reply. After the last retry, or if the next wait would go over this limit, the request fails with the error, as without the middleware. Each wait is a `telegram.flood_wait` event of the current span (see [Tracing](tracing.md#what-gets-traced)).
+[`flood_wait.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/flood_wait.py) is a request middleware of the bot's HTTP session. `load_bot_course_and_storage()` adds it, so the bot and the reminder both have it. After a flood limit, it waits the given time and sends the request again, at most 2 times (`MAX_RETRIES`). All waits of one request together are at most 10 seconds (`MAX_WAIT_SECONDS`), because the learner waits as long for the reply. After the last retry, or if the next wait would go over this limit, the request fails with the error, as without the middleware. Each wait is a `telegram.flood_wait` event of the current span (see [Tracing](tracing.md#what-gets-traced)).
 
 ## Button labels and layout
 
@@ -443,10 +457,10 @@ A message with an optional recall puts its two buttons one above the other. In R
 
 An inline button can have a `style`: `primary`, `success` or `danger`. The style marks the role of the button, and the Telegram app decides how it looks. A button gets a style only if it has that role, so most buttons have none. If every button had a style, a style would say nothing. Older Telegram apps ignore the field. Use the constants of [`button_styles.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/button_styles.py).
 
-- **`RECOMMENDED`** marks the step that we recommend, only where the learner has a choice. A message has at most one such button. A single button gets no style. The button that ends a selection, such as "Done" in `/topics`, is the recommended step. So is "Check again" after a failed check of a translation in a lesson recall. The buttons of the selection itself have no style. An optional step, such as "Drill" or "Try again" of a recall, is never the recommended step. The "next" button beside it has no style either. The learner decides freely, so the bot doesn't push them to the recall or away from it.
+- **`RECOMMENDED`** marks the recommended step, only where the learner has a choice. A message has at most one such button. A single button gets no style. The button that ends a selection, such as "Done" in `/topics`, is the recommended step. So is "Check again" after a failed check of a translation in a lesson recall. The buttons of the selection itself have no style. An optional step, such as "Drill" or "Try again" of a recall, is never the recommended step. The "next" button beside it has no style either. The learner decides freely, so the bot doesn't push them to the recall or away from it.
   A reminder is different. "Start" next to "Remind me later" is the recommended step, because practice is the purpose of the reminder. The snooze is a way out for a learner who can't practice now. In a recall, both ways are equal.
 - **`DESTRUCTIVE`** marks an action that can't be undone. In a confirmation, the button that cancels comes first, and the `DESTRUCTIVE` button comes after it. So a learner who taps the first button out of habit doesn't do the action.
-- **`success`** would mark an action that confirms a good result. No button has this role now.
+- **`success`** would mark an action that confirms a good result. No button has this role.
 
 ## Pending inline buttons
 
@@ -470,7 +484,7 @@ At startup, `bootstrap.load_feature_flags()` parses the variable once into a `di
 
 There are two flags. `lesson_recall_unlimited` removes the [daily limit](#the-daily-limit) of the lesson recall. `check_lesson_recall_config()` checks at startup what this flag needs (see [Configuration](configuration.md#lesson-recalls)). `word_order_cards` shows exercises with a `word_bank` as cards (see [Showing an exercise](#showing-an-exercise)). The cards are a prototype for [issue #320](https://github.com/pauk-slon/immer-wiederholen/issues/320).
 
-The flags have no storage and no admin command. To change a flag, edit the variable and restart the bot. This is enough for a few chats, such as the author's and test chats. The flags stay in the bot layer, and `wiederholen.school` never sees a chat id or a flag name.
+The flags have no storage and no admin command. To change a flag, edit the variable and restart the bot. This is enough for a few chats, such as test chats. The flags stay in the bot layer, and `wiederholen.school` never sees a chat id or a flag name.
 
 ## Hints from grammar classes
 
@@ -482,7 +496,7 @@ The flags have no storage and no admin command. To change a flag, edit the varia
 
 `get_hint()` returns only the word. The bot renders it with `Locale.grammar_class_hint`. The hint intentionally doesn't include the other word's answer. For a class like `an+Akk`, that answer would also be the answer to this question. `get_hint()` only reads the record.
 
-The web widget doesn't show these hints yet.
+The widget doesn't show these hints.
 
 ## Testing
 

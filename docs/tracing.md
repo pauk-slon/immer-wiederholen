@@ -29,39 +29,45 @@ The traces never contain text that a learner typed. A message span records only 
 
 When code inside a span raises an exception, OpenTelemetry records it on that span. In the reminder, an error in one chat is recorded on that chat's `reminder.check_chat` span. The sweep then logs the error and continues with the next chat.
 
-`/start` sets `telegram.start.new_chat`. If a link set up a new chat, it also sets `telegram.start.language`, `telegram.start.topic_groups` if the link selected groups, and `telegram.start.language_offer` if the greeting offered the app language (see [The offer in /start](bot.md#the-offer-in-start)). `telegram.start.topic_groups` has only group ids that the course has. The bot never records the payload itself, because a learner can type any text after `/start`. With `telegram.start.new_chat`, `telegram.start.topic_groups` shows how many new chats came from a page with groups. `telegram.start.language` is the language from the link. A link can carry a language without groups, and groups without a language of the course. So count new chats from links by either attribute. A link with no language and no group of the course leaves neither of them. `telegram.start.language_offer` is the offered language. A tap on the offer has `telegram.callback_data` with the prefix `__start_language__:` and the language. Together they show how often learners take the offer.
+[Reading the traces](#reading-the-traces) shows how to answer common questions with these attributes.
 
-`telegram.language_offer` is the language that the summary of a lesson offered. The offer has no button, so a choice in the `/language` menu after it shows that the learner took the offer.
-
-`telegram.user.language_code` is `language_code` of the sender in the Bot API, the IETF tag of the language of the sender's Telegram app, such as `de-at`, in lower case (see [The language of a new chat](bot.md#the-language-of-a-new-chat)). `TracingMiddleware` records it only if it looks like a language tag, because a client can send any text there. With `telegram.language`, it shows how many learners use the bot in a language other than the language of their app. On `telegram.my_chat_member`, it shows the app languages of the learners who block the bot. This includes the app languages that the bot doesn't have.
-
-`telegram.language` is the chat's language, such as `ru` or `en`. A chat that never stored a language gets the default. It lets you compare the learners of different languages, for example in lesson recalls. `TracingMiddleware` reads it from the FSM data after the handler, so after `/language` the span has the new language. This is one more Redis read for each update. A failed read doesn't fail the update, because the handler has already replied. The span then has no language.
-
-The two `lesson_recall.*` spans never contain a sentence, a translation or an explanation. `lesson_recall.failure` is the message of `AIGenerationError`, a fixed text from the code.
-
-The Anthropic SDK makes the `anthropic.messages.create` span of each model call. It follows the OpenTelemetry GenAI conventions, so the code makes no spans or token attributes of its own for these calls. It shows what a lesson recall costs, whether the prompt cache works (`gen_ai.usage.cache_read.input_tokens`, `gen_ai.usage.cache_write.input_tokens`) and how long the model takes. `gen_ai.usage.input_tokens` includes the cached tokens. Honeycomb adds an estimated cost as `io.honeycomb.gen_ai.cost.*`. To get the tokens of a `lesson_recall.*` span, query its child, for example `child.gen_ai.usage.output_tokens`. The span never has the content of a request or a reply, because `load_anthropic_client()` sets `content_mode` to `metadata_only` in code, and the client then ignores the `ANTHROPIC_OPEN_TELEMETRY_*` variables. The client also doesn't send the trace context to Anthropic, because no service of the project receives these requests. Two other ways weren't chosen. Own spans with `gen_ai.*` attributes would repeat the SDK's span. The `anthropicusage` receiver of the collector would need a custom collector build and an Admin API key on the server, and it gives only the usage of the whole organization by day, which the Anthropic Console already shows.
-
-`lesson_recall.finished` marks the last translation of a lesson recall. `lesson_recall.finished` and `lesson_recall.generate` show how many learners stay to the end of a lesson recall. Divide the number of updates with `lesson_recall.finished` by the number of `lesson_recall.generate` spans without `lesson_recall.failure`.
-
-`exercise.answer_input` shows how the learner answered an exercise. It is `option` when the answer is one of the options that the bot showed, `typed_over_options` when the bot showed options but the learner typed other text, and `typed` when the exercise has no options. An answer on a word-order card comes as `telegram.widget_query` and has no such attribute. The bot compares the answer with the options and records only the result, never the text. With `is_correct` of `ExerciseAnswered`, it shows whether new learners give wrong answers because they don't use the options, or because the exercises are too hard for them.
-
-`lesson_recall.limit_reached` marks the last answer of a lesson that gets no lesson recall because of the daily limit. It shows how often learners reach the limit. If many learners reach it, the limit is too low for them.
-
-`lesson_recall.too_long` marks a translation over the length limit (see [Lesson recall](bot.md#the-states)). It shows how often learners write more than the limit allows. If it happens often, the limit is too low or the sentences are too long.
-
-A successful `lesson_recall.generate` has a `LessonRecallExercise` event for each exercise of the lesson, in the lesson's order. Its attributes are `word`, `topic`, `used` (a sentence of the task uses the exercise) and `answered_wrong` (the learner answered the exercise wrong in the lesson). `used` comes from the sentences that the bot keeps, not from the model's list of left-out exercises. Each exercise is an event of its own, so a query can group by `topic` and count the events with `used` false. Compare this share before and after a change of the guide. A high share isn't always a problem, because the guide tells the model to leave out an exercise whose form the task can't show. With `answered_wrong`, the events show if the model uses the learner's weak points first, as the guide says.
-
-`lesson_recall.sentence_topics` and `lesson_recall.verdict` on `lesson_recall.check` show the wrong translations by topic. The attribute is a list, so group by it as a whole. A sentence usually uses one exercise. If a topic gets many more wrong verdicts than the others, compare its sentences and the guide's rules for it.
-
-`lesson_recall.corrected` shows how often a wrong translation gets the reference instead of a correction. If this happens often, the guide's rule for the correction doesn't work well.
-
-`lesson_recall.mistakes` is the number of mistakes that the check listed, each as a pair of a word and a topic (see [AI-generated content](authoring.md#lesson-recalls)). It is set only for a result that the learner sees, also when it is 0. `Tutor` reports a `LessonRecallMistake` event for each of them (see [Events from the repetition engine](#events-from-the-repetition-engine)). The events show which mistakes introduced a new pair (see [Repetition schedule](repetition-schedule.md#mistakes-in-a-lesson-recall)). If the bot can't open the student record for them, the span gets the exception instead of the events, and the learner still gets the verdict.
+### Attributes of the bot
 
 `telegram.handled` is `false` when no handler matched the update. For a button press, this means that the learner got no reply. A message from the learner always has a handler, because the fallback takes it if no other handler does. Service messages and some other kinds, such as a location, still get `false`. Some updates need no reply, but they also get `false`. An edited message is one example. It gets a `telegram.message` span too, so the span name doesn't separate the two cases. A handler that raises an exception leaves the attribute unset.
 
-`telegram.fallback` marks the messages that only the fallback took (see [Other messages](bot.md#other-messages)). It shows how often learners write to the bot outside an exercise, and with the following spans of the chat, what they do next.
+`telegram.fallback` marks the messages that only the fallback took (see [Other messages](bot.md#other-messages)).
 
-A `telegram.flood_wait` event marks a wait after a flood limit of the Bot API (see [Flood limits](bot.md#flood-limits)). Its attributes are `telegram.method`, such as `sendMessage`, and `telegram.retry_after`, the wait in seconds. Count the events to see how often the bot reaches the limit. In the reminder, the event is on `reminder.check_chat`. A wait outside a span, such as one of `getUpdates` while polling, has no event.
+`telegram.language` is the chat's language, such as `ru` or `en`. A chat that never stored a language gets the default. `TracingMiddleware` reads it from the FSM data after the handler, so after `/language` the span has the new language. This is one more Redis read for each update. A failed read doesn't fail the update, because the handler has already replied. The span then has no language.
+
+`telegram.user.language_code` is `language_code` of the sender in the Bot API, the IETF tag of the language of the sender's Telegram app, such as `de-at`, in lower case (see [The language of a new chat](bot.md#the-language-of-a-new-chat)). `TracingMiddleware` records it only if it looks like a language tag, because a client can send any text there.
+
+`/start` sets `telegram.start.new_chat`. If a link set up a new chat, it also sets `telegram.start.language`, `telegram.start.topic_groups` if the link selected groups, and `telegram.start.language_offer` if the greeting offered the app language (see [The offer in /start](bot.md#the-offer-in-start)). `telegram.start.language` is the language from the link. `telegram.start.topic_groups` has only group ids that the course has. The bot never records the payload itself, because a learner can type any text after `/start`. `telegram.start.language_offer` is the offered language. A tap on the offer has `telegram.callback_data` with the prefix `__start_language__:` and the language.
+
+`telegram.language_offer` is the language that the summary of a lesson offered (see [The delayed offer](bot.md#the-delayed-offer)).
+
+`exercise.answer_input` shows how the learner answered an exercise. It is `option` when the answer is one of the options that the bot showed, `typed_over_options` when the bot showed options but the learner typed other text, and `typed` when the exercise has no options. An answer on a word-order card comes as `telegram.widget_query` and has no such attribute. The bot compares the answer with the options and records only the result, never the text.
+
+A `telegram.flood_wait` event marks a wait after a flood limit of the Bot API (see [Flood limits](bot.md#flood-limits)). Its attributes are `telegram.method`, such as `sendMessage`, and `telegram.retry_after`, the wait in seconds. In the reminder, the event is on `reminder.check_chat`. A wait outside a span, such as one of `getUpdates` while polling, has no event.
+
+### Attributes of lesson recalls
+
+The `lesson_recall.*` spans and attributes never contain a sentence, a translation or an explanation. `lesson_recall.failure` is the message of `AIGenerationError`, a fixed text from the code.
+
+`lesson_recall.finished` marks the last translation of a lesson recall, or a skip of its last sentence. `lesson_recall.limit_reached` marks the last answer of a lesson that gets no lesson recall because of the daily limit of lesson recalls. `lesson_recall.too_long` marks a translation over the length limit (see [Lesson recall](bot.md#the-states)).
+
+`lesson_recall.sentence_topics` on `lesson_recall.check` lists the topics of the exercises that the sentence uses. A sentence usually uses one exercise. `lesson_recall.corrected` is `true` if the bot showed the correction of a wrong translation and `false` if it showed the reference.
+
+`lesson_recall.mistakes` is the number of mistakes that the check listed, each as a pair of a word and a topic (see [AI-generated content](authoring.md#lesson-recalls)). It is set only for a result that the learner sees, also when it is 0. `Tutor` reports a `LessonRecallMistake` event for each of them (see [Events from the repetition engine](#events-from-the-repetition-engine)). If the bot can't open the student record for them, the span gets the exception instead of the events, and the learner still gets the verdict.
+
+A successful `lesson_recall.generate` has a `LessonRecallExercise` event for each exercise of the lesson, in the lesson's order. Its attributes are `word`, `topic`, `used` (a sentence of the task uses the exercise) and `answered_wrong` (the learner answered the exercise wrong in the lesson). `used` comes from the sentences that the bot keeps, not from the model's list of left-out exercises.
+
+### Model calls
+
+The Anthropic SDK makes the `anthropic.messages.create` span of each model call. It follows the OpenTelemetry GenAI conventions, so the code makes no spans or token attributes of its own for these calls. `gen_ai.usage.input_tokens` includes the cached tokens. A backend can add more. For example, Honeycomb adds an estimated cost as `io.honeycomb.gen_ai.cost.*`.
+
+The span never has the content of a request or a reply, because `load_anthropic_client()` sets `content_mode` to `metadata_only` in code, and the client then ignores the `ANTHROPIC_OPEN_TELEMETRY_*` variables. The client also doesn't send the trace context to Anthropic, because no service of the project receives these requests.
+
+Two other ways weren't chosen. Own spans with `gen_ai.*` attributes would repeat the SDK's span. The `anthropicusage` receiver of the collector would need a custom collector build and an Admin API key on the server, and it gives only the usage of the whole organization by day, which the Anthropic Console already shows.
 
 ### Events from the repetition engine
 
@@ -90,18 +96,46 @@ A word or a topic of a `LessonRecallMistake` that the course doesn't have can co
 - Only `topic`. The model wrote the word in a form other than that of the exercises, for example a Partizip instead of the infinitive. Or the course doesn't have the word, for example a verb that the learner used on their own. The traces can't tell these two causes apart, so check them by hand before you change the guide.
 - Neither. The course has neither the word nor the topic.
 
-`ExerciseSelected` records the exercise that `Tutor` took from the lesson. To find where a learner stopped, look for their last `ExerciseSelected` without an `ExerciseAnswered` after it.
-
-The recall events give two measures:
-
-- **How often learners tap "Drill" after a right answer.** Divide the number of `RecallRequested` events where `recall_mode` is `optional` and `attempt` is 1 by the number of `ExerciseAnswered` events where `recall_mode` is `optional`.
-- **The share of right recall answers at the first attempt.** Take the `RecallAnswered` events where `attempt` is 1, and find the share of them where `is_correct` is true.
-
 ### What isn't traced
 
 - **Outgoing HTTP calls.** The instrumentation covers only Redis and incoming web requests. Calls to the Telegram Bot API, R2 and Workers AI have no spans of their own. The time spent in them appears as a gap inside the parent span. Calls to Anthropic are the exception, because the Anthropic SDK traces them (see above).
 - **The cue generator.** It doesn't call `configure_tracing()`.
 - **Bot startup.** The bot sets its commands and profile before polling starts, outside any span.
+
+## Reading the traces
+
+These queries answer common questions. They work with any backend that can filter and count spans and span events.
+
+### Learners and languages
+
+- **How many new chats came from a link.** Count the spans with `telegram.start.new_chat` and either `telegram.start.language` or `telegram.start.topic_groups`. A link can carry a language without groups, and groups without a language of the course. A link with no language and no group of the course leaves neither attribute.
+- **How many new chats came from a page with groups.** Count the spans with `telegram.start.new_chat` and `telegram.start.topic_groups`.
+- **How often learners take the offer of the app language.** For the offer in `/start`, compare the spans with `telegram.start.language_offer` with the taps whose `telegram.callback_data` starts with `__start_language__:`. The delayed offer has no button. So look for a choice in the `/language` menu after a span with `telegram.language_offer`.
+- **How many learners use the bot in a language other than the language of their app.** Compare `telegram.language` with `telegram.user.language_code`.
+- **Which app languages the learners who block the bot have.** Group the `telegram.my_chat_member` spans with the status `kicked` by `telegram.user.language_code`. This includes the app languages that the bot doesn't have.
+- **How often learners write outside an exercise.** Count the spans with `telegram.fallback`. The following spans of the chat show what the learners do next.
+- **How often the bot reaches a flood limit.** Count the `telegram.flood_wait` events.
+
+### Exercises and recalls
+
+- **Where a learner stopped.** Find the learner's last `ExerciseSelected` without an `ExerciseAnswered` after it.
+- **Why new learners give wrong answers.** Compare `exercise.answer_input` with `is_correct` of `ExerciseAnswered`. Many wrong `typed_over_options` answers mean that the learners don't use the options. Many wrong `option` answers mean that the exercises are too hard.
+- **How often learners tap "Drill" after a right answer.** Divide the number of `RecallRequested` events where `recall_mode` is `optional` and `attempt` is 1 by the number of `ExerciseAnswered` events where `recall_mode` is `optional`.
+- **The share of right recall answers at the first attempt.** Take the `RecallAnswered` events where `attempt` is 1, and find the share of them where `is_correct` is true.
+
+### Lesson recalls
+
+Group by `telegram.language` to compare the learners of different languages.
+
+- **How many learners stay to the end of a lesson recall.** Divide the number of updates with `lesson_recall.finished` by the number of `lesson_recall.generate` spans without `lesson_recall.failure`.
+- **Whether the daily limit of lesson recalls is too low.** Count the spans with `lesson_recall.limit_reached`. If many learners reach the limit, it is too low for them.
+- **Whether the length limit of a translation is too low.** Count the spans with `lesson_recall.too_long`. If it happens often, the limit is too low or the sentences are too long.
+- **Which exercises the model leaves out.** Group the `LessonRecallExercise` events by `topic` and count the events with `used` false. Compare this share before and after a change of the guide. A high share isn't always a problem, because the guide tells the model to leave out an exercise whose form the task can't show.
+- **Whether the model uses the learner's weak points first.** Compare `used` with `answered_wrong` in the `LessonRecallExercise` events.
+- **Which topics get wrong translations.** Group `lesson_recall.check` by `lesson_recall.sentence_topics` and `lesson_recall.verdict`. The attribute is a list, so group by it as a whole. If a topic gets many more wrong verdicts than the others, compare its sentences and the guide's rules for it.
+- **Whether the rule for the correction works.** Count the wrong translations with `lesson_recall.corrected` false. If there are many, the guide's rule for the correction doesn't work well.
+- **Which mistakes introduced a new pair.** Look at the `LessonRecallMistake` events with `introduces` true. The events with `in_course` false show where the guide and the course disagree (see [Events from the repetition engine](#events-from-the-repetition-engine)).
+- **What a lesson recall costs and whether the prompt cache works.** Query the child `anthropic.messages.create` span of a `lesson_recall.*` span, for example `child.gen_ai.usage.output_tokens`, and `gen_ai.usage.cache_read.input_tokens` and `gen_ai.usage.cache_write.input_tokens`.
 
 ## How tracing is set up
 
@@ -113,7 +147,7 @@ The recall events give two measures:
 
 The `main()` functions of the bot, the reminder and the web app call `configure_tracing()` and `instrument_redis()`. Nothing calls them at import time, so an import, for example in tests, never configures export.
 
-An earlier version had a fallback service name in the code. It was removed because a process without its `OTEL_*` variables then appeared under another process's name. Without a fallback, such a process appears as `unknown_service`, which is easy to notice.
+The code has no fallback service name. A process without its `OTEL_*` variables appears as `unknown_service`, which is easy to notice. With a fallback, it would appear under the name of another process.
 
 ### Root spans per process
 
