@@ -6,7 +6,7 @@ from anthropic import AnthropicError, AsyncAnthropic
 from anthropic.resources.messages import AsyncMessages
 from anthropic.types import Message, TextBlock, ToolUseBlock, Usage
 
-from tests.plugins.curriculum import make_exercise
+from tests.plugins.curriculum import make_exercise, make_exercise_data
 from wiederholen.school.authoring.errors import AIGenerationError
 from wiederholen.school.authoring.lesson_recall import (
     _CHECK_TIMEOUT,
@@ -21,7 +21,7 @@ from wiederholen.school.authoring.lesson_recall import (
     check_translation,
     generate_lesson_recall,
 )
-from wiederholen.school.curriculum import Pair
+from wiederholen.school.curriculum import Exercise, Pair
 from wiederholen.school.i18n import LANGUAGES
 
 GUIDE = "# Guide\n\nWrite two sentences."
@@ -165,6 +165,30 @@ async def test_several_answers_are_all_shown() -> None:
         'The learner\'s language is English. Write every "text" in English.' in prompt
     )
     assert f"explanation: {komm.explanation['en']}" in prompt
+
+
+async def test_an_arabic_task_is_in_modern_standard_arabic() -> None:
+    exercise = Exercise.from_dict(
+        {
+            **make_exercise_data(),
+            "explanation": {"ar": "warten auf + Akkusativ — ينتظر"},
+        }
+    )
+    client = _make_client(_task(_sentence()))
+
+    await generate_lesson_recall(
+        client,
+        [exercise],
+        wrong_exercise_keys=(),
+        guide=GUIDE,
+        language="ar",
+    )
+
+    prompt = _request(client)["messages"][0]["content"]
+    assert (
+        "The learner's language is Modern Standard Arabic. "
+        'Write every "text" in Modern Standard Arabic.'
+    ) in prompt
 
 
 @pytest.mark.parametrize(
