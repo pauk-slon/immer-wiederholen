@@ -5,7 +5,7 @@
 - **The widget**, `<german-exercise-widget>`, is embedded on landing pages. A page about a grammar topic embeds a widget that is limited to that topic.
 - **The standalone app** at `/` is the same widget as a full page. It uses the whole course.
 
-Learners who log in with Telegram share their progress with the bot (see [Telegram login](#telegram-login)). Some features of the bot aren't on the web yet. These are topic selection, reminders, AI-generated exercises, illustrations and hints from grammar classes.
+Learners who log in with Telegram share their progress with the bot (see [Telegram login](#telegram-login)). Some features of the bot aren't on the web yet. These are topic selection, reminders, lesson recalls, illustrations and hints from grammar classes.
 
 ## API
 
@@ -175,7 +175,7 @@ A card has these parts:
 - **The content area** (`.body`) scrolls by itself if it's too long. The buttons below it (`.toolbar`) stay visible. A short fade at the bottom shows that there is more content. The fade is a fixed `0.35rem`, because a fade as a percentage of the height made whole lines look faded on the taller card of the app.
 - **Two pieces of text that belong together** (`.centered-pair`) are centered as one group. Examples are the question and its description, the verdict and its explanation, and a recall question and its hint. The instruction, if there is one, is above the group.
 - **Options** are in a grid with two columns, so the buttons in a row have equal widths and the columns align. Almost every exercise has four options. The grid has a fixed two columns and doesn't use `auto-fit`, because `auto-fit` sometimes made three columns and left the fourth option alone in a row.
-- **Buttons** are also in a grid with two columns (`.actions`). A single button spans both columns. The last button is the primary, blue one.
+- **Buttons** are also in a grid with two columns (`.actions`). A single button spans both columns. The last button has the `--gew-primary` color, because it is the step forward.
 - **Loading, error and "nothing left" messages** are centered on their card.
 - **Word-order exercises** have their own layout. It shows the question, the description and then the shuffled chunks as tiles. A tap on a tile moves it to the answer row, and a tap there moves it back. When no tiles are left, the widget submits the answer, because there is no submit button. It then disables the tiles, so the answer can't be sent twice.
 

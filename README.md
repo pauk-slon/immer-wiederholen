@@ -28,7 +28,7 @@ To run the project locally, install Docker and create a Telegram bot for develop
 BOT_TOKEN=123456:ABC...
 ```
 
-Don't use a production bot's token. Only one process can poll a bot at a time, so a local run would conflict with the production bot. The bot also rewrites its Telegram profile on start.
+Don't use a production bot's token. A local run would conflict with the production bot and change its Telegram profile (see [Configuration](docs/configuration.md#processes)).
 
 Then start the services:
 

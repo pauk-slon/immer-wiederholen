@@ -2,14 +2,7 @@
 
 This page is a map of the code. It describes the packages, the rules between them, the processes that they run as, and where each piece of state is stored.
 
-Each subsystem has its own page:
-
-- [Repetition schedule](repetition-schedule.md)
-- [Storage and identity](storage.md)
-- [Observability](tracing.md)
-- [Telegram bot](bot.md)
-- [AI-generated content](authoring.md)
-- [Web frontend](web-frontend.md)
+Each subsystem has its own page, and the [home page](index.md#contributors) lists them.
 
 [`CLAUDE.md`](https://github.com/pauk-slon/immer-wiederholen/blob/main/CLAUDE.md) has short rules for AI agents, with links to these pages. The [Architecture decision records](adr/README.md) explain the reasons for the main design choices.
 

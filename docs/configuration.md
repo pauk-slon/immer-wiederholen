@@ -19,7 +19,7 @@ The registry keeps the images of the 30 newest published versions. After each pu
 
 The image contains no course. Mount a course into the container, for example at `/app/data` (the default `COURSE_PATH`). [Course format](course-format.md) describes the files of a course.
 
-Only one `bot` process can poll Telegram for each bot token. A second process gets errors. The reminder uses the same token without polling, so it can run at the same time. Don't run a local copy with the production bot's token, because the two processes would conflict. Create a separate bot for development.
+Only one `bot` process can poll Telegram for each bot token. A second process gets errors. The reminder uses the same token without polling, so it can run at the same time. Don't run a local copy with the production bot's token, because the two processes would conflict. The local copy would also change the bot's profile (see [What the bot changes in its Telegram profile](#what-the-bot-changes-in-its-telegram-profile)). Create a separate bot for development.
 
 ## Environment variables
 
