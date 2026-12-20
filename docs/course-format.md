@@ -12,7 +12,7 @@ A course is a directory of YAML files and one optional Markdown file. The bot an
 
 [`demo/`](https://github.com/pauk-slon/immer-wiederholen/tree/main/demo) is a small working course that uses every field and setting below. Locally, `docker compose up` runs it by default.
 
-Some features work only in the Telegram bot, not in the web widget. This page marks them **bot only**.
+Some features work only in the Telegram bot, not in the web widget. This page marks them **bot only**. [Your first course](first-course.md) shows the first steps, and the [Glossary](glossary.md) defines the terms.
 
 ## Texts in the languages of the course
 
@@ -304,14 +304,14 @@ Name the subject of the course in the greeting, and say how the learner practice
 
 ## lesson_recall.md
 
-**Bot only.** `lesson_recall.md` is the course's guide for a lesson recall. A lesson recall is a short task after a lesson. In the first version, the learner translates sentences from their language into the language of the course. A model writes the sentences from the exercises of the lesson and checks each translation (see [ADR 0031](adr/0031-model-writes-and-checks-a-lesson-recall.md)).
+**Bot only.** `lesson_recall.md` is the course's guide for a lesson recall. A lesson recall is a short task after a lesson. In the first version, the learner translates sentences from their language into the taught language (see [Glossary](glossary.md#the-course)). A model writes the sentences from the exercises of the lesson and checks each translation (see [ADR 0031](adr/0031-model-writes-and-checks-a-lesson-recall.md)).
 
 The model gets the whole file as text, so write it for the model, in English. The guide holds the method of the course:
 
-- the language of the course, which the learner translates into
+- the taught language, which the learner translates into
 - how to write the task, such as the number of sentences and how many exercises one sentence uses
-- how to write a sentence, for example whether to start from the sentence in the language of the course
-- what a sentence must be: new, never a copy of an exercise sentence, natural in the learner's language, without words of the language of the course and without hints
+- how to write a sentence, for example whether to start from the sentence in the taught language
+- what a sentence must be: new, never a copy of an exercise sentence, natural in the learner's language, without words of the taught language and without hints
 - what each topic practices, so the model knows which form a sentence must contain
 - when a translation is correct
 - what the explanation of a wrong translation says, and in which form it addresses the learner

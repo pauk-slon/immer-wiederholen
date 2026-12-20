@@ -2,10 +2,10 @@
 
 `wiederholen.web` is the second frontend to `wiederholen.school`, next to the Telegram bot. It is a [Litestar](https://litestar.dev/) app with a small JSON API and two pages that use one web component. It runs as its own process (`python -m wiederholen.web`, port 8000, see [Configuration](configuration.md)).
 
-- **The widget**, `<german-exercise-widget>`, is embedded on landing pages. A page about a grammar topic embeds a widget that is limited to that topic.
+- **The widget**, `<german-exercise-widget>`, is embedded on landing pages. The name is from the first course, and the widget works with any course. A page about a grammar topic embeds a widget that is limited to that topic.
 - **The standalone app** at `/` is the same widget as a full page. It uses the whole course.
 
-Learners who log in with Telegram share their progress with the bot (see [Telegram login](#telegram-login)). Some features of the bot aren't on the web yet. These are topic selection, reminders, lesson recalls, illustrations and hints from grammar classes.
+Learners who log in with Telegram share their progress with the bot (see [Telegram login](#telegram-login)). The web app doesn't have some features of the bot. These are topic selection, reminders, lesson recalls, illustrations and hints from grammar classes.
 
 ## API
 
@@ -16,7 +16,7 @@ All exercise endpoints take a JSON body and identify the learner by the session 
 | `POST /api/exercise/next` | `topics`, `language` | the next exercise, or `null` if nothing is left today |
 | `POST /api/exercise/check` | `answer`, `topics`, `language` | `correct`, `answer` (the correct answers that the topic shows, separated by ` / `), `explanation`, `recall` (`none`, `optional`, `required`) |
 | `POST /api/exercise/recall` | `topics`, `language` | a recall with `question` and `hint` |
-| `POST /api/exercise/recall/check` | `answer`, `topics`, but no `language`, because the expected sentence is German | `correct`, `answer` |
+| `POST /api/exercise/recall/check` | `answer`, `topics`, but no `language`, because the expected sentence is in the taught language | `correct`, `answer` |
 | `POST /api/client-error` | `step`, `status` | nothing (204, see [Error reports](#error-reports)) |
 | `GET /api/auth/telegram/callback` | Telegram's query parameters | a redirect (see [Telegram login](#telegram-login)) |
 
@@ -110,7 +110,7 @@ The widget renders into a shadow root, so the CSS of the page can't affect the w
 
 The default of `api-base` is the script's own origin. The widget reads it from `document.currentScript` once, when the script runs, because `document.currentScript` isn't available later, when the element connects.
 
-The real embeds are the landing pages in the content repo (`immer-wiederholen-de`), on GitHub Pages. They load the widget through a small `widget-loader.js` that chooses the local or the production API, because the pages themselves don't know their environment. The standalone app needs no loader, because the web app serves it.
+A site can embed the widget through a small loader script that chooses the local or the production API, because static pages don't know their environment. The standalone app needs no loader, because the web app serves it.
 
 The page can change the widget through CSS custom properties, which pass into the shadow root:
 
@@ -130,7 +130,7 @@ The widget defines all its colors and changes them for `prefers-color-scheme: da
 
 ### Right-to-left languages
 
-A card in a right-to-left language gets `dir="rtl"`. Now this is only `ar`, see `RIGHT_TO_LEFT_LANGUAGES` in `widget.js`. The German parts of a card keep `dir="ltr"`. These are the question, the choices, the word tiles and the answer input. The widget puts Unicode isolate marks around a German answer inside a sentence of the learner's language. So the punctuation of the answer stays with it.
+A card in a right-to-left language gets `dir="rtl"`. `RIGHT_TO_LEFT_LANGUAGES` in `widget.js` lists these languages. The parts of a card in the taught language keep `dir="ltr"`. These are the question, the choices, the word tiles and the answer input. The widget puts Unicode isolate marks around an answer inside a sentence of the learner's language. So the punctuation of the answer stays with it.
 
 The deck itself is always `dir="ltr"`, because its arrows scroll by `scrollLeft`, and `scrollLeft` is negative in a right-to-left element. This also keeps the deck correct on a page with `dir="rtl"`. So in a right-to-left language the previous card is on the left, as in the other languages.
 
@@ -225,7 +225,7 @@ The session cookie (see [The session cookie](#the-session-cookie)) holds one of 
 - **`browser:<token>`** after a Telegram login. `StudentIdentityStore.resolve_student_id("browser", token)` resolves the token. The token doesn't resolve if the store was deleted or someone changed the value. Then the visitor gets a new anonymous id. The server never creates a learner for such a token.
 - **An anonymous id**, `web:<random token>`, in all other cases. The server ignores a value of any other form, and the visitor gets a new anonymous id.
 
-The cookie never holds the `StudentID` itself, only a login that resolves to it, so a leaked cookie doesn't show the learner's permanent id. There's no logout yet. To log out, clear the cookie. A logout would only need to delete that one `browser` login.
+The cookie never holds the `StudentID` itself, only a login that resolves to it, so a leaked cookie doesn't show the learner's permanent id. The web app has no logout. To log out, clear the cookie. A logout would only need to delete that one `browser` login.
 
 Each login creates a new token and doesn't reuse the token that the browser already has. On a shared browser, the old token can belong to a different learner, and `link_identity()` refuses to move a login from one learner to another.
 
@@ -263,7 +263,7 @@ services:
       - "8000:8000"
 ```
 
-Then open `http://localhost:8000/`. To try an embed on your own page, add the origin of the page to `WEB_ALLOWED_ORIGINS`. Nobody has checked yet whether the session cookie works on plain `http://localhost` with the default settings (see [#256](https://github.com/pauk-slon/immer-wiederholen/issues/256)).
+Then open `http://localhost:8000/`. To try an embed on your own page, add the origin of the page to `WEB_ALLOWED_ORIGINS`. The session cookie may not work on plain `http://localhost` with the default settings. [#256](https://github.com/pauk-slon/immer-wiederholen/issues/256) tracks this question.
 
 ## Testing
 

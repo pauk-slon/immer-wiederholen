@@ -8,7 +8,7 @@ The [README](https://github.com/pauk-slon/immer-wiederholen#readme) describes th
 
 ## Course authors
 
-[Course format](course-format.md) describes every field and setting in the files of a course (`exercises.yaml`, `course.yaml`, `topics.yaml`, `bot.yaml` and `lesson_recall.md`).
+[Your first course](first-course.md) shows how to make a course from the demo course and try it. [Course format](course-format.md) describes every field and setting in the files of a course (`exercises.yaml`, `course.yaml`, `topics.yaml`, `bot.yaml` and `lesson_recall.md`).
 
 ## Operators
 
@@ -16,7 +16,7 @@ The [README](https://github.com/pauk-slon/immer-wiederholen#readme) describes th
 
 ## Contributors
 
-Start with [CONTRIBUTING.md](https://github.com/pauk-slon/immer-wiederholen/blob/main/CONTRIBUTING.md) for setup and conventions, then [Architecture](architecture.md) for the map of the code. Each subsystem has its own page:
+Start with [CONTRIBUTING.md](https://github.com/pauk-slon/immer-wiederholen/blob/main/CONTRIBUTING.md) for setup and conventions, then [Architecture](architecture.md) for the map of the code. [Common changes](common-changes.md) lists the steps of changes that touch several places. Each subsystem has its own page:
 
 - [Repetition schedule](repetition-schedule.md) describes how the project picks the next exercise
 - [Storage and identity](storage.md) describes where each learner's state is stored
@@ -25,4 +25,4 @@ Start with [CONTRIBUTING.md](https://github.com/pauk-slon/immer-wiederholen/blob
 - [AI-generated content](authoring.md) describes lesson recalls and illustrations
 - [Observability](tracing.md) describes what the processes record as traces
 
-The [Architecture decision records](adr/README.md) explain the reasons for the main design choices.
+The [Architecture decision records](adr/README.md) explain the reasons for the main design choices. The [Glossary](glossary.md) defines the terms of all pages.

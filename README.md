@@ -44,7 +44,7 @@ To run your own course, see [CONTRIBUTING.md](CONTRIBUTING.md#setup). To open th
 
 The documentation site, [docs.immer-wiederholen.com](https://docs.immer-wiederholen.com/), is built from [`docs/`](docs). Start with the page for your role:
 
-- [Course format](docs/course-format.md) for course authors
+- [Your first course](docs/first-course.md) and then [Course format](docs/course-format.md) for course authors
 - [Configuration](docs/configuration.md) for operators
 - [CONTRIBUTING.md](CONTRIBUTING.md) and then [Architecture](docs/architecture.md) for contributors
 

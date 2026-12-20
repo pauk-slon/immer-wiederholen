@@ -20,7 +20,7 @@ The repository has a Docker Compose setup ([`compose.yaml`](compose.yaml)) for l
    docker compose up
    ```
 
-To use another course, put it in `data/` and set `COURSE_PATH=data` in `.env`. Git ignores `data/`. Compose mounts the repository into the containers, so the services can read the course.
+To use another course, put it in `data/` and set `COURSE_PATH=data` in `.env` (see [Your first course](docs/first-course.md)). Git ignores `data/`. Compose mounts the repository into the containers, so the services can read the course.
 
 ## Running commands
 

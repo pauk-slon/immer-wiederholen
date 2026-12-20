@@ -241,13 +241,39 @@ The pair makes its word new today, so it counts in the [daily limit on new words
 
 The level of a group is an estimate of the learner's current ability, not a count of mastered pairs. `GroupLevel.level` goes from 0 to 1. At 0, the learner is below the easiest exercises of the group. At 1, the learner is above the hardest ones. The bot shows the level as a score, a whole number from 0 to 100. A right answer never lowers the level, and a wrong answer never raises it, except for a pair with a full history of one day (see below). Without new answers, the level stays the same.
 
-- **The model.** The estimate uses the Rasch model of test theory with a fixed difficulty for each pair (`ability.py`). The difficulty of a pair is its key in `Course.pair_levels`, such as 1 for A1 and 2.5 for `[A2, B1]`. The chance of a right answer grows with the difference between the ability and the difficulty (`DISCRIMINATION`). Guessing gives some right answers without knowledge (`GUESSING`). `estimate_ability()` finds the most likely ability, with a weak prior at the middle of the range (`PRIOR_SD`).
-- **A result** is the current state of a pair, so each pair gives one result at most. With a history, it is the last day with answers, and the day is right only if all its answers are right. A right retry after a mistake comes from short-term memory, so it doesn't make up for the mistake. A mistake after a right answer on the same day shows that the pair isn't known yet. This happens on the day of the first meeting, when a first answer was a guess. The first meeting counts like any other day, because a first answer shows what the learner knew before the course. When a full history has only answers of one day, the first answer of that day can be out of the history already. Then the pair gives a wrong result, because so many answers in one day come only with mistakes.
-- **A pair without a history,** such as an entry from before the history, gives a right result only with an interval of 2 or more. Such an interval follows a day without mistakes. An interval of 0 or 1 tells nothing. A first answer sets 0 even when it's right, and a right retry after a mistake sets 1.
-- **Enough pairs.** A group has a level with 5 or more pairs with a result (`GROUP_LEVEL_MIN_PAIRS`). A group of fewer than 10 pairs with a level needs only half of them, or a small group would never have a level. The level is for interest, not a test, so it shows early. In a simulation with 5 pairs, the typical error was 11 points out of 100, and the error was 27 points or less in 90% of cases. With 20 pairs, it was 6 and 15 points. The number of pairs with a result only grows, so a level doesn't go away again.
-- **The range of a group** goes from half a level below its easiest pair to half a level above its hardest pair. So a group of one level still has a range. The estimate can go down to the lower end of the range.
-- **The upper limit.** The estimate goes up only to half a level above the hardest level with a confirmed pair. A confirmed pair is right now and has an interval of 4 or more (`CONFIRMED_PAIR_MIN_INTERVAL`), or 3 or more days with a right first answer in its history (`CONFIRMED_PAIR_MIN_RIGHT_DAYS`). Both mean 2 right days besides the first meeting, which can be a guess, and besides a right retry after a mistake, which can make an interval of 2. A drill halves the interval, so the history confirms a pair that the drill took below 4. A right retry isn't the first answer of its day, so it doesn't count. A retry just after midnight UTC is the first answer of a new day, and the history can't tell it from a review on the next day, because it keeps only days. This is rare, and the next review of the pair tests it again. When the history is full, its oldest day doesn't count, because its first answer can be out of the history already. A right first answer can be a guess, but two guesses on different days are rare. Right answers on A1 pairs say nothing about B1 pairs, so they can't put the learner at B1. Pairs that the learner didn't meet yet, and wrong pairs, don't change this limit, so one more pair never lowers it. One confirmed pair can raise the limit by several levels at once. The level itself still comes from all results, and the next answers on that level move it again. Without such a level, the estimate goes up to half a level above the easiest level of the group, so the first level of a new learner starts low.
-- **Groups.** `group_levels` has every group with levels, in the order of the course, so a new learner sees what the course has. A group is started (`is_started`) when the learner answered one of its pairs (`introduced_at`). A pair that a link scheduled doesn't start a group. A group with too few pairs with a result has no level. The topics outside every group come last as one more group, with `group_id` set to `None`. So a course without `topics.yaml` gets one level for all its topics. `/topics` doesn't change the list (see [Topic selection](bot.md#topic-selection)).
+### The model
+
+The estimate uses the Rasch model of test theory with a fixed difficulty for each pair (`ability.py`). The difficulty of a pair is its key in `Course.pair_levels`, such as 1 for A1 and 2.5 for `[A2, B1]`. The chance of a right answer grows with the difference between the ability and the difficulty (`DISCRIMINATION`). Guessing gives some right answers without knowledge (`GUESSING`). `estimate_ability()` finds the most likely ability, with a weak prior at the middle of the range (`PRIOR_SD`).
+
+The range of a group goes from half a level below its easiest pair to half a level above its hardest pair. So a group of one level still has a range. The estimate can go down to the lower end of the range.
+
+### Results of pairs
+
+A result is the current state of a pair, so each pair gives one result at most. With a history, it is the last day with answers, and the day is right only if all its answers are right. A right retry after a mistake comes from short-term memory, so it doesn't make up for the mistake. A mistake after a right answer on the same day shows that the pair isn't known yet. This happens on the day of the first meeting, when a first answer was a guess.
+
+The first meeting counts like any other day, because a first answer shows what the learner knew before the course. When a full history has only answers of one day, the first answer of that day can be out of the history already. Then the pair gives a wrong result, because so many answers in one day come only with mistakes.
+
+A pair without a history, such as an entry from before the history, gives a right result only with an interval of 2 or more. Such an interval follows a day without mistakes. An interval of 0 or 1 tells nothing. A first answer sets 0 even when it's right, and a right retry after a mistake sets 1.
+
+### Enough pairs
+
+A group has a level with 5 or more pairs with a result (`GROUP_LEVEL_MIN_PAIRS`). A group of fewer than 10 pairs with a level needs only half of them, or a small group would never have a level.
+
+The level is for interest, not a test, so it shows early. In a simulation with 5 pairs, the typical error was 11 points out of 100, and the error was 27 points or less in 90% of cases. With 20 pairs, it was 6 and 15 points. The number of pairs with a result only grows, so a level doesn't go away again.
+
+### The upper limit
+
+The estimate goes up only to half a level above the hardest level with a confirmed pair. A confirmed pair is right now and has an interval of 4 or more (`CONFIRMED_PAIR_MIN_INTERVAL`), or 3 or more days with a right first answer in its history (`CONFIRMED_PAIR_MIN_RIGHT_DAYS`). Both mean 2 right days besides the first meeting, which can be a guess, and besides a right retry after a mistake, which can make an interval of 2. A drill halves the interval, so the history confirms a pair that the drill took below 4.
+
+A right retry isn't the first answer of its day, so it doesn't count. A retry just after midnight UTC is the first answer of a new day, and the history can't tell it from a review on the next day, because it keeps only days. This is rare, and the next review of the pair tests it again. When the history is full, its oldest day doesn't count, because its first answer can be out of the history already.
+
+A right first answer can be a guess, but two guesses on different days are rare. Right answers on A1 pairs say nothing about B1 pairs, so they can't put the learner at B1. Pairs that the learner didn't meet yet, and wrong pairs, don't change this limit, so one more pair never lowers it. One confirmed pair can raise the limit by several levels at once. The level itself still comes from all results, and the next answers on that level move it again. Without such a level, the estimate goes up to half a level above the easiest level of the group, so the first level of a new learner starts low.
+
+### Groups
+
+`group_levels` has every group with levels, in the order of the course, so a new learner sees what the course has. A group is started (`is_started`) when the learner answered one of its pairs (`introduced_at`). A pair that a link scheduled doesn't start a group. A group with too few pairs with a result has no level. The topics outside every group come last as one more group, with `group_id` set to `None`. So a course without `topics.yaml` gets one level for all its topics. `/topics` doesn't change the list (see [Topic selection](bot.md#topic-selection)).
+
+### Why a score per group
 
 The level shows the ability, not the coverage of the course. A count of known pairs of each CEFR level grew slowly, and it showed nothing of the higher levels until a lower one was complete. The result isn't a CEFR level, because the levels of the exercises are estimates of the author and the results are few. A number on the scale of a group promises less than a name such as B1.
 
@@ -265,7 +291,7 @@ The streak is the number of days that a learner practices without a break. `Tuto
 - **Break.** The streak breaks when more than 36 hours (`STREAK_BREAKS_AFTER`) pass without a finished lesson. `breaks_at` is the time of the last finished lesson (`last_lesson_finished_at`) plus 36 hours. After that time, `streak()` returns `None`, and the next finished lesson starts a new streak of 1 day.
 - **Days.** The record stores the number of days and the time of the finished lesson that added the last day (`counted_at`). A lesson adds a day if it is finished at least 18 hours (`STREAK_DAY_AFTER`) after `counted_at`. Then its time becomes the new `counted_at`. Other lessons change nothing.
 
-The bot doesn't know the learner's time zone, so it can't count calendar days (see [ADR 0021](adr/0021-streaks-from-intervals-between-answers.md) and [ADR 0027](adr/0027-streaks-count-finished-lessons.md)). In the table, a session is a finished lesson. The 18 hours give these results:
+The bot doesn't know the learner's time zone, so it can't count calendar days (see [ADR 0021](adr/0021-streaks-from-intervals-between-answers.md) and [ADR 0027](adr/0027-streaks-count-finished-lessons.md)). In the table, each time is a finished lesson. The 18 hours give these results:
 
 | Practice | Result |
 |---|---|
@@ -273,9 +299,9 @@ The bot doesn't know the learner's time zone, so it can't count calendar days (s
 | twice a day, for example 8:00 and 20:00 | 1 day a day, because 20:00 is only 12 hours after 8:00 |
 | every day a little earlier, for example 9:00, 8:00, 7:00 | 1 day a day, while the time moves by less than 6 hours a day |
 | a switch from evenings to mornings, for example 20:00, then 9:00 every day | 1 day less, because 9:00 is only 13 hours after 20:00. The day isn't added later |
-| two sessions on one day at least 18 hours apart, for example 5:00 and 23:30 | 1 day too many |
-| a session every 35 hours | the streak continues, although some calendar days have no practice. This works like a built-in streak freeze |
-| 0:30, then 23:30 on the next day | the streak breaks, because the sessions are 47 hours apart |
+| two lessons on one day at least 18 hours apart, for example 5:00 and 23:30 | 1 day too many |
+| a lesson every 35 hours | the streak continues, although some calendar days have no practice. This works like a built-in streak freeze |
+| 0:30, then 23:30 on the next day | the streak breaks, because the lessons are 47 hours apart |
 
 `check_answer()` reads the time of the previous finished lesson before `record_mark()` replaces `last_exercise`. For a record without `last_lesson_finished_at`, this time comes from `last_exercise`, so `check_answer()` reads it first. When the answer finishes a lesson, `check_answer()` stores its time in `last_lesson_finished_at` and updates the streak.
 
@@ -283,7 +309,7 @@ A record from before [ADR 0027](adr/0027-streaks-count-finished-lessons.md) has 
 
 A record from before streaks has `last_exercise` but no `streak`. It has no streak until the next finished lesson, and `Tutor` reports no break for it.
 
-The bot shows the streak in `/progress`, when the day is done and in the reminder (see [Telegram bot](bot.md)). Without a streak, these messages have no streak line. The web widget doesn't show the streak yet, but its answers count too, because the streak is in the student record.
+The bot shows the streak in `/progress`, when the day is done and in the reminder (see [Telegram bot](bot.md)). Without a streak, these messages have no streak line. The widget doesn't show the streak, but its answers count too, because the streak is in the student record.
 
 `Tutor` reports `StreakExtended` when a finished lesson adds a day, with `days` 1 for a new streak. The first finished lesson after a break also reports `StreakBroken` with the length of the lost streak (see [Observability](tracing.md#events-from-the-repetition-engine)).
 

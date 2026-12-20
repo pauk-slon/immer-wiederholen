@@ -37,7 +37,7 @@ A process with a ✓ requires the variable. Every process also reads `COURSE_PAT
 
 ### Redis
 
-The four `*_STORAGE_URL` variables are Redis URLs, such as `redis://valkey:6379/0`. Valkey works as well as Redis. Each store adds a prefix to its keys, so all stores can share one database. But we recommend a separate database for each store. Then you can inspect or clear each store separately. `compose.yaml` uses these databases:
+The four `*_STORAGE_URL` variables are Redis URLs, such as `redis://valkey:6379/0`. Valkey works as well as Redis. Each store adds a prefix to its keys, so all stores can share one database. But a separate database for each store is better. Then you can inspect or clear each store separately. `compose.yaml` uses these databases:
 
 | Variable | Database |
 |---|---|
@@ -118,7 +118,7 @@ The bot caches each lookup for 12 hours, including "no illustration yet", so a n
 
 The bot, the reminder and the web app can send OpenTelemetry traces. They send one span per Telegram update, web request and reminder check, and one span per Redis call. The cue generator sends no traces.
 
-Tracing is off until you set an OTLP endpoint. Without an endpoint, the exporter would use `localhost:4318` by default. It would keep retrying a collector that isn't there and fill the logs. You configure tracing with the [standard OpenTelemetry variables](https://opentelemetry.io/docs/languages/sdk-configuration/), for example:
+Tracing is off until you set an OTLP endpoint. Without an endpoint, the exporter would use `localhost:4318` by default. It would keep retrying a collector that isn't there and fill the logs. Any backend that accepts OTLP over HTTP works. You configure tracing with the [standard OpenTelemetry variables](https://opentelemetry.io/docs/languages/sdk-configuration/). This example sends the traces to Honeycomb:
 
 | Variable | Example |
 |---|---|
@@ -130,6 +130,44 @@ Tracing is off until you set an OTLP endpoint. Without an endpoint, the exporter
 The published image sets `APP_VERSION` to the version of its commit, and the processes send it as the `service.version` resource attribute. Don't set `APP_VERSION` yourself, because the traces would then show a version that isn't the one that runs. A locally built image doesn't set it, so its spans have no `service.version`.
 
 Only the OTLP/HTTP exporter is installed, so `OTEL_EXPORTER_OTLP_PROTOCOL=grpc` doesn't work. [Observability](tracing.md) describes what gets traced.
+
+## Running in production
+
+### Deploying a version
+
+Run the bot, the reminder and the web app from the image of the same version, with the same course and the same Redis. Use a version tag, such as `2026.10.3`, not `main`. Then you know which commit runs, and you can deploy the previous version again (see [Processes](#processes)).
+
+The processes load the course once at startup. After you change the course, restart all three processes, so they all use the same course.
+
+### Checking a course before a restart
+
+A mistake in the course stops every process at startup. To check a course before you restart the processes, load it with the image that you deploy:
+
+```bash
+docker run --rm -v /path/to/course:/app/data ghcr.io/pauk-slon/immer-wiederholen:2026.10.3 \
+  python -c "from pathlib import Path; from wiederholen.school import Course; Course.load(Path('data'))"
+```
+
+The command prints nothing for a correct course. Otherwise it prints an error that names the field.
+
+### When a process doesn't start
+
+A process stops at startup with an error when its configuration is incomplete. It doesn't start with a feature off. These are the causes:
+
+| Cause | Processes |
+|---|---|
+| a required variable is missing (see [Environment variables](#environment-variables)) | the process that needs it |
+| the course has a mistake (see [Course format](course-format.md)) | all three |
+| `bot.yaml` has a mistake in `info` or `greeting` (see [bot.yaml](course-format.md#botyaml)) | bot |
+| `ANTHROPIC_API_KEY` is set, but the course has no `lesson_recall.md` (see [Lesson recalls](#lesson-recalls)) | bot |
+| `BOT_FEATURE_FLAGS` gives chats to `lesson_recall_unlimited`, but `ANTHROPIC_API_KEY` is missing | bot |
+| `R2_ACCOUNT_ID` is set, but another `R2_*` variable is missing (see [Illustrations](#illustrations)) | bot |
+
+### Backups
+
+Back up the Redis data. The student records and the identities hold the progress of all learners, and nothing else can restore them. Back up the chat state too, because it holds the settings of each chat. The web sessions live for one hour, so they don't need a backup.
+
+Valkey and Redis write a snapshot of all databases to one file, `dump.rdb`, at intervals. Copy this file to another place regularly. To restore the data, stop the server, put the file in its data directory and start the server again.
 
 ## Decisions
 
