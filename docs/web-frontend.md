@@ -101,7 +101,7 @@ The topics are part of the key, because all pages on the domain share the cookie
 | Attribute | Meaning |
 |---|---|
 | `topics` | comma-separated topics to practice. Empty or missing means all topics |
-| `lang` | `ru` (the default), `en` or `tr`, for both the exercise and the widget's own texts. It must be a language of the course (see [Course format](course-format.md#courseyaml)), so a widget for a course without `ru` needs it |
+| `lang` | `ru` (the default), `en`, `tr` or `ar`, for both the exercise and the widget's own texts. It must be a language of the course (see [Course format](course-format.md#courseyaml)), so a widget for a course without `ru` needs it |
 | `api-base` | the location of the API. The default is the origin that `widget.js` was loaded from |
 | `recall` | enables recalls (off by default) |
 | `login`, `telegram-bot` | show the Telegram login button for that bot (see [The button](#the-button)) |
@@ -127,6 +127,12 @@ The page can change the widget through CSS custom properties, which pass into th
 The API returns the exercise in the requested language. The widget's own texts, such as buttons, "Correct!" and error messages, are in `STRINGS` in `widget.js`. If the language is unknown, they use Russian, as `lang` does.
 
 The widget defines all its colors and changes them for `prefers-color-scheme: dark`. It can't read the theme of the host page through the shadow boundary. Cards, buttons and inputs get an explicit background, and controls get `color: inherit`. Without them, dark text would appear on the dark background of a dark page.
+
+### Right-to-left languages
+
+A card in a right-to-left language gets `dir="rtl"`. Now this is only `ar`, see `RIGHT_TO_LEFT_LANGUAGES` in `widget.js`. The German parts of a card keep `dir="ltr"`. These are the question, the choices, the word tiles and the answer input. The widget puts Unicode isolate marks around a German answer inside a sentence of the learner's language. So the punctuation of the answer stays with it.
+
+The deck itself is always `dir="ltr"`, because its arrows scroll by `scrollLeft`, and `scrollLeft` is negative in a right-to-left element. This also keeps the deck correct on a page with `dir="rtl"`. So in a right-to-left language the previous card is on the left, as in the other languages.
 
 ### The material of the task
 

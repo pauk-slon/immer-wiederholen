@@ -10,8 +10,10 @@ from aiogram.types import User
 from wiederholen.school import Course, Language, Streak
 
 type _Unit = Literal["exercises", "words", "days"]
+type _TimeUnit = Literal["minutes", "hours"]
 
-_WAIT_UNITS: Final[dict[Language, tuple[str, str]]] = {
+# Arabic takes a full noun, see _AR_TIME_FORMS
+_TIME_UNITS: Final[dict[Language, tuple[str, str]]] = {
     "ru": ("мин", "ч"),
     "en": ("min", "h"),
     "tr": ("dk", "saat"),
@@ -32,6 +34,19 @@ _TR_UNITS: Final[dict[_Unit, str]] = {
     "words": "kelime",
     "days": "gün",
 }
+# One of five forms, by the rule of _ar_plural(). For 1 and 2 an Arabic noun
+# goes without the number ("يومان", two days)
+_AR_UNIT_FORMS: Final[dict[_Unit, tuple[str, str, str, str, str]]] = {
+    "exercises": ("تمرين واحد", "تمرينان", "{n} تمارين", "{n} تمرينًا", "{n} تمرين"),
+    "words": ("كلمة واحدة", "كلمتان", "{n} كلمات", "{n} كلمة", "{n} كلمة"),
+    "days": ("يوم واحد", "يومان", "{n} أيام", "{n} يومًا", "{n} يوم"),
+}
+# Every text puts a time after "بعد", so 1 has no number and 2 is the dual in
+# the genitive ("بعد ساعتين")
+_AR_TIME_FORMS: Final[dict[_TimeUnit, tuple[str, str, str, str, str]]] = {
+    "minutes": ("دقيقة", "دقيقتين", "{n} دقائق", "{n} دقيقة", "{n} دقيقة"),
+    "hours": ("ساعة", "ساعتين", "{n} ساعات", "{n} ساعة", "{n} ساعة"),
+}
 
 
 def _ru_plural(n: int, one: str, few: str, many: str) -> str:
@@ -46,6 +61,25 @@ def _ru_plural(n: int, one: str, few: str, many: str) -> str:
     return many
 
 
+def _ar_plural(n: int, forms: tuple[str, str, str, str, str]) -> str:
+    # The CLDR rule: 1, 2, 3–10 (plural), 11–99 (singular in the accusative),
+    # the rest (singular in the genitive). With the last two digits, so 103
+    # takes the form of 3. 0 takes the last form ("0 تمرين")
+    one, two, few, many, other = forms
+    n_100 = n % 100
+    if n == 1:
+        form = one
+    elif n == 2:
+        form = two
+    elif 3 <= n_100 <= 10:
+        form = few
+    elif 11 <= n_100 <= 99:
+        form = many
+    else:
+        form = other
+    return form.format(n=n)
+
+
 def format_count(n: int, unit: _Unit, language: Language) -> str:
     match language:
         case "ru":
@@ -56,6 +90,9 @@ def format_count(n: int, unit: _Unit, language: Language) -> str:
             word = singular if n == 1 else plural
         case "tr":
             word = _TR_UNITS[unit]
+        case "ar":
+            # The form has the number in it, or none for 1 and 2
+            return _ar_plural(n, _AR_UNIT_FORMS[unit])
         case _:
             assert_never(language)
     return f"{n} {word}"
@@ -73,19 +110,29 @@ def format_score(correct: int, size: int, language: Language) -> str:
         case "tr":
             # "5 alıştırmanın 3'ü" would need suffixes that depend on the number
             return f"{correct}/{size}"
+        case "ar":
+            # Without a noun, which would change its form after each number.
+            # The texts name the answers before it ("الإجابات الصحيحة: 3 من 5")
+            return f"{correct} من {size}"
         case _:
             assert_never(language)
+
+
+def format_duration(n: int, unit: _TimeUnit, language: Language) -> str:
+    if language == "ar":
+        return _ar_plural(n, _AR_TIME_FORMS[unit])
+    minutes_unit, hours_unit = _TIME_UNITS[language]
+    return f"{n} {minutes_unit if unit == 'minutes' else hours_unit}"
 
 
 def format_wait(seconds: float, language: Language) -> str:
     """A wait in minutes under two hours, in hours otherwise, rounded up, so
     that the learner never comes too early. Whole hours would round 61 minutes
     up to 2 h."""
-    minutes_unit, hours_unit = _WAIT_UNITS[language]
     minutes = max(1, math.ceil(seconds / 60))
     if minutes < 120:
-        return f"{minutes} {minutes_unit}"
-    return f"{math.ceil(seconds / 3600)} {hours_unit}"
+        return format_duration(minutes, "minutes", language)
+    return format_duration(math.ceil(seconds / 3600), "hours", language)
 
 
 # A choice of one option and a choice of several look different
@@ -214,11 +261,19 @@ class Locale:
 # imperative ("Tekrar dene"), as usual in a Turkish interface. "Türkçe
 # çalışmak" reads as learning Turkish, so the language texts say "arayüz"
 #
+# The Arabic texts are in Modern Standard Arabic and address the learner in
+# the masculine singular, the usual generic form of an Arabic interface. Most
+# buttons that name an action use the verbal noun ("إعادة المحاولة"), as
+# Arabic interfaces do. "Remind me later" keeps the first person
+# ("ذكّرني لاحقًا"), as Arabic apps write it. The language texts say
+# "الواجهة" (interface), for the same reason as the Turkish ones. Numbers are
+# Western digits, like the numbers in the German exercises
+#
 # Words for what the code calls:
-# | code          | ru       | en       | tr        |
-# | exercise      | задание  | exercise | alıştırma |
-# | lesson        | урок     | lesson   | ders      |
-# | lesson recall | практика | practice | pratik    |
+# | code          | ru       | en       | tr        | ar      |
+# | exercise      | задание  | exercise | alıştırma | تمرين   |
+# | lesson        | урок     | lesson   | ders      | درس     |
+# | lesson recall | практика | practice | pratik    | ممارسة  |
 # A recall has no noun, only the verb on its button
 # A sentence of a lesson recall is an exercise too ("Следующее задание")
 RU: Final = Locale(
@@ -254,9 +309,9 @@ RU: Final = Locale(
     lesson_size_set="✅ В уроке будет {count}, начиная со следующего урока",
     cmd_reminders="Напоминания",
     reminders_prompt="Через сколько после последнего занятия напомнить позаниматься?",
-    btn_remind_after="{hours} ч",
+    btn_remind_after="{hours}",
     btn_reminders_off="Не напоминать",
-    reminders_set="🔔 Напомню через {hours} ч после последнего занятия",
+    reminders_set="🔔 Напомню через {hours} после последнего занятия",
     reminders_off="🔕 Напоминания выключены",
     reset_confirm_prompt="Сбросить прогресс по всем словам? Серия и настройки останутся. Это действие нельзя отменить.",
     reset_confirm_button="Да, сбросить",
@@ -264,7 +319,7 @@ RU: Final = Locale(
     reset_done="✅ Прогресс сброшен",
     reset_cancelled="Отменено",
     reminder_text="👋 Позанимаемся? Займёт всего несколько минут",
-    reminder_streak_text="🔥 Серия: {days}. Прервётся через {hours} ч",
+    reminder_streak_text="🔥 Серия: {days}. Прервётся через {hours}",
     reminder_comeback_text="👋 Давно не виделись! Позанимаемся? Займёт всего несколько минут",
     reminder_turn_off_hint="Если напоминания мешают, их можно выключить: /reminders",
     btn_continue="Продолжить",
@@ -342,9 +397,9 @@ EN: Final = Locale(
     lesson_size_set="✅ Lessons will have {count}, starting with the next lesson",
     cmd_reminders="Reminders",
     reminders_prompt="How long after your last session should I remind you to practice?",
-    btn_remind_after="{hours} h",
+    btn_remind_after="{hours}",
     btn_reminders_off="Don't remind me",
-    reminders_set="🔔 I'll remind you {hours} h after your last session",
+    reminders_set="🔔 I'll remind you {hours} after your last session",
     reminders_off="🔕 Reminders are off",
     reset_confirm_prompt="Reset your progress on all words? Your streak and settings will stay. This can't be undone.",
     reset_confirm_button="Yes, reset",
@@ -352,7 +407,7 @@ EN: Final = Locale(
     reset_done="✅ Progress has been reset",
     reset_cancelled="Cancelled",
     reminder_text="👋 Shall we study? It only takes a few minutes",
-    reminder_streak_text="🔥 Streak: {days}. It ends in {hours} h",
+    reminder_streak_text="🔥 Streak: {days}. It ends in {hours}",
     reminder_comeback_text="👋 It's been a while! Shall we study? It only takes a few minutes",
     reminder_turn_off_hint="If reminders bother you, you can turn them off: /reminders",
     btn_continue="Continue",
@@ -430,9 +485,9 @@ TR: Final = Locale(
     lesson_size_set="✅ Bir sonraki dersten itibaren derslerde {count} olacak",
     cmd_reminders="Hatırlatmalar",
     reminders_prompt="Son çalışmanızdan ne kadar sonra hatırlatayım?",
-    btn_remind_after="{hours} saat",
+    btn_remind_after="{hours}",
     btn_reminders_off="Hatırlatmaları kapat",
-    reminders_set="🔔 Son çalışmanızdan {hours} saat sonra hatırlatacağım",
+    reminders_set="🔔 Son çalışmanızdan {hours} sonra hatırlatacağım",
     reminders_off="🔕 Hatırlatmalar kapalı",
     reset_confirm_prompt="Tüm kelimelerdeki ilerlemeniz sıfırlansın mı? Seriniz ve ayarlarınız korunur. Bu işlem geri alınamaz.",
     reset_confirm_button="Evet, sıfırla",
@@ -440,7 +495,7 @@ TR: Final = Locale(
     reset_done="✅ İlerleme sıfırlandı",
     reset_cancelled="İptal edildi",
     reminder_text="👋 Biraz çalışalım mı? Sadece birkaç dakika sürer",
-    reminder_streak_text="🔥 Seri: {days}. {hours} saat içinde sona erecek",
+    reminder_streak_text="🔥 Seri: {days}. {hours} içinde sona erecek",
     reminder_comeback_text="👋 Uzun zaman oldu! Biraz çalışalım mı? Sadece birkaç dakika sürer",
     reminder_turn_off_hint="Hatırlatmalar rahatsız ediyorsa kapatabilirsiniz: /reminders",
     btn_continue="Devam et",
@@ -485,12 +540,102 @@ TR: Final = Locale(
     btn_lesson_recall_resend="Tekrar kontrol et",
 )
 
-LOCALES: Final[dict[Language, Locale]] = {"ru": RU, "en": EN, "tr": TR}
+AR: Final = Locale(
+    start="مرحبًا! سأقدم لك تمارين قصيرة، وسأعيدها عليك حتى ترسخ في ذاكرتك.",
+    correct_mark="✅",
+    wrong_mark="❌",
+    correct="صحيح!",
+    wrong="الإجابة الصحيحة: {answer}",
+    wrong_order="الترتيب الصحيح:",
+    recall_prompt="✍️ اكتب الجملة كاملة:\n{recall}",
+    recall_wrong="الإجابة الصحيحة:\n{answer}",
+    wrong_extra_letters="{mistake} → {answer}",
+    cmd_start="البدء",
+    cmd_wiederholen="التمرين التالي",
+    btn_recall="تدريب إضافي",
+    btn_recall_retry="إعادة المحاولة",
+    btn_recall_skip="تخطي",
+    btn_study_more="درس آخر",
+    cmd_language="تغيير اللغة",
+    cmd_progress="التقدم",
+    cmd_reset="مسح التقدم",
+    cmd_topics="اختيار المواضيع",
+    topics_prompt="اختر مواضيع التمارين.",
+    topics_unavailable="اختيار المواضيع غير متاح بعد",
+    btn_topics_done="تم",
+    btn_topics_all="كل المواضيع",
+    topics_keep_one="يجب أن يبقى موضوع واحد على الأقل",
+    topics_selected="✅ المواضيع: {topics}",
+    topics_all_selected="✅ ستكون التمارين من كل المواضيع",
+    topics_change_hint="لاختيار مواضيع أخرى: /topics",
+    cmd_lesson="طول الدرس",
+    lesson_size_prompt="كم تمرينًا تريد في الدرس الواحد؟",
+    lesson_size_set="✅ سيضم كل درس {count}، بدءًا من الدرس التالي",
+    cmd_reminders="التذكيرات",
+    reminders_prompt="بعد كم ساعة من آخر جلسة أذكّرك بالتمرن؟",
+    btn_remind_after="{hours}",
+    btn_reminders_off="بدون تذكيرات",
+    reminders_set="🔔 سأذكّرك بعد {hours} من آخر جلسة",
+    reminders_off="🔕 تم إيقاف التذكيرات",
+    reset_confirm_prompt="هل تريد مسح تقدمك في كل الكلمات؟ ستبقى السلسلة والإعدادات كما هي. لا يمكن التراجع عن هذا الإجراء.",
+    reset_confirm_button="نعم، امسحه",
+    reset_cancel_button="إلغاء",
+    reset_done="✅ تم مسح التقدم",
+    reset_cancelled="تم الإلغاء",
+    reminder_text="👋 هل نتمرن قليلًا؟ لن يستغرق ذلك سوى بضع دقائق",
+    reminder_streak_text="🔥 السلسلة: {days}. ستنقطع بعد {hours}",
+    reminder_comeback_text="👋 مضى وقت طويل! هل نتمرن قليلًا؟ لن يستغرق ذلك سوى بضع دقائق",
+    reminder_turn_off_hint="إذا كانت التذكيرات تزعجك، يمكنك إيقافها: /reminders",
+    btn_continue="متابعة",
+    btn_start="بدء",
+    btn_start_now="بدء الآن",
+    btn_snooze="ذكّرني لاحقًا",
+    reminder_snoozed="⏰ حسنًا، سأذكّرك بعد ساعة",
+    reminder_snooze_not_started="👍 لقد تمرنت اليوم بالفعل",
+    progress_title="📊 تقدمك",
+    progress_today="📝 إجابات اليوم: {answered_count} (منها {correct_today} صحيحة)",
+    progress_levels_title="درجاتك في المواضيع (من 100)",
+    progress_other_topics="مواضيع أخرى",
+    progress_not_started="لم تتمرن على هذا الموضوع بعد",
+    progress_few_answers="الإجابات غير كافية للتقييم",
+    nothing_due_text="🎉 هذا كل شيء لليوم! نلتقي غدًا.",
+    daily_limit_text="🎉 هذا كل شيء لليوم!",
+    unexpected_message=(
+        "لا أرد على الرسائل، فأنا أقدم التمارين وأتحقق من الإجابات فحسب. "
+        "اضغط على الزر للمتابعة."
+    ),
+    streak_text="🔥 السلسلة: {days}",
+    practice_streak_text="✍️ سلسلة الممارسة: {days}",
+    lesson_summary="📝 الإجابات الصحيحة: {score}",
+    lesson_recall_limit_text="⏳ ستتاح الممارسة مجددًا بعد {wait}",
+    btn_next_lesson="الدرس التالي",
+    btn_practice="ممارسة",
+    btn_next_sentence="التمرين التالي",
+    grammar_class_hint="مثل {word}",
+    language_prompt="🌐 بأي لغة تريد أن تكون الواجهة؟",
+    language_set="🌐 لغة الواجهة: العربية",
+    language_offer="🌐 يمكنك أيضًا استخدام الواجهة بالعربية",
+    btn_language_offer="التبديل إلى العربية",
+    lesson_recall_summary="🏁 الإجابات الصحيحة: {score}",
+    lesson_recall_sentence="{position}/{size} ✍️ ترجم:\n{text}",
+    btn_lesson_recall_skip="تخطي",
+    lesson_recall_reference="إحدى الترجمات الممكنة:\n{reference}",
+    lesson_recall_correction="ترجمتك بعد التصحيح:\n{correction}",
+    lesson_recall_wait="⏳ لحظة، ما زلت أفكر…",
+    lesson_recall_generation_failed="⚠️ تعذر تجهيز الجمل للترجمة.",
+    lesson_recall_check_failed="⚠️ تعذر التحقق من الترجمة.",
+    # Without a noun after {limit}, which would change its form
+    lesson_recall_too_long="⚠️ الترجمة طويلة جدًا: الحد الأقصى لعدد الأحرف هو {limit}.",
+    btn_lesson_recall_resend="إعادة التحقق",
+)
+
+LOCALES: Final[dict[Language, Locale]] = {"ru": RU, "en": EN, "tr": TR, "ar": AR}
 # Each in its own language, for the /language menu
 LANGUAGE_NAMES: Final[dict[Language, str]] = {
     "ru": "Русский",
     "en": "English",
     "tr": "Türkçe",
+    "ar": "العربية",
 }
 
 
@@ -523,7 +668,7 @@ def format_streak_lines(
         math.ceil((streak.breaks_at - datetime.now(UTC)).total_seconds() / 3600), 1
     )
     days = format_count(streak.days, "days", language)
-    lines = [line.format(days=days, hours=hours)]
+    lines = [line.format(days=days, hours=format_duration(hours, "hours", language))]
     if (
         practice_line := format_practice_streak_line(streak.practice_days, language)
     ) is not None:

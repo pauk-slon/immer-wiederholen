@@ -450,6 +450,14 @@ function escapeHtml(value) {
 // false shows the text in parentheses like the rest of the question
 const EMPHASIZE_TASK_MATERIAL = true;
 
+// Keeps the punctuation of a German answer with it inside a right-to-left
+// sentence.
+function isolate(text) {
+  return `\u2068${text}\u2069`;
+}
+
+const RIGHT_TO_LEFT_LANGUAGES = new Set(["ar"]);
+
 function questionHtml(question) {
   const text = escapeHtml(question);
   if (!EMPHASIZE_TASK_MATERIAL) return text;
@@ -519,6 +527,20 @@ const STRINGS = {
     recallCorrect: "Doğru!",
     recallWrong: (answer) => `Yanlış. Doğru cevap: ${answer}`,
     recallInstruction: "Cümlenin tamamını yazın",
+  },
+  ar: {
+    nothingAvailable: "🎉 هذا كل شيء لليوم! نلتقي غدًا.",
+    somethingWrong: "حدث خطأ ما",
+    tryAgain: "إعادة المحاولة",
+    next: "التالي",
+    correct: "صحيح!",
+    wrong: (answer) => `خطأ. الإجابة الصحيحة: ${answer}`,
+    recallDrill: "تدريب إضافي",
+    recallRetry: "إعادة المحاولة",
+    recallSkip: "تخطي",
+    recallCorrect: "صحيح!",
+    recallWrong: (answer) => `خطأ. الإجابة الصحيحة: ${answer}`,
+    recallInstruction: "اكتب الجملة كاملة",
   },
 };
 
@@ -644,6 +666,10 @@ class GermanExerciseWidget extends HTMLElement {
 
   get _telegramBotUsername() {
     return this.getAttribute("telegram-bot") || "";
+  }
+
+  get _direction() {
+    return RIGHT_TO_LEFT_LANGUAGES.has(this._language) ? "rtl" : "ltr";
   }
 
   // Falls back to ru, not en, for an unrecognized lang attribute — matches
@@ -814,10 +840,10 @@ class GermanExerciseWidget extends HTMLElement {
     }
     const answerArea = exercise.choices
       ? `<div class="choices">${exercise.choices
-          .map((choice) => `<button data-choice>${escapeHtml(choice)}</button>`)
+          .map((choice) => `<button data-choice dir="ltr">${escapeHtml(choice)}</button>`)
           .join("")}</div>`
       : `<form data-answer-form>` +
-        `<input type="text" autocomplete="off" />` +
+        `<input type="text" autocomplete="off" dir="ltr" />` +
         `<button type="submit">✓</button></form>`;
     this._render(
       // instruction, then .centered-pair (question + description
@@ -830,7 +856,7 @@ class GermanExerciseWidget extends HTMLElement {
       // voice, not a footnote adrift at the bottom of the card. See
       // .centered-pair's own comment for the reasoning.
       `<div class="card"><div class="body">${instruction}` +
-        `<div class="centered-pair"><p class="question">❓ ${questionHtml(exercise.question)}</p>` +
+        `<div class="centered-pair"><p class="question" dir="ltr">❓ ${questionHtml(exercise.question)}</p>` +
         `${description}</div></div>` +
         `<div class="toolbar">${answerArea}</div></div>`
     );
@@ -899,8 +925,8 @@ class GermanExerciseWidget extends HTMLElement {
       .join("");
     this._render(
       `<div class="card"><div class="body">${instruction}` +
-        `<p class="question">❓ ${questionHtml(exercise.question)}</p>${description}` +
-        `<div class="word-order">` +
+        `<p class="question" dir="ltr">❓ ${questionHtml(exercise.question)}</p>${description}` +
+        `<div class="word-order" dir="ltr">` +
         `<div class="word-order-assembled" data-assembled></div>` +
         `<div class="word-order-bank" data-bank>${tilesHtml}</div>` +
         `</div></div><div class="toolbar"></div></div>`
@@ -931,7 +957,7 @@ class GermanExerciseWidget extends HTMLElement {
   _renderResult(result) {
     const label = result.correct
       ? `<p class="correct">✅ ${escapeHtml(this._strings.correct)}</p>`
-      : `<p class="wrong">❌ ${escapeHtml(this._strings.wrong(result.answer))}</p>`;
+      : `<p class="wrong">❌ ${escapeHtml(this._strings.wrong(isolate(result.answer)))}</p>`;
     this._render(
       // label + explanation share one .centered-pair, the same treatment
       // question + description get on the question card: the verdict
@@ -1047,9 +1073,9 @@ class GermanExerciseWidget extends HTMLElement {
       this._addCard(
         `<div class="card"><div class="body">` +
           `<p class="instruction">ℹ️ ${escapeHtml(this._strings.recallInstruction)}</p>` +
-          `<div class="centered-pair"><p class="question">❓ ${questionHtml(recall.question)}</p>${hint}</div>` +
+          `<div class="centered-pair"><p class="question" dir="ltr">❓ ${questionHtml(recall.question)}</p>${hint}</div>` +
           `</div><div class="toolbar">` +
-          `<form data-recall-form><input type="text" autocomplete="off" />` +
+          `<form data-recall-form><input type="text" autocomplete="off" dir="ltr" />` +
           `<button type="submit">✓</button></form>` +
           (skippable
             ? `<button type="button" data-recall-skip>${escapeHtml(this._strings.recallSkip)}</button>`
@@ -1104,7 +1130,7 @@ class GermanExerciseWidget extends HTMLElement {
       // justify-content don't care how many children there are).
       const label = result.correct
         ? `<p class="correct">✅ ${escapeHtml(this._strings.recallCorrect)}</p>`
-        : `<p class="wrong">❌ ${escapeHtml(this._strings.recallWrong(result.answer))}</p>`;
+        : `<p class="wrong">❌ ${escapeHtml(this._strings.recallWrong(isolate(result.answer)))}</p>`;
       this._addCard(
         `<div class="card"><div class="body">` +
           `<div class="centered-pair">${label}</div></div>` +
@@ -1224,6 +1250,7 @@ class GermanExerciseWidget extends HTMLElement {
     if (previousToolbar) previousToolbar.innerHTML = "";
     track.insertAdjacentHTML("beforeend", html);
     const newCard = track.lastElementChild;
+    newCard.dir = this._direction;
     track.scrollTo({ left: newCard.offsetLeft, behavior: "smooth" });
     this._updateDeckNav();
   }
@@ -1306,10 +1333,11 @@ class GermanExerciseWidget extends HTMLElement {
       .querySelector("[data-login-container]")
       .insertAdjacentHTML(
         "afterend",
-        `<div class="deck"><div class="track">${cardHtml}</div>` +
+        `<div class="deck" dir="ltr"><div class="track">${cardHtml}</div>` +
           `<button class="deck-nav prev" data-deck-prev hidden aria-label="Previous">‹</button>` +
           `<button class="deck-nav next" data-deck-next hidden aria-label="Next">›</button></div>`
       );
+    this._shadow.querySelector(".track").firstElementChild.dir = this._direction;
     this._wireDeckNav();
   }
 
