@@ -83,7 +83,7 @@ async def test_choosing_an_interval_saves_it_and_confirms(
     assert (await state.get_data())["remind_after_hours"] == 8
     edits = [r for r in requests if isinstance(r, EditMessageText)]
     assert len(edits) == 1
-    assert edits[0].text == RU.reminders_set.format(hours=8)
+    assert edits[0].text == RU.reminders_set.format(hours="8 ч")
     [[button]] = edits[0].reply_markup.inline_keyboard
     assert (button.text, button.callback_data) == (RU.btn_continue, NEXT_EXERCISE)
 

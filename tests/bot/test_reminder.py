@@ -624,7 +624,7 @@ async def test_tick_reminds_when_the_streak_ends(
     )
 
     streak_line = RU.reminder_streak_text.format(
-        days=format_count(3, "days", "ru"), hours=11
+        days=format_count(3, "days", "ru"), hours="11 ч"
     )
     assert sent.text == f"{RU.reminder_text}\n\n{streak_line}"
 
@@ -662,7 +662,7 @@ async def test_tick_mentions_the_streak_with_practice(
     )
 
     streak_line = RU.reminder_streak_text.format(
-        days=format_count(3, "days", "ru"), hours=11
+        days=format_count(3, "days", "ru"), hours="11 ч"
     )
     practice_line = RU.practice_streak_text.format(days=format_count(2, "days", "ru"))
     assert sent.text == f"{RU.reminder_text}\n\n{streak_line}\n{practice_line}"
@@ -703,7 +703,7 @@ async def test_tick_reminds_again_when_the_streak_has_12_hours_left(
     )
 
     streak_line = RU.reminder_streak_text.format(
-        days=format_count(3, "days", "ru"), hours=12
+        days=format_count(3, "days", "ru"), hours="12 ч"
     )
     assert sent.text == f"{RU.reminder_text}\n\n{streak_line}"
 

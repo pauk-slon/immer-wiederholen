@@ -4,12 +4,12 @@ from typing import Literal
 import pytest
 
 from wiederholen.bot.l10n import (
-    _WAIT_UNITS,
     LANGUAGE_NAMES,
     LOCALES,
     RU,
     append_streak_line,
     format_count,
+    format_duration,
     format_score,
     format_wait,
     get_language,
@@ -208,7 +208,7 @@ def test_append_streak_line_rounds_the_hours_up_to_at_least_one(
     text = append_streak_line("text", streak, "ru", RU.reminder_streak_text)
 
     assert text == "text\n\n" + RU.reminder_streak_text.format(
-        days="3 дня", hours=hours
+        days="3 дня", hours=f"{hours} ч"
     )
 
 
@@ -227,8 +227,12 @@ def test_append_streak_line_rounds_the_hours_up_to_at_least_one(
         (23 * 3600, "en", "23 h"),
         (40 * 60, "tr", "40 dk"),
         (23 * 3600, "tr", "23 saat"),
-        (40 * 60, "ar", "40 د"),
-        (23 * 3600, "ar", "23 س"),
+        (10, "ar", "دقيقة"),
+        (2 * 60, "ar", "دقيقتين"),
+        (40 * 60, "ar", "40 دقيقة"),
+        (103 * 60, "ar", "103 دقائق"),
+        (2 * 3600 + 1, "ar", "3 ساعات"),
+        (23 * 3600, "ar", "23 ساعة"),
     ],
 )
 def test_format_wait_rounds_up(
@@ -237,8 +241,26 @@ def test_format_wait_rounds_up(
     assert format_wait(seconds, language) == expected
 
 
-def test_every_language_has_a_locale_a_name_and_units_of_wait() -> None:
-    assert set(LOCALES) == set(LANGUAGE_NAMES) == set(_WAIT_UNITS) == LANGUAGES
+def test_every_language_has_a_locale_and_a_name() -> None:
+    assert set(LOCALES) == set(LANGUAGE_NAMES) == LANGUAGES
+
+
+@pytest.mark.parametrize("language", sorted(LANGUAGES))
+@pytest.mark.parametrize("unit", ["minutes", "hours"])
+def test_format_duration_knows_every_language(
+    language: Language, unit: Literal["minutes", "hours"]
+) -> None:
+    assert "5" in format_duration(5, unit, language)
+
+
+def test_format_duration_ar_in_the_reminder_options() -> None:
+    assert [format_duration(n, "hours", "ar") for n in (1, 2, 4, 12, 24)] == [
+        "ساعة",
+        "ساعتين",
+        "4 ساعات",
+        "12 ساعة",
+        "24 ساعة",
+    ]
 
 
 @pytest.mark.parametrize(

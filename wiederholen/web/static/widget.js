@@ -535,7 +535,7 @@ const STRINGS = {
     next: "التالي",
     correct: "صحيح!",
     wrong: (answer) => `خطأ. الإجابة الصحيحة: ${answer}`,
-    recallDrill: "ترسيخ",
+    recallDrill: "تدريب إضافي",
     recallRetry: "إعادة المحاولة",
     recallSkip: "تخطي",
     recallCorrect: "صحيح!",
