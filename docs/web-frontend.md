@@ -101,7 +101,7 @@ The topics are part of the key, because all pages on the domain share the cookie
 | Attribute | Meaning |
 |---|---|
 | `topics` | comma-separated topics to practice. Empty or missing means all topics |
-| `lang` | `ru` (the default), `en` or `tr`, for both the exercise and the widget's own texts. It must be a language of the course (see [Course format](course-format.md#courseyaml)), so a widget for a course without `ru` needs it |
+| `lang` | `ru` (the default), `en`, `tr` or `ar`, for both the exercise and the widget's own texts. It must be a language of the course (see [Course format](course-format.md#courseyaml)), so a widget for a course without `ru` needs it |
 | `api-base` | the location of the API. The default is the origin that `widget.js` was loaded from |
 | `recall` | enables recalls (off by default) |
 | `login`, `telegram-bot` | show the Telegram login button for that bot (see [The button](#the-button)) |

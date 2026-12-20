@@ -15,6 +15,10 @@ _WAIT_UNITS: Final[dict[Language, tuple[str, str]]] = {
     "ru": ("мин", "ч"),
     "en": ("min", "h"),
     "tr": ("dk", "saat"),
+    # Abbreviations, as in Arabic apps: after a number, the full noun would
+    # change its form (3 ساعات, 12 ساعة), and {hours} in the texts is a bare
+    # number
+    "ar": ("د", "س"),
 }
 _RU_UNIT_FORMS: Final[dict[_Unit, tuple[str, str, str]]] = {
     "exercises": ("задание", "задания", "заданий"),
@@ -32,6 +36,13 @@ _TR_UNITS: Final[dict[_Unit, str]] = {
     "words": "kelime",
     "days": "gün",
 }
+# One of five forms, by the rule of _ar_plural(). For 1 and 2 an Arabic noun
+# goes without the number ("يومان", two days)
+_AR_UNIT_FORMS: Final[dict[_Unit, tuple[str, str, str, str, str]]] = {
+    "exercises": ("تمرين واحد", "تمرينان", "{n} تمارين", "{n} تمرينًا", "{n} تمرين"),
+    "words": ("كلمة واحدة", "كلمتان", "{n} كلمات", "{n} كلمة", "{n} كلمة"),
+    "days": ("يوم واحد", "يومان", "{n} أيام", "{n} يومًا", "{n} يوم"),
+}
 
 
 def _ru_plural(n: int, one: str, few: str, many: str) -> str:
@@ -46,6 +57,25 @@ def _ru_plural(n: int, one: str, few: str, many: str) -> str:
     return many
 
 
+def _ar_plural(n: int, forms: tuple[str, str, str, str, str]) -> str:
+    # The CLDR rule: 1, 2, 3–10 (plural), 11–99 (singular in the accusative),
+    # the rest (singular in the genitive). With the last two digits, so 103
+    # takes the form of 3. 0 takes the last form ("0 تمرين")
+    one, two, few, many, other = forms
+    n_100 = n % 100
+    if n == 1:
+        form = one
+    elif n == 2:
+        form = two
+    elif 3 <= n_100 <= 10:
+        form = few
+    elif 11 <= n_100 <= 99:
+        form = many
+    else:
+        form = other
+    return form.format(n=n)
+
+
 def format_count(n: int, unit: _Unit, language: Language) -> str:
     match language:
         case "ru":
@@ -56,6 +86,9 @@ def format_count(n: int, unit: _Unit, language: Language) -> str:
             word = singular if n == 1 else plural
         case "tr":
             word = _TR_UNITS[unit]
+        case "ar":
+            # The form has the number in it, or none for 1 and 2
+            return _ar_plural(n, _AR_UNIT_FORMS[unit])
         case _:
             assert_never(language)
     return f"{n} {word}"
@@ -73,6 +106,10 @@ def format_score(correct: int, size: int, language: Language) -> str:
         case "tr":
             # "5 alıştırmanın 3'ü" would need suffixes that depend on the number
             return f"{correct}/{size}"
+        case "ar":
+            # Without a noun, which would change its form after each number.
+            # The texts name the answers before it ("الإجابات الصحيحة: 3 من 5")
+            return f"{correct} من {size}"
         case _:
             assert_never(language)
 
@@ -214,11 +251,18 @@ class Locale:
 # imperative ("Tekrar dene"), as usual in a Turkish interface. "Türkçe
 # çalışmak" reads as learning Turkish, so the language texts say "arayüz"
 #
+# The Arabic texts are in Modern Standard Arabic and address the learner in
+# the masculine singular, the usual generic form of an Arabic interface. A
+# button that names an action uses the verbal noun ("إعادة المحاولة"), as
+# Arabic interfaces do. The language texts say "الواجهة" (interface), for the
+# same reason as the Turkish ones. Numbers are Western digits, like the
+# numbers in the German exercises
+#
 # Words for what the code calls:
-# | code          | ru       | en       | tr        |
-# | exercise      | задание  | exercise | alıştırma |
-# | lesson        | урок     | lesson   | ders      |
-# | lesson recall | практика | practice | pratik    |
+# | code          | ru       | en       | tr        | ar      |
+# | exercise      | задание  | exercise | alıştırma | تمرين   |
+# | lesson        | урок     | lesson   | ders      | درس     |
+# | lesson recall | практика | practice | pratik    | ممارسة  |
 # A recall has no noun, only the verb on its button
 # A sentence of a lesson recall is an exercise too ("Следующее задание")
 RU: Final = Locale(
@@ -485,12 +529,102 @@ TR: Final = Locale(
     btn_lesson_recall_resend="Tekrar kontrol et",
 )
 
-LOCALES: Final[dict[Language, Locale]] = {"ru": RU, "en": EN, "tr": TR}
+AR: Final = Locale(
+    start="مرحبًا! سأعطيك تمارين قصيرة، وسأعيدها عليك حتى تحفظها.",
+    correct_mark="✅",
+    wrong_mark="❌",
+    correct="صحيح!",
+    wrong="الإجابة الصحيحة: {answer}",
+    wrong_order="الترتيب الصحيح:",
+    recall_prompt="✍️ اكتب الجملة كاملة:\n{recall}",
+    recall_wrong="الإجابة الصحيحة:\n{answer}",
+    wrong_extra_letters="{mistake} → {answer}",
+    cmd_start="البدء",
+    cmd_wiederholen="التمرين التالي",
+    btn_recall="تثبيت",
+    btn_recall_retry="إعادة المحاولة",
+    btn_recall_skip="تخطي",
+    btn_study_more="درس آخر",
+    cmd_language="تغيير اللغة",
+    cmd_progress="التقدم",
+    cmd_reset="إعادة تعيين التقدم",
+    cmd_topics="اختيار المواضيع",
+    topics_prompt="اختر مواضيع التمارين.",
+    topics_unavailable="اختيار المواضيع غير متاح بعد",
+    btn_topics_done="تم",
+    btn_topics_all="كل المواضيع",
+    topics_keep_one="يجب أن يبقى موضوع واحد على الأقل",
+    topics_selected="✅ المواضيع: {topics}",
+    topics_all_selected="✅ ستكون التمارين من كل المواضيع",
+    topics_change_hint="لاختيار مواضيع أخرى: /topics",
+    cmd_lesson="حجم الدرس",
+    lesson_size_prompt="كم تمرينًا تريد في الدرس الواحد؟",
+    lesson_size_set="✅ سيضم كل درس {count}، بدءًا من الدرس التالي",
+    cmd_reminders="التذكيرات",
+    reminders_prompt="متى أذكّرك بالتمرن بعد آخر جلسة؟",
+    btn_remind_after="{hours} س",
+    btn_reminders_off="بدون تذكيرات",
+    reminders_set="🔔 سأذكّرك بعد {hours} س من آخر جلسة",
+    reminders_off="🔕 التذكيرات متوقفة",
+    reset_confirm_prompt="هل تريد إعادة تعيين تقدمك في كل الكلمات؟ ستبقى السلسلة والإعدادات كما هي. لا يمكن التراجع عن هذا الإجراء.",
+    reset_confirm_button="نعم، إعادة التعيين",
+    reset_cancel_button="إلغاء",
+    reset_done="✅ تمت إعادة تعيين التقدم",
+    reset_cancelled="تم الإلغاء",
+    reminder_text="👋 هل نتمرن قليلًا؟ لن يستغرق ذلك سوى بضع دقائق",
+    reminder_streak_text="🔥 السلسلة: {days}. ستنقطع بعد {hours} س",
+    reminder_comeback_text="👋 لم نرك منذ مدة! هل نتمرن قليلًا؟ لن يستغرق ذلك سوى بضع دقائق",
+    reminder_turn_off_hint="إذا كانت التذكيرات تزعجك، يمكنك إيقافها: /reminders",
+    btn_continue="متابعة",
+    btn_start="البدء",
+    btn_start_now="البدء الآن",
+    btn_snooze="ذكّرني لاحقًا",
+    reminder_snoozed="⏰ حسنًا، سأذكّرك بعد ساعة",
+    reminder_snooze_not_started="👍 لقد تمرنت اليوم بالفعل",
+    progress_title="📊 تقدمك",
+    progress_today="📝 إجابات اليوم: {answered_count} (الصحيحة: {correct_today})",
+    progress_levels_title="تقييم المواضيع (من 100)",
+    progress_other_topics="مواضيع أخرى",
+    progress_not_started="لا تمارين في هذا الموضوع بعد",
+    progress_few_answers="الإجابات أقل من أن تُقيَّم",
+    nothing_due_text="🎉 هذا كل شيء لليوم! نلتقي غدًا.",
+    daily_limit_text="🎉 هذا كل شيء لليوم!",
+    unexpected_message=(
+        "لا أرد على الرسائل، أنا أعطي التمارين وأتحقق من الإجابات فقط. "
+        "اضغط الزر للمتابعة."
+    ),
+    streak_text="🔥 السلسلة: {days}",
+    practice_streak_text="✍️ السلسلة مع الممارسة: {days}",
+    lesson_summary="📝 الإجابات الصحيحة: {score}",
+    lesson_recall_limit_text="⏳ ستتاح الممارسة مجددًا بعد {wait}",
+    btn_next_lesson="الدرس التالي",
+    btn_practice="الممارسة",
+    btn_next_sentence="التمرين التالي",
+    grammar_class_hint="مثل {word}",
+    language_prompt="🌐 بأي لغة تريد أن تكون الواجهة؟",
+    language_set="🌐 لغة الواجهة: العربية",
+    language_offer="🌐 يمكنك أيضًا استخدام الواجهة بالعربية",
+    btn_language_offer="التبديل إلى العربية",
+    lesson_recall_summary="🏁 الإجابات الصحيحة: {score}",
+    lesson_recall_sentence="{position}/{size} ✍️ ترجم:\n{text}",
+    btn_lesson_recall_skip="تخطي",
+    lesson_recall_reference="ترجمة ممكنة:\n{reference}",
+    lesson_recall_correction="ترجمتك بعد التصحيح:\n{correction}",
+    lesson_recall_wait="⏳ لحظة، ما زلت أفكر…",
+    lesson_recall_generation_failed="⚠️ تعذّر تجهيز الجمل للترجمة.",
+    lesson_recall_check_failed="⚠️ تعذّر التحقق من الترجمة.",
+    # Without a noun after {limit}, which would change its form
+    lesson_recall_too_long="⚠️ الترجمة طويلة جدًا: الحد الأقصى لعدد الأحرف هو {limit}.",
+    btn_lesson_recall_resend="إعادة التحقق",
+)
+
+LOCALES: Final[dict[Language, Locale]] = {"ru": RU, "en": EN, "tr": TR, "ar": AR}
 # Each in its own language, for the /language menu
 LANGUAGE_NAMES: Final[dict[Language, str]] = {
     "ru": "Русский",
     "en": "English",
     "tr": "Türkçe",
+    "ar": "العربية",
 }
 
 

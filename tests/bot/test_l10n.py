@@ -124,6 +124,32 @@ def test_format_score_tr() -> None:
     assert format_score(3, 5, "tr") == "3/5"
 
 
+@pytest.mark.parametrize(
+    ("n", "unit", "expected"),
+    [
+        (0, "exercises", "0 تمرين"),
+        (1, "days", "يوم واحد"),
+        (2, "days", "يومان"),
+        (3, "exercises", "3 تمارين"),
+        (10, "words", "10 كلمات"),
+        (11, "days", "11 يومًا"),
+        (99, "exercises", "99 تمرينًا"),
+        (100, "days", "100 يوم"),
+        (102, "days", "102 يوم"),
+        (103, "days", "103 أيام"),
+        (111, "exercises", "111 تمرينًا"),
+    ],
+)
+def test_format_count_ar_takes_the_form_of_the_number(
+    n: int, unit: Literal["exercises", "words", "days"], expected: str
+) -> None:
+    assert format_count(n, unit, "ar") == expected
+
+
+def test_format_score_ar() -> None:
+    assert format_score(3, 5, "ar") == "3 من 5"
+
+
 @pytest.mark.parametrize("language", sorted(LOCALES))
 def test_the_summaries_of_a_lesson_and_a_lesson_recall_differ(
     language: Language,
@@ -201,6 +227,8 @@ def test_append_streak_line_rounds_the_hours_up_to_at_least_one(
         (23 * 3600, "en", "23 h"),
         (40 * 60, "tr", "40 dk"),
         (23 * 3600, "tr", "23 saat"),
+        (40 * 60, "ar", "40 د"),
+        (23 * 3600, "ar", "23 س"),
     ],
 )
 def test_format_wait_rounds_up(

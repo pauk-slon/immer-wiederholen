@@ -23,6 +23,7 @@ _LANGUAGE_NAMES: Final[dict[Language, str]] = {
     "ru": "Russian",
     "en": "English",
     "tr": "Turkish",
+    "ar": "Arabic",
 }
 
 _END_PUNCTUATION: Final = " .,!?;:…\"'«»„“”"

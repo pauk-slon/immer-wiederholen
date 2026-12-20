@@ -520,6 +520,20 @@ const STRINGS = {
     recallWrong: (answer) => `Yanlış. Doğru cevap: ${answer}`,
     recallInstruction: "Cümlenin tamamını yazın",
   },
+  ar: {
+    nothingAvailable: "🎉 هذا كل شيء لليوم! نلتقي غدًا.",
+    somethingWrong: "حدث خطأ ما",
+    tryAgain: "المحاولة مجددًا",
+    next: "التالي",
+    correct: "صحيح!",
+    wrong: (answer) => `خطأ. الإجابة الصحيحة: ${answer}`,
+    recallDrill: "تثبيت",
+    recallRetry: "إعادة المحاولة",
+    recallSkip: "تخطي",
+    recallCorrect: "صحيح!",
+    recallWrong: (answer) => `خطأ. الإجابة الصحيحة: ${answer}`,
+    recallInstruction: "اكتب الجملة كاملة",
+  },
 };
 
 class GermanExerciseWidget extends HTMLElement {
