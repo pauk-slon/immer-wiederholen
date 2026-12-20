@@ -97,7 +97,7 @@ def _level(results_by_level: dict[tuple[str, ...], list[bool]]) -> float | None:
             levels[f"{name}_{i}"] = list(level)
             entry_by_word[f"{name}_{i}"] = {
                 **_entry(4 if is_correct else 0),
-                "recent_answers": _history((1, is_correct)),
+                "recent_answers": _history((5, is_correct), (1, is_correct)),
             }
     return _group_level(entry_by_word, levels)
 
@@ -317,7 +317,7 @@ def test_without_a_history_an_interval_below_2_tells_nothing() -> None:
     assert _level_of_one_pair(_entry(1)) is None
 
 
-_CONFIRMED = {**_entry(4), "recent_answers": _history((1, True))}
+_CONFIRMED = {**_entry(4), "recent_answers": _history((5, True), (1, True))}
 _GUESSED = {**_entry(0), "recent_answers": _history((0, True))}
 _WRONG = {**_entry(0), "recent_answers": _history((1, False))}
 
@@ -408,3 +408,27 @@ def test_a_right_retry_doesnt_help_to_confirm_a_pair() -> None:
 
     assert without is not None and with_retried is not None
     assert with_retried - without < 0.1
+
+
+def test_a_drill_doesnt_take_the_confirmation_away() -> None:
+    # A drill halved the interval from 4 to 2, and the history still has 2
+    # right days
+    drilled = {**_entry(2), "recent_answers": _history((5, True), (1, True))}
+    a1_pairs = {f"a1_{i}": _CONFIRMED for i in range(10)}
+    levels = {word: ["A1"] for word in a1_pairs} | {"fahren": ["B2"]}
+
+    confirmed = _group_level(a1_pairs | {"fahren": _CONFIRMED}, levels)
+    after_drill = _group_level(a1_pairs | {"fahren": drilled}, levels)
+
+    assert after_drill == confirmed
+
+
+def test_without_a_history_an_interval_of_4_confirms_a_pair() -> None:
+    a1_pairs = {f"a1_{i}": _CONFIRMED for i in range(10)}
+    levels = {word: ["A1"] for word in a1_pairs} | {"fahren": ["B2"]}
+
+    without = _group_level(a1_pairs, levels)
+    with_old_pair = _group_level(a1_pairs | {"fahren": _entry(4)}, levels)
+
+    assert without is not None and with_old_pair is not None
+    assert with_old_pair > without + 0.1

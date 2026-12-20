@@ -1,7 +1,7 @@
 import random
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from enum import StrEnum
 from functools import cached_property
 from typing import Final, Literal
@@ -140,8 +140,10 @@ class Tutor:
     # Pairs right on 2 days or more at a level or above that let the
     # estimate reach it
     LEVEL_RANGE_MIN_CONFIRMED_PAIRS: Final = 2
-    # Only 4 or more means 2 right days besides a retry after a mistake
+    # Without a history, only 4 or more means 2 right days besides a retry
+    # after a mistake
     CONFIRMED_PAIR_MIN_INTERVAL: Final = 4
+    CONFIRMED_PAIR_MIN_RIGHT_DAYS: Final = 2
     LINKED_PAIR_DUE_AFTER_DAYS: Final = 1
     REMIND_AFTER: Final = timedelta(hours=24)
     NEW_WORDS_PER_DAY: Final = 7
@@ -560,7 +562,13 @@ class Tutor:
         return min(difficulties)
 
     def _is_pair_confirmed(self, word: str, topic: str) -> bool:
-        # A right first answer can be a guess
+        # A right first answer can be a guess. A drill halves the interval, so
+        # the interval tells only for a pair without a history
+        if recent_answers := self._student_record.get_recent_answers(word, topic):
+            first_answers: dict[date, bool] = {}
+            for answer in recent_answers:
+                first_answers.setdefault(answer.day, answer.is_correct)
+            return sum(first_answers.values()) >= self.CONFIRMED_PAIR_MIN_RIGHT_DAYS
         repetition_interval = self._student_record.get_repetition_interval(word, topic)
         return (
             repetition_interval is not None
