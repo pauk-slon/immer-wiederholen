@@ -1,9 +1,8 @@
-import math
 import random
 from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from functools import cached_property
 from typing import Final, Literal
@@ -138,10 +137,8 @@ def _get_recall_mode(last_exercise: LastExercise) -> RecallMode:
 
 class Tutor:
     MAX_REPETITION_INTERVAL_DAYS: Final = 60
-    GROUP_LEVEL_MIN_RESULTS: Final = 30
-    GROUP_LEVEL_MIN_RESULTS_PER_PAIR: Final = 3
-    # A level widens the range of the estimate only with this many results
-    LEVEL_RANGE_MIN_RESULTS: Final = 5
+    # Also how many results at a level or above let the estimate reach it
+    GROUP_LEVEL_MIN_PAIRS: Final = 5
     LINKED_PAIR_DUE_AFTER_DAYS: Final = 1
     REMIND_AFTER: Final = timedelta(hours=24)
     NEW_WORDS_PER_DAY: Final = 7
@@ -520,23 +517,21 @@ class Tutor:
                 if (level_key := self._course.pair_levels.get((word, topic))) is None:
                     continue
                 difficulties.append(level_key)
-                results.extend(
-                    (level_key, is_correct)
-                    for is_correct in self._get_day_results(word, topic)
-                )
+                if (is_known := self._is_pair_known(word, topic)) is not None:
+                    results.append((level_key, is_known))
         if not difficulties:
             return None
-        min_results = min(
-            self.GROUP_LEVEL_MIN_RESULTS,
-            self.GROUP_LEVEL_MIN_RESULTS_PER_PAIR * len(difficulties),
-        )
-        if len(results) < min_results:
+        # A small group needs half of its pairs, or it would never have a level
+        min_pairs = min(self.GROUP_LEVEL_MIN_PAIRS, max(len(difficulties) // 2, 1))
+        if len(results) < min_pairs:
             return GroupLevel(group_id=group_id, is_started=is_started, level=None)
         # A level spans half a level on each side of its key, so a group of
         # one level still has a range
         lowest, highest = min(difficulties) - 0.5, max(difficulties) + 0.5
         ability = estimate_ability(
-            results, lowest, self._get_highest_known_difficulty(results) + 0.5
+            results,
+            lowest,
+            self._get_highest_known_difficulty(results, difficulties) + 0.5,
         )
         return GroupLevel(
             group_id=group_id,
@@ -544,47 +539,42 @@ class Tutor:
             level=(ability - lowest) / (highest - lowest),
         )
 
-    def _get_highest_known_difficulty(self, results: list[tuple[float, bool]]) -> float:
+    def _get_highest_known_difficulty(
+        self, results: list[tuple[float, bool]], difficulties: list[float]
+    ) -> float:
         # A result also counts for every easier difficulty, so one more result
-        # never lowers this
+        # never lowers this. A level with fewer pairs at it or above needs them
+        # all, or a learner without mistakes could never reach it
         results_by_difficulty = Counter(difficulty for difficulty, _ in results)
         results_at_or_above = 0
         for difficulty in sorted(results_by_difficulty, reverse=True):
             results_at_or_above += results_by_difficulty[difficulty]
-            if results_at_or_above >= self.LEVEL_RANGE_MIN_RESULTS:
+            pairs_at_or_above = sum(d >= difficulty for d in difficulties)
+            if results_at_or_above >= min(
+                self.GROUP_LEVEL_MIN_PAIRS, pairs_at_or_above
+            ):
                 return difficulty
-        return min(results_by_difficulty)
+        return min(difficulties)
 
-    def _get_day_results(self, word: str, topic: str) -> list[bool]:
-        # Whether all answers of each day were right, the oldest day first. A
-        # right retry after a mistake comes from short-term memory, so it
-        # doesn't make up for the mistake
-        recent_answers = self._student_record.get_recent_answers(word, topic)
-        day_results: dict[date, bool] = {}
-        for answer in recent_answers:
-            day_results[answer.day] = (
-                day_results.get(answer.day, True) and answer.is_correct
+    def _is_pair_known(self, word: str, topic: str) -> bool | None:
+        # Not the last answer: a retry after a mistake comes from short-term
+        # memory
+        if recent_answers := self._student_record.get_recent_answers(word, topic):
+            last_day = recent_answers[-1].day
+            first = next(
+                i for i, answer in enumerate(recent_answers) if answer.day == last_day
             )
-        # A full history may have lost an answer of its oldest day
-        if len(recent_answers) == StudentRecord.RECENT_ANSWERS_KEPT:
-            day_results.pop(recent_answers[0].day)
-        # The first meeting with a pair isn't forgetting (ADR 0034)
-        if (
-            introduced_at := self._student_record.get_introduced_at(word, topic)
-        ) is not None:
-            day_results.pop(introduced_at, None)
-        results = list(day_results.values())
-        # Each doubling of the interval from 1 was a right answer on a later
-        # day, which a short history may not have
+            # The first answer of such a day may be out of the history, but so
+            # many answers in a day come only with mistakes
+            if first == 0 and len(recent_answers) == StudentRecord.RECENT_ANSWERS_KEPT:
+                return False
+            return recent_answers[first].is_correct
+        # Without a history, only an interval of 2 or more tells: it follows a
+        # day without mistakes. A first answer sets 0 even when it's right
         repetition_interval = self._student_record.get_repetition_interval(word, topic)
-        right_days_in_a_row = (
-            int(math.log2(repetition_interval)) if repetition_interval else 0
-        )
-        trailing_right_days = next(
-            (i for i, is_correct in enumerate(reversed(results)) if not is_correct),
-            len(results),
-        )
-        return [True] * max(right_days_in_a_row - trailing_right_days, 0) + results
+        if repetition_interval is not None and repetition_interval >= 2:
+            return True
+        return None
 
     def _calc_next_repetition_interval(
         self,
