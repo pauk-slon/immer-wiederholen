@@ -172,7 +172,6 @@ class Locale:
     progress_today: str
     progress_levels_title: str
     progress_other_topics: str
-    progress_level: str
     progress_not_started: str
     progress_few_answers: str
     nothing_due_text: str
@@ -276,9 +275,8 @@ RU: Final = Locale(
     reminder_snooze_not_started="👍 Вы уже занимались",
     progress_title="📊 Ваш прогресс",
     progress_today="📝 Сегодня ответов: {answered_count} (верно: {correct_today})",
-    progress_levels_title="Оценка по темам",
+    progress_levels_title="Оценка по темам (из 100)",
     progress_other_topics="Другие темы",
-    progress_level="{percent}\u00a0%",
     progress_not_started="заданий по теме ещё не было",
     progress_few_answers="мало ответов, чтобы оценить",
     nothing_due_text="🎉 На сегодня всё! Загляните завтра.",
@@ -365,9 +363,8 @@ EN: Final = Locale(
     reminder_snooze_not_started="👍 You've already practiced",
     progress_title="📊 Your progress",
     progress_today="📝 Answered today: {answered_count} (correct: {correct_today})",
-    progress_levels_title="Topic scores",
+    progress_levels_title="Topic scores (out of 100)",
     progress_other_topics="Other topics",
-    progress_level="{percent}%",
     progress_not_started="no exercises in this topic yet",
     progress_few_answers="too few answers to assess",
     nothing_due_text="🎉 That's all for today! Come back tomorrow.",
@@ -454,9 +451,8 @@ TR: Final = Locale(
     reminder_snooze_not_started="👍 Zaten çalıştınız",
     progress_title="📊 İlerlemeniz",
     progress_today="📝 Bugünkü cevaplar: {answered_count} (doğru: {correct_today})",
-    progress_levels_title="Konu puanları",
+    progress_levels_title="Konu puanları (100 üzerinden)",
     progress_other_topics="Diğer konular",
-    progress_level="%{percent}",
     progress_not_started="bu konuda henüz alıştırma yok",
     progress_few_answers="henüz yeterli cevap yok",
     nothing_due_text="🎉 Bugünlük bu kadar! Yarın görüşmek üzere!",

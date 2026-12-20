@@ -38,8 +38,7 @@ def _format_group_level(
         return f"{title}: {NOT_STARTED}"
     if group_level.level is None:
         return f"{title}: {FEW_ANSWERS}"
-    percent = round(group_level.level * 100)
-    return f"{title}: {LOCALES[language].progress_level.format(percent=percent)}"
+    return f"{title}: {round(group_level.level * 100)}"
 
 
 @router.message(Command("progress"))

@@ -93,7 +93,7 @@ async def test_shows_the_level_of_each_started_group(
     assert requests[0].text == (
         f"{RU.progress_title}\n\n"
         f"{RU.progress_levels_title}\n"
-        f"Формы глаголов: {RU.progress_level.format(percent=33)}\n"
+        "Формы глаголов: 33\n"
         f"Существительные: {FEW_ANSWERS}\n"
         f"Предлоги: {NOT_STARTED}\n"
         f"<i>{NOT_STARTED} — {RU.progress_not_started}</i>\n"
