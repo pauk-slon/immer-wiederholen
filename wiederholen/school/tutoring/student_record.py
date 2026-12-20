@@ -248,12 +248,6 @@ class StudentRecord:
         schedule_entry = self._get_schedule_entry(word, topic)
         return schedule_entry is not None and "introduced_at" in schedule_entry
 
-    def get_introduced_at(self, word: str, topic: str) -> date | None:
-        schedule_entry = self._get_schedule_entry(word, topic)
-        if schedule_entry is None or "introduced_at" not in schedule_entry:
-            return None
-        return date.fromisoformat(schedule_entry["introduced_at"])
-
     def get_repetition_interval(self, word: str, topic: str) -> int | None:
         schedule_entry = self._get_schedule_entry(word, topic)
         return (

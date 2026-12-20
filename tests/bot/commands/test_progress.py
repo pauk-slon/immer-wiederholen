@@ -44,7 +44,7 @@ async def test_shows_the_level_of_each_started_group(
     student_id: StudentID,
 ) -> None:
     today = datetime.now(UTC).date()
-    verbs = [f"verb{i}" for i in range(Tutor.GROUP_LEVEL_MIN_RESULTS)]
+    verbs = [f"verb{i}" for i in range(2 * Tutor.GROUP_LEVEL_MIN_PAIRS)]
     course = Course(
         [
             *(
@@ -81,7 +81,8 @@ async def test_shows_the_level_of_each_started_group(
         {
             "word_schedule": {
                 **{word: {"partizip_ii": entry} for word in verbs},
-                "Haus": {"genus": entry},
+                # Without a history, an interval of 1 doesn't tell the state
+                "Haus": {"genus": {**entry, "recent_answers": []}},
             }
         },
     )

@@ -1,6 +1,4 @@
-import math
 import random
-from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
@@ -138,10 +136,11 @@ def _get_recall_mode(last_exercise: LastExercise) -> RecallMode:
 
 class Tutor:
     MAX_REPETITION_INTERVAL_DAYS: Final = 60
-    GROUP_LEVEL_MIN_RESULTS: Final = 30
-    GROUP_LEVEL_MIN_RESULTS_PER_PAIR: Final = 3
-    # A level widens the range of the estimate only with this many results
-    LEVEL_RANGE_MIN_RESULTS: Final = 5
+    GROUP_LEVEL_MIN_PAIRS: Final = 5
+    # Both mean 2 right days besides the first meeting and a retry after a
+    # mistake
+    CONFIRMED_PAIR_MIN_INTERVAL: Final = 4
+    CONFIRMED_PAIR_MIN_RIGHT_DAYS: Final = 3
     LINKED_PAIR_DUE_AFTER_DAYS: Final = 1
     REMIND_AFTER: Final = timedelta(hours=24)
     NEW_WORDS_PER_DAY: Final = 7
@@ -509,6 +508,7 @@ class Tutor:
     ) -> GroupLevel | None:
         difficulties: list[float] = []
         results: list[tuple[float, bool]] = []
+        confirmed: list[float] = []
         is_started = False
         for word, word_topics in self._exercises_by_word_topic.items():
             for topic in word_topics:
@@ -520,71 +520,65 @@ class Tutor:
                 if (level_key := self._course.pair_levels.get((word, topic))) is None:
                     continue
                 difficulties.append(level_key)
-                results.extend(
-                    (level_key, is_correct)
-                    for is_correct in self._get_day_results(word, topic)
-                )
+                if (is_known := self._is_pair_known(word, topic)) is not None:
+                    results.append((level_key, is_known))
+                if is_known and self._is_pair_confirmed(word, topic):
+                    confirmed.append(level_key)
         if not difficulties:
             return None
-        min_results = min(
-            self.GROUP_LEVEL_MIN_RESULTS,
-            self.GROUP_LEVEL_MIN_RESULTS_PER_PAIR * len(difficulties),
-        )
-        if len(results) < min_results:
+        # A small group needs half of its pairs, or it would never have a level
+        min_pairs = min(self.GROUP_LEVEL_MIN_PAIRS, max(len(difficulties) // 2, 1))
+        if len(results) < min_pairs:
             return GroupLevel(group_id=group_id, is_started=is_started, level=None)
         # A level spans half a level on each side of its key, so a group of
         # one level still has a range
         lowest, highest = min(difficulties) - 0.5, max(difficulties) + 0.5
-        ability = estimate_ability(
-            results, lowest, self._get_highest_known_difficulty(results) + 0.5
-        )
+        # Right answers on easy pairs say nothing about the hard ones
+        highest_confirmed = max(confirmed, default=min(difficulties))
+        ability = estimate_ability(results, lowest, highest_confirmed + 0.5)
         return GroupLevel(
             group_id=group_id,
             is_started=True,
             level=(ability - lowest) / (highest - lowest),
         )
 
-    def _get_highest_known_difficulty(self, results: list[tuple[float, bool]]) -> float:
-        # A result also counts for every easier difficulty, so one more result
-        # never lowers this
-        results_by_difficulty = Counter(difficulty for difficulty, _ in results)
-        results_at_or_above = 0
-        for difficulty in sorted(results_by_difficulty, reverse=True):
-            results_at_or_above += results_by_difficulty[difficulty]
-            if results_at_or_above >= self.LEVEL_RANGE_MIN_RESULTS:
-                return difficulty
-        return min(results_by_difficulty)
-
-    def _get_day_results(self, word: str, topic: str) -> list[bool]:
-        # Whether all answers of each day were right, the oldest day first. A
-        # right retry after a mistake comes from short-term memory, so it
-        # doesn't make up for the mistake
-        recent_answers = self._student_record.get_recent_answers(word, topic)
-        day_results: dict[date, bool] = {}
-        for answer in recent_answers:
-            day_results[answer.day] = (
-                day_results.get(answer.day, True) and answer.is_correct
-            )
-        # A full history may have lost an answer of its oldest day
-        if len(recent_answers) == StudentRecord.RECENT_ANSWERS_KEPT:
-            day_results.pop(recent_answers[0].day)
-        # The first meeting with a pair isn't forgetting (ADR 0034)
-        if (
-            introduced_at := self._student_record.get_introduced_at(word, topic)
-        ) is not None:
-            day_results.pop(introduced_at, None)
-        results = list(day_results.values())
-        # Each doubling of the interval from 1 was a right answer on a later
-        # day, which a short history may not have
+    def _is_pair_confirmed(self, word: str, topic: str) -> bool:
+        # A right first answer can be a guess. A drill halves the interval, so
+        # the history can confirm a pair that the interval doesn't
         repetition_interval = self._student_record.get_repetition_interval(word, topic)
-        right_days_in_a_row = (
-            int(math.log2(repetition_interval)) if repetition_interval else 0
-        )
-        trailing_right_days = next(
-            (i for i, is_correct in enumerate(reversed(results)) if not is_correct),
-            len(results),
-        )
-        return [True] * max(right_days_in_a_row - trailing_right_days, 0) + results
+        if (
+            repetition_interval is not None
+            and repetition_interval >= self.CONFIRMED_PAIR_MIN_INTERVAL
+        ):
+            return True
+        recent_answers = self._student_record.get_recent_answers(word, topic)
+        first_answers: dict[date, bool] = {}
+        for answer in recent_answers:
+            first_answers.setdefault(answer.day, answer.is_correct)
+        # A full history may have lost the first answer of its oldest day
+        if len(recent_answers) == StudentRecord.RECENT_ANSWERS_KEPT:
+            first_answers.pop(recent_answers[0].day)
+        return sum(first_answers.values()) >= self.CONFIRMED_PAIR_MIN_RIGHT_DAYS
+
+    def _is_pair_known(self, word: str, topic: str) -> bool | None:
+        if recent_answers := self._student_record.get_recent_answers(word, topic):
+            last_day = recent_answers[-1].day
+            # A right retry after a mistake comes from short-term memory, and a
+            # mistake after a right answer shows the pair isn't known yet
+            last_day_answers = [
+                answer.is_correct for answer in recent_answers if answer.day == last_day
+            ]
+            # The first answer of such a day may be out of the history, but so
+            # many answers in a day come only with mistakes
+            if len(last_day_answers) == StudentRecord.RECENT_ANSWERS_KEPT:
+                return False
+            return all(last_day_answers)
+        # Without a history, only an interval of 2 or more tells: it follows a
+        # day without mistakes. A first answer sets 0 even when it's right
+        repetition_interval = self._student_record.get_repetition_interval(word, topic)
+        if repetition_interval is not None and repetition_interval >= 2:
+            return True
+        return None
 
     def _calc_next_repetition_interval(
         self,
