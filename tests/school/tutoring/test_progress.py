@@ -326,3 +326,35 @@ def test_a_small_group_without_mistakes_reaches_a_high_level() -> None:
 
     level = progress.group_levels[0].level
     assert level is not None and level > 0.5
+
+
+def _overdue(repetition_interval: int, days: int, **entry: object) -> dict:
+    due_date = datetime.now(UTC).date() - timedelta(days=days)
+    return {
+        **_entry(repetition_interval),
+        "due_date": due_date.isoformat(),
+        **entry,
+    }
+
+
+def test_a_pair_overdue_by_half_of_its_interval_stays_known() -> None:
+    right = _level_of_one_pair(_with_history((1, True)))
+
+    assert _level_of_one_pair(_overdue(8, days=4)) == right
+
+
+def test_a_pair_overdue_by_more_than_half_of_its_interval_may_be_forgotten() -> None:
+    assert _level_of_one_pair(_overdue(8, days=5)) is None
+
+
+def test_a_short_interval_forgives_3_days_overdue() -> None:
+    right = _level_of_one_pair(_with_history((1, True)))
+
+    assert _level_of_one_pair(_overdue(2, days=3)) == right
+    assert _level_of_one_pair(_overdue(2, days=4)) is None
+
+
+def test_a_forgotten_pair_gives_no_result_even_with_a_history() -> None:
+    entry = _overdue(0, days=4, recent_answers=_history((10, False)))
+
+    assert _level_of_one_pair(entry) is None

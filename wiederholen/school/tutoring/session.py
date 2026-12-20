@@ -139,6 +139,9 @@ class Tutor:
     MAX_REPETITION_INTERVAL_DAYS: Final = 60
     # Also how many results at a level or above let the estimate reach it
     GROUP_LEVEL_MIN_PAIRS: Final = 5
+    # A pair overdue by more than this share of its interval may be forgotten
+    FORGOTTEN_AFTER_INTERVAL_SHARE: Final = 0.5
+    FORGOTTEN_AFTER_MIN_DAYS: Final = 3
     LINKED_PAIR_DUE_AFTER_DAYS: Final = 1
     REMIND_AFTER: Final = timedelta(hours=24)
     NEW_WORDS_PER_DAY: Final = 7
@@ -557,6 +560,8 @@ class Tutor:
         return min(difficulties)
 
     def _is_pair_known(self, word: str, topic: str) -> bool | None:
+        if self._is_pair_forgotten(word, topic):
+            return None
         # Not the last answer: a retry after a mistake comes from short-term
         # memory
         if recent_answers := self._student_record.get_recent_answers(word, topic):
@@ -575,6 +580,17 @@ class Tutor:
         if repetition_interval is not None and repetition_interval >= 2:
             return True
         return None
+
+    def _is_pair_forgotten(self, word: str, topic: str) -> bool:
+        due_date = self._student_record.get_due_date(word, topic)
+        repetition_interval = self._student_record.get_repetition_interval(word, topic)
+        if due_date is None or repetition_interval is None:
+            return False
+        allowed_days = max(
+            repetition_interval * self.FORGOTTEN_AFTER_INTERVAL_SHARE,
+            self.FORGOTTEN_AFTER_MIN_DAYS,
+        )
+        return (self._today - due_date).days > allowed_days
 
     def _calc_next_repetition_interval(
         self,
