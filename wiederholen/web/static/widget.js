@@ -531,11 +531,11 @@ const STRINGS = {
   ar: {
     nothingAvailable: "🎉 هذا كل شيء لليوم! نلتقي غدًا.",
     somethingWrong: "حدث خطأ ما",
-    tryAgain: "المحاولة مجددًا",
+    tryAgain: "إعادة المحاولة",
     next: "التالي",
     correct: "صحيح!",
     wrong: (answer) => `خطأ. الإجابة الصحيحة: ${answer}`,
-    recallDrill: "تثبيت",
+    recallDrill: "ترسيخ",
     recallRetry: "إعادة المحاولة",
     recallSkip: "تخطي",
     recallCorrect: "صحيح!",
