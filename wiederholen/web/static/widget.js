@@ -450,8 +450,8 @@ function escapeHtml(value) {
 // false shows the text in parentheses like the rest of the question
 const EMPHASIZE_TASK_MATERIAL = true;
 
-// The German answer inside a sentence of the learner's language, so its
-// punctuation stays with it in a right-to-left sentence.
+// Keeps the punctuation of a German answer with it inside a right-to-left
+// sentence.
 function isolate(text) {
   return `\u2068${text}\u2069`;
 }

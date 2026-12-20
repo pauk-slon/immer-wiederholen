@@ -252,11 +252,12 @@ class Locale:
 # çalışmak" reads as learning Turkish, so the language texts say "arayüz"
 #
 # The Arabic texts are in Modern Standard Arabic and address the learner in
-# the masculine singular, the usual generic form of an Arabic interface. A
-# button that names an action uses the verbal noun ("إعادة المحاولة"), as
-# Arabic interfaces do. The language texts say "الواجهة" (interface), for the
-# same reason as the Turkish ones. Numbers are Western digits, like the
-# numbers in the German exercises
+# the masculine singular, the usual generic form of an Arabic interface. Most
+# buttons that name an action use the verbal noun ("إعادة المحاولة"), as
+# Arabic interfaces do. "Remind me later" keeps the first person
+# ("ذكّرني لاحقًا"), as Arabic apps write it. The language texts say
+# "الواجهة" (interface), for the same reason as the Turkish ones. Numbers are
+# Western digits, like the numbers in the German exercises
 #
 # Words for what the code calls:
 # | code          | ru       | en       | tr        | ar      |

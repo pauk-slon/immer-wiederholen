@@ -126,9 +126,13 @@ The page can change the widget through CSS custom properties, which pass into th
 
 The API returns the exercise in the requested language. The widget's own texts, such as buttons, "Correct!" and error messages, are in `STRINGS` in `widget.js`. If the language is unknown, they use Russian, as `lang` does.
 
-Arabic is written from right to left. For it, each card gets `dir="rtl"`. The German parts of a card, which are the question, the choices, the word tiles and the answer input, keep `dir="ltr"`. A German answer inside a sentence of the learner's language is a bidirectional isolate, so its punctuation stays with it. The deck itself is always `dir="ltr"`, because its arrows scroll by `scrollLeft`, and `scrollLeft` is negative in a right-to-left box. This also keeps the deck correct on a page with `dir="rtl"`.
-
 The widget defines all its colors and changes them for `prefers-color-scheme: dark`. It can't read the theme of the host page through the shadow boundary. Cards, buttons and inputs get an explicit background, and controls get `color: inherit`. Without them, dark text would appear on the dark background of a dark page.
+
+### Right-to-left languages
+
+A card in a right-to-left language gets `dir="rtl"`. Now this is only `ar`, see `RIGHT_TO_LEFT_LANGUAGES` in `widget.js`. The German parts of a card keep `dir="ltr"`. These are the question, the choices, the word tiles and the answer input. The widget puts Unicode isolate marks around a German answer inside a sentence of the learner's language. So the punctuation of the answer stays with it.
+
+The deck itself is always `dir="ltr"`, because its arrows scroll by `scrollLeft`, and `scrollLeft` is negative in a right-to-left element. This also keeps the deck correct on a page with `dir="rtl"`. So in a right-to-left language the previous card is on the left, as in the other languages.
 
 ### The material of the task
 
