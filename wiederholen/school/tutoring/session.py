@@ -1,5 +1,4 @@
 import random
-from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -137,11 +136,11 @@ def _get_recall_mode(last_exercise: LastExercise) -> RecallMode:
 
 class Tutor:
     MAX_REPETITION_INTERVAL_DAYS: Final = 60
-    # Also how many results at a level or above let the estimate reach it
     GROUP_LEVEL_MIN_PAIRS: Final = 5
-    # Right results at a level or above that let the estimate reach it, even
-    # when the group has fewer pairs there: one could be a guess
-    LEVEL_RANGE_MIN_RIGHT_PAIRS: Final = 2
+    # Pairs right on 2 days or more at a level or above that let the
+    # estimate reach it
+    LEVEL_RANGE_MIN_CONFIRMED_PAIRS: Final = 2
+    CONFIRMED_PAIR_MIN_INTERVAL: Final = 2
     LINKED_PAIR_DUE_AFTER_DAYS: Final = 1
     REMIND_AFTER: Final = timedelta(hours=24)
     NEW_WORDS_PER_DAY: Final = 7
@@ -509,6 +508,7 @@ class Tutor:
     ) -> GroupLevel | None:
         difficulties: list[float] = []
         results: list[tuple[float, bool]] = []
+        confirmed: list[float] = []
         is_started = False
         for word, word_topics in self._exercises_by_word_topic.items():
             for topic in word_topics:
@@ -522,6 +522,8 @@ class Tutor:
                 difficulties.append(level_key)
                 if (is_known := self._is_pair_known(word, topic)) is not None:
                     results.append((level_key, is_known))
+                if is_known and self._is_pair_confirmed(word, topic):
+                    confirmed.append(level_key)
         if not difficulties:
             return None
         # A small group needs half of its pairs, or it would never have a level
@@ -534,7 +536,7 @@ class Tutor:
         ability = estimate_ability(
             results,
             lowest,
-            self._get_highest_known_difficulty(results, difficulties) + 0.5,
+            self._get_highest_known_difficulty(confirmed, difficulties) + 0.5,
         )
         return GroupLevel(
             group_id=group_id,
@@ -543,24 +545,27 @@ class Tutor:
         )
 
     def _get_highest_known_difficulty(
-        self, results: list[tuple[float, bool]], difficulties: list[float]
+        self, confirmed: list[float], difficulties: list[float]
     ) -> float:
-        # A right result also counts for every easier difficulty, so one more
-        # result never lowers this. A level with fewer pairs at it or above
-        # needs them all, or a learner without mistakes could never reach it
-        results_by_difficulty = Counter(
-            difficulty for difficulty, is_known in results if is_known
-        )
-        results_at_or_above = 0
-        for difficulty in sorted(results_by_difficulty, reverse=True):
-            results_at_or_above += results_by_difficulty[difficulty]
+        # A pair also counts for every easier difficulty, so one more pair
+        # never lowers this. A level with a single pair at it or above needs
+        # only that pair, or a learner without mistakes could never reach it
+        for difficulty in sorted(set(confirmed), reverse=True):
+            confirmed_at_or_above = sum(d >= difficulty for d in confirmed)
             pairs_at_or_above = sum(d >= difficulty for d in difficulties)
-            if results_at_or_above >= max(
-                min(self.GROUP_LEVEL_MIN_PAIRS, pairs_at_or_above),
-                self.LEVEL_RANGE_MIN_RIGHT_PAIRS,
+            if confirmed_at_or_above >= min(
+                self.LEVEL_RANGE_MIN_CONFIRMED_PAIRS, pairs_at_or_above
             ):
                 return difficulty
         return min(difficulties)
+
+    def _is_pair_confirmed(self, word: str, topic: str) -> bool:
+        # Right on 2 days or more: a right first answer can be a guess
+        repetition_interval = self._student_record.get_repetition_interval(word, topic)
+        return (
+            repetition_interval is not None
+            and repetition_interval >= self.CONFIRMED_PAIR_MIN_INTERVAL
+        )
 
     def _is_pair_known(self, word: str, topic: str) -> bool | None:
         if recent_answers := self._student_record.get_recent_answers(word, topic):

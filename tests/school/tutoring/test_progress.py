@@ -86,8 +86,8 @@ def _group_level(
 
 
 def _level(results_by_level: dict[tuple[str, ...], list[bool]]) -> float | None:
-    # One pair for each result, answered yesterday. A level without results
-    # gets one pair that wasn't answered
+    # One pair for each result, answered yesterday, a right one on 2 days. A
+    # level without results gets one pair that wasn't answered
     entry_by_word: dict[str, dict] = {}
     levels: dict[str, list[str]] = {}
     for level, results in results_by_level.items():
@@ -96,7 +96,7 @@ def _level(results_by_level: dict[tuple[str, ...], list[bool]]) -> float | None:
         for i, is_correct in enumerate(results):
             levels[f"{name}_{i}"] = list(level)
             entry_by_word[f"{name}_{i}"] = {
-                **_entry(0),
+                **_entry(2 if is_correct else 0),
                 "recent_answers": _history((1, is_correct)),
             }
     return _group_level(entry_by_word, levels)
@@ -317,43 +317,64 @@ def test_without_a_history_an_interval_below_2_tells_nothing() -> None:
     assert _level_of_one_pair(_entry(1)) is None
 
 
+_CONFIRMED = {**_entry(2), "recent_answers": _history((1, True))}
+_GUESSED = {**_entry(0), "recent_answers": _history((0, True))}
+_WRONG = {**_entry(0), "recent_answers": _history((1, False))}
+
+
 def test_a_small_group_without_mistakes_reaches_a_high_level() -> None:
     levels = {"gehen": ["A1"], "sehen": ["A2"], "fahren": ["B1"], "laufen": ["B2"]}
-    known = {**_entry(0), "recent_answers": _history((1, True))}
-    record = {"word_schedule": {word: {"partizip_ii": known} for word in levels}}
+    entry_by_word = {word: _CONFIRMED for word in levels}
 
-    progress = Tutor(_course(_verbs(levels), verbs={"partizip_ii"}), record).progress()
+    progress = Tutor(
+        _course(_verbs(levels), verbs={"partizip_ii"}),
+        {"word_schedule": {w: {"partizip_ii": e} for w, e in entry_by_word.items()}},
+    ).progress()
 
     level = progress.group_levels[0].level
-    assert level is not None and level > 0.5
+    assert level is not None and level > 0.75
 
 
-def test_a_mistake_after_a_right_answer_on_the_same_day_counts() -> None:
-    right_then_wrong = _level_of_one_pair(_with_history((0, True), (0, False)))
+def test_a_single_pair_of_the_hardest_level_can_open_it() -> None:
+    a1_pairs = {f"a1_{i}": _CONFIRMED for i in range(10)}
+    levels = {word: ["A1"] for word in a1_pairs} | {"fahren": ["A2"]}
 
-    assert right_then_wrong == _level_of_one_pair(_with_history((0, False)))
+    without = _group_level(a1_pairs, levels)
+    with_a2 = _group_level(a1_pairs | {"fahren": _CONFIRMED}, levels)
+
+    assert without is not None and with_a2 is not None
+    assert with_a2 > without + 0.1
+
+
+def test_a_harder_pair_not_met_yet_doesnt_lower_the_upper_limit() -> None:
+    entry_by_word = {f"a1_{i}": _CONFIRMED for i in range(5)} | {
+        f"b1_{i}": _CONFIRMED for i in range(3)
+    }
+    levels = {word: [word[:2].upper()] for word in entry_by_word} | {"laufen": ["B2"]}
+
+    level = _group_level(entry_by_word, levels)
+
+    # Capped at A1, the level would be (1.5 - 0.5) / (4.5 - 0.5) = 0.25 at most
+    assert level is not None and level > 0.4
 
 
 def test_a_wrong_answer_doesnt_raise_the_upper_limit() -> None:
-    known = {**_entry(0), "recent_answers": _history((1, True))}
-    a1_pairs = {f"a1_{i}": known for i in range(10)}
+    a1_pairs = {f"a1_{i}": _CONFIRMED for i in range(10)}
     levels = {word: ["A1"] for word in a1_pairs} | {"fahren": ["B1"]}
-    wrong = {**_entry(0), "recent_answers": _history((1, False))}
 
     without = _group_level(a1_pairs, levels)
-    with_mistake = _group_level(a1_pairs | {"fahren": wrong}, levels)
+    with_mistake = _group_level(a1_pairs | {"fahren": _WRONG}, levels)
 
     assert without is not None and with_mistake is not None
     assert with_mistake <= without
 
 
-def test_one_right_answer_on_a_single_hard_pair_doesnt_raise_the_upper_limit() -> None:
-    known = {**_entry(0), "recent_answers": _history((1, True))}
-    a1_pairs = {f"a1_{i}": known for i in range(10)}
+def test_a_guess_on_a_single_hard_pair_doesnt_raise_the_upper_limit() -> None:
+    a1_pairs = {f"a1_{i}": _CONFIRMED for i in range(10)}
     levels = {word: ["A1"] for word in a1_pairs} | {"fahren": ["B2"]}
 
     without = _group_level(a1_pairs, levels)
-    with_guess = _group_level(a1_pairs | {"fahren": known}, levels)
+    with_guess = _group_level(a1_pairs | {"fahren": _GUESSED}, levels)
 
     assert without is not None and with_guess is not None
     assert with_guess - without < 0.1
