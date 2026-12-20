@@ -137,9 +137,10 @@ def _get_recall_mode(last_exercise: LastExercise) -> RecallMode:
 class Tutor:
     MAX_REPETITION_INTERVAL_DAYS: Final = 60
     GROUP_LEVEL_MIN_PAIRS: Final = 5
-    # Only 4 or more means 2 right days besides a retry after a mistake
+    # Both mean 2 right days besides the first meeting and a retry after a
+    # mistake
     CONFIRMED_PAIR_MIN_INTERVAL: Final = 4
-    CONFIRMED_PAIR_MIN_RIGHT_DAYS: Final = 2
+    CONFIRMED_PAIR_MIN_RIGHT_DAYS: Final = 3
     LINKED_PAIR_DUE_AFTER_DAYS: Final = 1
     REMIND_AFTER: Final = timedelta(hours=24)
     NEW_WORDS_PER_DAY: Final = 7

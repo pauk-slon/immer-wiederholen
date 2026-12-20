@@ -85,7 +85,10 @@ def _group_level(
     return progress.group_levels[0].level
 
 
-_CONFIRMED = {**_entry(4), "recent_answers": _history((5, True), (1, True))}
+_CONFIRMED = {
+    **_entry(4),
+    "recent_answers": _history((9, True), (5, True), (1, True)),
+}
 _GUESSED = {**_entry(0), "recent_answers": _history((0, True))}
 _WRONG = {**_entry(0), "recent_answers": _history((1, False))}
 
@@ -102,7 +105,9 @@ def _level(results_by_level: dict[tuple[str, ...], list[bool]]) -> float | None:
             levels[f"{name}_{i}"] = list(level)
             entry_by_word[f"{name}_{i}"] = {
                 **_entry(4 if is_correct else 0),
-                "recent_answers": _history((5, is_correct), (1, is_correct)),
+                "recent_answers": _history(
+                    (9, is_correct), (5, is_correct), (1, is_correct)
+                ),
             }
     return _group_level(entry_by_word, levels)
 
@@ -403,9 +408,9 @@ def test_a_right_retry_doesnt_help_to_confirm_a_pair() -> None:
 
 
 def test_a_drill_doesnt_take_the_confirmation_away() -> None:
-    # A drill halved the interval from 4 to 2, and the history still has 2
+    # A drill halved the interval from 4 to 2, and the history still has 3
     # right days
-    drilled = {**_entry(2), "recent_answers": _history((5, True), (1, True))}
+    drilled = {**_entry(2), "recent_answers": _CONFIRMED["recent_answers"]}
     a1_pairs = {f"a1_{i}": _CONFIRMED for i in range(10)}
     levels = {word: ["A1"] for word in a1_pairs} | {"fahren": ["B2"]}
 
@@ -474,3 +479,19 @@ def test_the_oldest_day_of_a_full_history_doesnt_confirm_a_pair() -> None:
 
     assert without is not None and with_retried is not None
     assert with_retried - without < 0.1
+
+
+def test_the_day_after_the_first_meeting_doesnt_confirm_a_pair() -> None:
+    # A right first meeting, a right repeat, and one right answer the next day
+    next_day = {
+        **_entry(2),
+        "recent_answers": _history((1, True), (1, True), (0, True)),
+    }
+    a1_pairs = {f"a1_{i}": _CONFIRMED for i in range(10)}
+    levels = {word: ["A1"] for word in a1_pairs} | {"fahren": ["B2"]}
+
+    without = _group_level(a1_pairs, levels)
+    with_next_day = _group_level(a1_pairs | {"fahren": next_day}, levels)
+
+    assert without is not None and with_next_day is not None
+    assert with_next_day - without < 0.1
