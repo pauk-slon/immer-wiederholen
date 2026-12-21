@@ -206,7 +206,8 @@ async def test_leaves_out_the_topics_outside_every_group(
         "/progress", course=Course([make_exercise(level=["A1"])])
     )
 
-    assert RU.progress_levels_title not in requests[0].text
+    answered_today = RU.progress_today.format(answered_count=0, correct_today=0)
+    assert requests[0].text == f"{RU.progress_title}\n\n{answered_today}"
 
 
 async def test_escapes_the_title_of_a_group(
