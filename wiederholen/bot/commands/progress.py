@@ -37,11 +37,7 @@ def _get_mark(group_level: GroupLevel) -> str | None:
 def _format_group_level(
     group_level: GroupLevel, course: Course, language: Language
 ) -> str:
-    title = html.escape(
-        LOCALES[language].progress_other_topics
-        if group_level.group_id is None
-        else course.topic_groups[group_level.group_id].title[language]
-    )
+    title = html.escape(course.topic_groups[group_level.group_id].title[language])
     if (mark := _get_mark(group_level)) is not None:
         return f"{title}: {mark}"
     assert group_level.level is not None
