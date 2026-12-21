@@ -335,6 +335,9 @@ class TopicGroup:
         _check_language_keys("topic group title", self.title)
 
 
+_GROUP_KEYS: Final = frozenset({"title", "topics", "hide_score"})
+
+
 class _LanguagesConfig(TypedDict):
     languages: tuple[Language, ...]
     default_language: Language
@@ -451,6 +454,10 @@ class Course:
         cue_generatable_topics: set[str] = set()
         primary_answer_only_topics: set[str] = set()
         for group_id, group in data.items():
+            if unknown := set(group) - _GROUP_KEYS:
+                raise ValueError(
+                    f"group '{group_id}' has unknown keys {sorted(unknown)}"
+                )
             topics = group.get("topics") or {}
             hide_score = group.get("hide_score", False)
             if not isinstance(hide_score, bool):

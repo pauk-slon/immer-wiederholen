@@ -485,29 +485,28 @@ class Tutor:
 
     def progress(self) -> Progress:
         answered_today, correct_today = self._student_record.get_answer_stats_today()
-        topics_by_group: dict[str | None, frozenset[Topic]] = {
-            group_id: group.topics
+        groups: dict[str | None, tuple[frozenset[Topic], bool]] = {
+            group_id: (group.topics, group.hide_score)
             for group_id, group in self._course.topic_groups.items()
         }
-        hidden_score_groups = {
-            group_id
-            for group_id, group in self._course.topic_groups.items()
-            if group.hide_score
-        }
-        topics_by_group[None] = frozenset(
-            topic
-            for word_topics in self._exercises_by_word_topic.values()
-            for topic in word_topics
-        ).difference(*topics_by_group.values())
+        grouped_topics = [topics for topics, _ in groups.values()]
+        groups[None] = (
+            frozenset(
+                topic
+                for word_topics in self._exercises_by_word_topic.values()
+                for topic in word_topics
+            ).difference(*grouped_topics),
+            False,
+        )
         return Progress(
             answered_today=answered_today,
             correct_today=correct_today,
             group_levels=tuple(
                 group_level
-                for group_id, topics in topics_by_group.items()
+                for group_id, (topics, hide_score) in groups.items()
                 if (
                     group_level := self._get_group_level(
-                        group_id, topics, hide_score=group_id in hidden_score_groups
+                        group_id, topics, hide_score=hide_score
                     )
                 )
                 is not None
@@ -531,6 +530,8 @@ class Tutor:
                 if (level_key := self._course.pair_levels.get((word, topic))) is None:
                     continue
                 difficulties.append(level_key)
+                if hide_score:
+                    continue
                 if (is_known := self._is_pair_known(word, topic)) is not None:
                     results.append((level_key, is_known))
                 if is_known and self._is_pair_confirmed(word, topic):

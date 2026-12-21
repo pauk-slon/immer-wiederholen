@@ -552,6 +552,22 @@ class TestTopicsConfigLoading:
         assert not course.topic_groups["verbs"].hide_score
         assert course.topic_groups["nouns"].hide_score
 
+    def test_unknown_group_key_raises(
+        self,
+        tmp_path: Path,
+        tmp_yaml_file: TmpYamlFile,
+    ) -> None:
+        title = {"ru": "Группа", "en": "Group"}
+        data = {"nouns": {"title": title, "hide_scores": True, "topics": {}}}
+        with (
+            pytest.raises(
+                ValueError, match=r"group 'nouns' has unknown keys \['hide_scores'\]"
+            ),
+            tmp_yaml_file([], filename="exercises.yaml"),
+            tmp_yaml_file(data, filename="topics.yaml"),
+        ):
+            Course.load(tmp_path)
+
     def test_hide_score_that_isnt_a_boolean_raises(
         self,
         tmp_path: Path,
