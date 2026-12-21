@@ -477,7 +477,8 @@ class Course:
         for area_id in self.areas:
             if not any(group.area == area_id for group in self.topic_groups.values()):
                 raise ValueError(f"area {area_id!r} has no topic group")
-        # /progress would need a heading for such topics
+        # The empty selection of a course with areas has only topic groups,
+        # and a learner can't choose such a topic, so nobody would get it
         grouped = frozenset().union(
             *(group.topics for group in self.topic_groups.values())
         )

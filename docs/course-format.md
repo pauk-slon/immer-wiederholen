@@ -294,7 +294,7 @@ The course fails to load if:
 - an area's `title` doesn't have a key for each language of the course, or has a key that isn't a language of the bot
 - an area's `groups` isn't a mapping, or an area has no topic group, because `/topics` would show an empty heading
 - two areas have a topic group with the same id
-- the course has areas, and a topic of `exercises.yaml` isn't in a topic group. `/progress` would need a heading for such topics
+- the course has areas, and a topic of `exercises.yaml` isn't in a topic group. The empty selection of such a course has only topic groups, so no learner would get the topic
 - every area is `opt_in`, because the empty selection would have no exercises
 
 ### Linking topics
