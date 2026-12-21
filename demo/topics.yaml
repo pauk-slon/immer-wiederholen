@@ -50,6 +50,9 @@ prepositions:
   title:
     ru: Предлоги
     en: Prepositions
+  # /progress shows no score for this group, for example while it has few
+  # exercises.
+  hide_score: true
   topics:
     verb_preposition:
       # Like chains, but keyed by the answer: answering "warten → auf" brings

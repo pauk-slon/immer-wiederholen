@@ -76,8 +76,9 @@ class GroupLevel:
     # Whether the learner answered a pair of the group
     is_started: bool
     # From 0 (below the easiest exercises of the group) to 1 (above the
-    # hardest), None until the group has enough answers
+    # hardest), None until the group has enough answers or if it hides its score
     level: float | None
+    is_score_hidden: bool = False
 
 
 @dataclass(frozen=True)
@@ -488,6 +489,11 @@ class Tutor:
             group_id: group.topics
             for group_id, group in self._course.topic_groups.items()
         }
+        hidden_score_groups = {
+            group_id
+            for group_id, group in self._course.topic_groups.items()
+            if group.hide_score
+        }
         topics_by_group[None] = frozenset(
             topic
             for word_topics in self._exercises_by_word_topic.values()
@@ -499,12 +505,17 @@ class Tutor:
             group_levels=tuple(
                 group_level
                 for group_id, topics in topics_by_group.items()
-                if (group_level := self._get_group_level(group_id, topics)) is not None
+                if (
+                    group_level := self._get_group_level(
+                        group_id, topics, hide_score=group_id in hidden_score_groups
+                    )
+                )
+                is not None
             ),
         )
 
     def _get_group_level(
-        self, group_id: str | None, topics: frozenset[Topic]
+        self, group_id: str | None, topics: frozenset[Topic], *, hide_score: bool
     ) -> GroupLevel | None:
         difficulties: list[float] = []
         results: list[tuple[float, bool]] = []
@@ -526,6 +537,13 @@ class Tutor:
                     confirmed.append(level_key)
         if not difficulties:
             return None
+        if hide_score:
+            return GroupLevel(
+                group_id=group_id,
+                is_started=is_started,
+                level=None,
+                is_score_hidden=True,
+            )
         # A small group needs half of its pairs, or it would never have a level
         min_pairs = min(self.GROUP_LEVEL_MIN_PAIRS, max(len(difficulties) // 2, 1))
         if len(results) < min_pairs:

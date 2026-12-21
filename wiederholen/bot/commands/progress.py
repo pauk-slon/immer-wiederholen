@@ -24,6 +24,7 @@ router = Router()
 
 NOT_STARTED = "🆕"
 FEW_ANSWERS = "⏳"
+SCORE_HIDDEN = "➖"
 
 
 def _format_group_level(
@@ -36,6 +37,8 @@ def _format_group_level(
     )
     if not group_level.is_started:
         return f"{title}: {NOT_STARTED}"
+    if group_level.is_score_hidden:
+        return f"{title}: {SCORE_HIDDEN}"
     if group_level.level is None:
         return f"{title}: {FEW_ANSWERS}"
     return f"{title}: {round(group_level.level * 100)}"
@@ -66,10 +69,17 @@ async def command_progress(
         if any(not group_level.is_started for group_level in progress.group_levels):
             legend.append(f"<i>{NOT_STARTED} — {locale.progress_not_started}</i>")
         if any(
-            group_level.is_started and group_level.level is None
+            group_level.is_started
+            and group_level.level is None
+            and not group_level.is_score_hidden
             for group_level in progress.group_levels
         ):
             legend.append(f"<i>{FEW_ANSWERS} — {locale.progress_few_answers}</i>")
+        if any(
+            group_level.is_started and group_level.is_score_hidden
+            for group_level in progress.group_levels
+        ):
+            legend.append(f"<i>{SCORE_HIDDEN} — {locale.progress_score_hidden}</i>")
         blocks.append(
             "\n".join(
                 [

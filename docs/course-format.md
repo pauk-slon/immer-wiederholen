@@ -215,6 +215,8 @@ The course fails to load if a group's `title` or a topic's `instruction` doesn't
 
 A topic belongs to one group at most. Learners can't choose a topic that isn't in any group, so the bot shows it only to learners who chose no group.
 
+**Bot only.** A group can also have `hide_score: true`. Then `/progress` shows no score for the group, only whether the learner started it. Use it for a group that isn't ready for a score, for example a new group with few exercises. The setting changes nothing else, so the exercises of the group come as usual. The course fails to load if `hide_score` isn't `true` or `false` (see [Progress](repetition-schedule.md#groups)).
+
 Each topic can have these settings, all optional:
 
 | Setting | Meaning |

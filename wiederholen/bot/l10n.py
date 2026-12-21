@@ -221,6 +221,7 @@ class Locale:
     progress_other_topics: str
     progress_not_started: str
     progress_few_answers: str
+    progress_score_hidden: str
     nothing_due_text: str
     # Nothing is due, but new words wait over the daily limit
     daily_limit_text: str
@@ -334,6 +335,7 @@ RU: Final = Locale(
     progress_other_topics="Другие темы",
     progress_not_started="заданий по теме ещё не было",
     progress_few_answers="мало ответов, чтобы оценить",
+    progress_score_hidden="по этой теме нет оценки",
     nothing_due_text="🎉 На сегодня всё! Загляните завтра.",
     daily_limit_text="🎉 На сегодня всё!",
     unexpected_message=(
@@ -422,6 +424,7 @@ EN: Final = Locale(
     progress_other_topics="Other topics",
     progress_not_started="no exercises in this topic yet",
     progress_few_answers="too few answers to assess",
+    progress_score_hidden="this topic has no score",
     nothing_due_text="🎉 That's all for today! Come back tomorrow.",
     daily_limit_text="🎉 That's all for today!",
     unexpected_message=(
@@ -510,6 +513,7 @@ TR: Final = Locale(
     progress_other_topics="Diğer konular",
     progress_not_started="bu konuda henüz alıştırma yok",
     progress_few_answers="henüz yeterli cevap yok",
+    progress_score_hidden="bu konu puanlanmıyor",
     nothing_due_text="🎉 Bugünlük bu kadar! Yarın görüşmek üzere!",
     daily_limit_text="🎉 Bugünlük bu kadar!",
     unexpected_message=(
@@ -598,6 +602,7 @@ AR: Final = Locale(
     progress_other_topics="مواضيع أخرى",
     progress_not_started="لم تتمرن على هذا الموضوع بعد",
     progress_few_answers="الإجابات غير كافية للتقييم",
+    progress_score_hidden="لا يُقيَّم هذا الموضوع",
     nothing_due_text="🎉 هذا كل شيء لليوم! نلتقي غدًا.",
     daily_limit_text="🎉 هذا كل شيء لليوم!",
     unexpected_message=(

@@ -329,6 +329,7 @@ class TopicGroup:
     # together, so a learner never picks a gated topic without its source.
     title: dict[Language, str]
     topics: frozenset[Topic]
+    hide_score: bool = False
 
     def __post_init__(self) -> None:
         _check_language_keys("topic group title", self.title)
@@ -451,8 +452,13 @@ class Course:
         primary_answer_only_topics: set[str] = set()
         for group_id, group in data.items():
             topics = group.get("topics") or {}
+            hide_score = group.get("hide_score", False)
+            if not isinstance(hide_score, bool):
+                raise TypeError(
+                    f"hide_score of group '{group_id}' must be true or false"
+                )
             topic_groups[group_id] = TopicGroup(
-                title=group["title"], topics=frozenset(topics)
+                title=group["title"], topics=frozenset(topics), hide_score=hide_score
             )
             for source, relations in topics.items():
                 if source in group_by_topic:
