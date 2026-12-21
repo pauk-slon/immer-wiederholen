@@ -356,8 +356,8 @@ class TopicGroup:
         _check_language_keys("topic group title", self.title)
 
 
-_AREA_KEYS: Final = frozenset({"title", "opt_in"})
-_GROUP_KEYS: Final = frozenset({"title", "topics", "hide_score", "area"})
+_AREA_KEYS: Final = frozenset({"title", "opt_in", "groups"})
+_GROUP_KEYS: Final = frozenset({"title", "topics", "hide_score"})
 _TOPIC_SETTINGS: Final = frozenset(
     {
         "chains",
@@ -370,13 +370,13 @@ _TOPIC_SETTINGS: Final = frozenset(
 )
 
 
-class _CourseSettings(TypedDict):
+class _LanguagesConfig(TypedDict):
     languages: tuple[Language, ...]
     default_language: Language
-    areas: dict[str, Area]
 
 
 class _TopicsConfig(TypedDict):
+    areas: dict[str, Area]
     topic_groups: dict[str, TopicGroup]
     word_chained_topics: dict[str, list[str]]
     answer_chained_topics: dict[str, list[str]]
@@ -419,7 +419,7 @@ class Course:
     languages: tuple[Language, ...] = field(default=("ru", "en"), kw_only=True)
     # One of languages, for a learner whose language the course doesn't have
     default_language: Language = field(default="ru", kw_only=True)
-    # From course.yaml, in the order of /topics. A course without areas has
+    # From topics.yaml, in the order of /topics. A course without areas has
     # every topic group in the empty selection
     areas: Mapping[str, Area] = field(default_factory=dict, kw_only=True)
 
@@ -466,17 +466,9 @@ class Course:
 
     def _check_areas(self) -> None:
         # Only at loading, as _check_texts()
-        for group_id, group in self.topic_groups.items():
-            if group.area is not None and group.area not in self.areas:
-                raise ValueError(
-                    f"topic group {group_id!r} names the area {group.area!r}, "
-                    "which course.yaml doesn't have"
-                )
         if not self.areas:
             return
-        for group_id, group in self.topic_groups.items():
-            if group.area is None:
-                raise ValueError(f"topic group {group_id!r} must name an area")
+        for group_id in self.topic_groups:
             if group_id in self.areas:
                 raise ValueError(f"topic group id {group_id!r} is also an area id")
         for area_id in self.areas:
@@ -512,9 +504,55 @@ class Course:
         return [Exercise.from_dict(item) for item in items]
 
     @staticmethod
-    def _load_topics(path: Path) -> _TopicsConfig:
+    def _load_areas(
+        path: Path, data: dict
+    ) -> tuple[dict[str, Area], list[tuple[str, dict, str | None]]]:
+        # The areas and every topic group with its area. A file without
+        # areas has its topic groups at the top level
+        if "areas" not in data:
+            return {}, [(group_id, group, None) for group_id, group in data.items()]
+        # The loader doesn't guess whether a key is an area or a topic group
+        if other := sorted(set(data) - {"areas"}):
+            raise ValueError(
+                f"{path.name} with areas must have no other top-level keys, got {other}"
+            )
+        if not isinstance(data["areas"], dict):
+            raise TypeError(f"{path.name} areas must be a mapping of area ids")
+        areas: dict[str, Area] = {}
+        groups: list[tuple[str, dict, str | None]] = []
+        area_by_group: dict[str, str] = {}
+        for area_id, area in data["areas"].items():
+            _check_id("area", area_id)
+            area = area or {}
+            if unknown := set(area) - _AREA_KEYS:
+                raise ValueError(f"area {area_id!r} has unknown keys {sorted(unknown)}")
+            if "title" not in area:
+                raise ValueError(f"area {area_id!r} must have a title")
+            opt_in = area.get("opt_in", False)
+            if not isinstance(opt_in, bool):
+                raise TypeError(f"opt_in of area {area_id!r} must be true or false")
+            # Until the bot and the web app leave such an area out of the
+            # empty selection, it would reach every learner (#508)
+            if opt_in:
+                raise ValueError(f"opt_in of area {area_id!r} isn't supported yet")
+            areas[area_id] = Area(title=area["title"], opt_in=opt_in)
+            for group_id, group in (area.get("groups") or {}).items():
+                # The stored selection and /start links name a topic group
+                # without its area
+                if group_id in area_by_group:
+                    raise ValueError(
+                        f"topic group {group_id!r} is in both "
+                        f"{area_by_group[group_id]!r} and {area_id!r} areas"
+                    )
+                area_by_group[group_id] = area_id
+                groups.append((group_id, group, area_id))
+        return areas, groups
+
+    @classmethod
+    def _load_topics(cls, path: Path) -> _TopicsConfig:
         if not path.exists():
             return _TopicsConfig(
+                areas={},
                 topic_groups={},
                 word_chained_topics={},
                 answer_chained_topics={},
@@ -534,7 +572,8 @@ class Course:
         topic_instructions: dict[str, dict[Language, str]] = {}
         cue_generatable_topics: set[str] = set()
         primary_answer_only_topics: set[str] = set()
-        for group_id, group in data.items():
+        areas, groups = cls._load_areas(path, data)
+        for group_id, group, area_id in groups:
             _check_id("topic group", group_id)
             if unknown := set(group) - _GROUP_KEYS:
                 raise ValueError(
@@ -550,7 +589,7 @@ class Course:
                 title=group["title"],
                 topics=frozenset(topics),
                 hide_score=hide_score,
-                area=group.get("area"),
+                area=area_id,
             )
             for source, relations in topics.items():
                 if source in group_by_topic:
@@ -591,6 +630,7 @@ class Course:
                         f"its source '{source}' ('{group_by_topic[source]}')"
                     )
         return _TopicsConfig(
+            areas=areas,
             topic_groups=topic_groups,
             word_chained_topics=word_chained_topics,
             answer_chained_topics=answer_chained_topics,
@@ -601,29 +641,7 @@ class Course:
         )
 
     @staticmethod
-    def _load_areas(path: Path, data: object) -> dict[str, Area]:
-        if not isinstance(data, dict):
-            raise TypeError(f"{path.name} areas must be a mapping of area ids")
-        areas: dict[str, Area] = {}
-        for area_id, area in data.items():
-            _check_id("area", area_id)
-            area = area or {}
-            if unknown := set(area) - _AREA_KEYS:
-                raise ValueError(f"area {area_id!r} has unknown keys {sorted(unknown)}")
-            if "title" not in area:
-                raise ValueError(f"area {area_id!r} must have a title")
-            opt_in = area.get("opt_in", False)
-            if not isinstance(opt_in, bool):
-                raise TypeError(f"opt_in of area {area_id!r} must be true or false")
-            # Until the bot and the web app leave such an area out of the
-            # empty selection, it would reach every learner (#508)
-            if opt_in:
-                raise ValueError(f"opt_in of area {area_id!r} isn't supported yet")
-            areas[area_id] = Area(title=area["title"], opt_in=opt_in)
-        return areas
-
-    @classmethod
-    def _load_course_settings(cls, path: Path) -> _CourseSettings:
+    def _load_languages(path: Path) -> _LanguagesConfig:
         # Required, so a course never gets languages it has no texts for.
         # Course checks the values
         with open(path) as f:
@@ -639,10 +657,9 @@ class Course:
                 f"{path.name} languages must be a list of language codes, "
                 f"got {languages!r}"
             )
-        return _CourseSettings(
+        return _LanguagesConfig(
             languages=tuple(languages),
             default_language=data["default_language"],
-            areas=cls._load_areas(path, data.get("areas", {})),
         )
 
     @staticmethod
@@ -676,7 +693,7 @@ class Course:
             lesson_recall_guide=cls._load_lesson_recall_guide(
                 path / "lesson_recall.md"
             ),
-            **cls._load_course_settings(path / "course.yaml"),
+            **cls._load_languages(path / "course.yaml"),
         )
         course._check_texts()
         course._check_areas()

@@ -36,7 +36,7 @@ def test_demo_course_uses_every_exercise_field(demo_course: Course) -> None:
 def test_demo_course_sets_its_languages() -> None:
     # The demo doubles as the format's documentation, so it has every key
     with open(DEMO_PATH / "course.yaml") as f:
-        assert set(yaml.safe_load(f)) == {"languages", "default_language", "areas"}
+        assert set(yaml.safe_load(f)) == {"languages", "default_language"}
 
 
 def test_demo_course_uses_every_topics_setting(demo_course: Course) -> None:
