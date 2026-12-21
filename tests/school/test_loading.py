@@ -1080,15 +1080,41 @@ class TestAreas:
 
         assert course.empty_selection_groups == ("verbs", "nouns")
 
-    def test_opt_in_isnt_supported_yet(
+    def test_loads_an_opt_in_area(
         self, tmp_path: Path, tmp_yaml_file: TmpYamlFile
     ) -> None:
         with (
-            pytest.raises(ValueError, match="opt_in of area 'vocabulary' isn't"),
             tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
             tmp_yaml_file(_with_vocabulary(opt_in=True), filename="topics.yaml"),
         ):
-            Course.load(tmp_path)
+            course = Course.load(tmp_path)
+
+        assert course.areas["vocabulary"].opt_in
+        assert course.empty_selection_groups == ("verbs",)
+
+    def test_the_empty_selection_has_the_exercises_of_its_topic_groups(
+        self,
+    ) -> None:
+        verb = make_exercise(word="gehen", topic="a")
+        art = make_exercise(word="das Gemälde", topic="b")
+        course = Course(
+            [verb, art],
+            areas={
+                "grammar": Area(title=_TITLE),
+                "vocabulary": Area(title=_TITLE, opt_in=True),
+            },
+            topic_groups={
+                "verbs": TopicGroup(_TITLE, frozenset({"a"}), area="grammar"),
+                "art": TopicGroup(_TITLE, frozenset({"b"}), area="vocabulary"),
+            },
+        )
+
+        assert course.empty_selection.exercises == [verb]
+
+    def test_the_empty_selection_without_opt_in_is_the_course(self) -> None:
+        course = Course([make_exercise()])
+
+        assert course.empty_selection is course
 
     @pytest.mark.parametrize(
         ("topics", "error", "message"),
@@ -1244,17 +1270,15 @@ class TestAreas:
         ):
             Course.load(tmp_path)
 
-    def test_a_course_of_opt_in_areas_only_raises(self) -> None:
-        # Built in code, because the loader rejects opt_in until the bot and
-        # the web app support it (#508)
-        course = Course(
-            [make_exercise()],
-            areas={"vocabulary": Area(title=_TITLE, opt_in=True)},
-            topic_groups={
-                "art": TopicGroup(
-                    _TITLE, frozenset({make_exercise().topic}), area="vocabulary"
-                )
-            },
-        )
-        with pytest.raises(ValueError, match="at least one area must not be opt_in"):
-            course._check_areas()
+    def test_a_course_of_opt_in_areas_only_raises(
+        self, tmp_path: Path, tmp_yaml_file: TmpYamlFile
+    ) -> None:
+        with (
+            pytest.raises(ValueError, match="at least one area must not be opt_in"),
+            tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
+            tmp_yaml_file(
+                {"areas": {"grammar": _GRAMMAR | {"opt_in": True}}},
+                filename="topics.yaml",
+            ),
+        ):
+            Course.load(tmp_path)

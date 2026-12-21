@@ -22,7 +22,7 @@ This page defines the terms that the other pages use. Each term has one meaning.
 
 **Area.** A part of the language that topic groups belong to, such as grammar or vocabulary (see [Areas](course-format.md#areas)).
 
-**Empty selection.** The selection of a learner who chose no topic group. Its exercises come from the topic groups of the areas without `opt_in` (`Course.empty_selection_groups`).
+**Empty selection.** The selection of a learner who chose no topic group, and of the web app without `topics`. Its exercises come from the topic groups of the areas without `opt_in` (`Course.empty_selection_groups`, `Course.empty_selection`).
 
 **Pair.** One word in one topic, such as `singen` in `partizip_ii`. The schedule has one entry for each pair.
 

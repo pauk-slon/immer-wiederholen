@@ -56,9 +56,9 @@ def to_stored_selection(groups: list[str], course: Course) -> StoredSelection:
 
 
 def restrict_to_selected_groups(course: Course, state: dict[str, Any]) -> Course:
-    groups = included_groups(state, course)
-    if set(groups) == set(course.topic_groups):
-        return course
+    groups = get_selected_groups(state, course)
+    if not groups:
+        return course.empty_selection
     return course.restricted_to(
         topic for group_id in groups for topic in course.topic_groups[group_id].topics
     )

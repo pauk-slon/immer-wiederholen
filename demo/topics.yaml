@@ -77,6 +77,8 @@ areas:
     title:
       ru: Лексика
       en: Vocabulary
+    # Only for the learners who choose it in /topics
+    opt_in: true
     groups:
       art:
         title:

@@ -49,6 +49,7 @@ def test_demo_course_uses_every_topics_setting(demo_course: Course) -> None:
     assert demo_course.primary_answer_only_topics
     assert any(group.hide_score for group in demo_course.topic_groups.values())
     assert len(demo_course.areas) > 1
+    assert any(area.opt_in for area in demo_course.areas.values())
 
 
 def test_demo_lesson_recall_guide_names_every_topic(demo_course: Course) -> None:
