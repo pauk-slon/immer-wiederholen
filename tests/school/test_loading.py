@@ -562,7 +562,8 @@ class TestTopicsConfigLoading:
         data = {"nouns": {"title": title, "hide_scores": True, "topics": {}}}
         with (
             pytest.raises(
-                ValueError, match=r"group 'nouns' has unknown keys \['hide_scores'\]"
+                ValueError,
+                match=r"topic group 'nouns' has unknown keys \['hide_scores'\]",
             ),
             tmp_yaml_file([], filename="exercises.yaml"),
             tmp_yaml_file(data, filename="topics.yaml"),
@@ -595,7 +596,7 @@ class TestTopicsConfigLoading:
             "nouns": {"title": title, "hide_score": "no", "topics": {"genus": None}}
         }
         with (
-            pytest.raises(TypeError, match="hide_score of group 'nouns'"),
+            pytest.raises(TypeError, match="hide_score of topic group 'nouns'"),
             tmp_yaml_file([], filename="exercises.yaml"),
             tmp_yaml_file(data, filename="topics.yaml"),
         ):
@@ -645,7 +646,7 @@ class TestTopicsConfigLoading:
             "meanings": {"title": title, "topics": {"partizip_ii_meaning": None}},
         }
         with (
-            pytest.raises(ValueError, match="must be in the same group"),
+            pytest.raises(ValueError, match="must be in the same topic group"),
             tmp_yaml_file([], filename="exercises.yaml"),
             tmp_yaml_file(data, filename="topics.yaml"),
         ):
@@ -1122,6 +1123,21 @@ class TestAreas:
                 r"with areas must have no other top-level keys, got \['nouns'\]",
             ),
             (
+                _with_vocabulary(groups=["art"]),
+                TypeError,
+                "groups of area 'vocabulary' must be a mapping",
+            ),
+            (
+                {"verbs": _GRAMMAR["groups"]["verbs"], 2024: {"title": _TITLE}},
+                TypeError,
+                "topic group id 2024 must be a string",
+            ),
+            (
+                {"areas": {True: _GRAMMAR}},
+                TypeError,
+                "area id True must be a string",
+            ),
+            (
                 {"areas": ["grammar", "vocabulary"]},
                 TypeError,
                 "areas must be a mapping of area ids",
@@ -1194,6 +1210,8 @@ class TestAreas:
             Course.load(tmp_path)
 
     def test_a_course_of_opt_in_areas_only_raises(self) -> None:
+        # Built in code, because the loader rejects opt_in until the bot and
+        # the web app support it (#508)
         course = Course(
             [make_exercise()],
             areas={"vocabulary": Area(title=_TITLE, opt_in=True)},

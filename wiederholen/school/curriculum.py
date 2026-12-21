@@ -322,7 +322,10 @@ def shuffle_word_bank(word_bank: Sequence[str], answers: Sequence[str]) -> list[
     return shuffled
 
 
-def _check_id(kind: str, item_id: str) -> None:
+def _check_id(kind: str, item_id: object) -> None:
+    # YAML reads an id such as 2024 or yes as a number or a boolean
+    if not isinstance(item_id, str):
+        raise TypeError(f"{kind} id {item_id!r} must be a string, put it in quotes")
     # A /start link carries the ids after the language: "ru-verbs-nouns"
     if "-" in item_id:
         raise ValueError(f"{kind} id {item_id!r} must not contain '-'")
@@ -507,8 +510,9 @@ class Course:
     def _load_areas(
         path: Path, data: dict
     ) -> tuple[dict[str, Area], list[tuple[str, dict, str | None]]]:
-        # The areas and every topic group with its area. A file without
-        # areas has its topic groups at the top level
+        # Returns the areas, and every topic group of the file with its area,
+        # so that the topic groups load the same way with areas and without.
+        # A file without areas has its topic groups at the top level
         if "areas" not in data:
             return {}, [(group_id, group, None) for group_id, group in data.items()]
         # The loader doesn't guess whether a key is an area or a topic group
@@ -536,7 +540,12 @@ class Course:
             if opt_in:
                 raise ValueError(f"opt_in of area {area_id!r} isn't supported yet")
             areas[area_id] = Area(title=area["title"], opt_in=opt_in)
-            for group_id, group in (area.get("groups") or {}).items():
+            area_groups = area.get("groups") or {}
+            if not isinstance(area_groups, dict):
+                raise TypeError(
+                    f"groups of area {area_id!r} must be a mapping of topic group ids"
+                )
+            for group_id, group in area_groups.items():
                 # The stored selection and /start links name a topic group
                 # without its area
                 if group_id in area_by_group:
@@ -577,13 +586,13 @@ class Course:
             _check_id("topic group", group_id)
             if unknown := set(group) - _GROUP_KEYS:
                 raise ValueError(
-                    f"group '{group_id}' has unknown keys {sorted(unknown)}"
+                    f"topic group '{group_id}' has unknown keys {sorted(unknown)}"
                 )
             topics = group.get("topics") or {}
             hide_score = group.get("hide_score", False)
             if not isinstance(hide_score, bool):
                 raise TypeError(
-                    f"hide_score of group '{group_id}' must be true or false"
+                    f"hide_score of topic group '{group_id}' must be true or false"
                 )
             topic_groups[group_id] = TopicGroup(
                 title=group["title"],
@@ -595,7 +604,7 @@ class Course:
                 if source in group_by_topic:
                     raise ValueError(
                         f"topic '{source}' is in both '{group_by_topic[source]}' "
-                        f"and '{group_id}' groups"
+                        f"and '{group_id}' topic groups"
                     )
                 group_by_topic[source] = group_id
                 relations = relations or {}
@@ -626,7 +635,7 @@ class Course:
             for gated in gates:
                 if group_by_topic.get(gated) != group_by_topic[source]:
                     raise ValueError(
-                        f"gated topic '{gated}' must be in the same group as "
+                        f"gated topic '{gated}' must be in the same topic group as "
                         f"its source '{source}' ('{group_by_topic[source]}')"
                     )
         return _TopicsConfig(
@@ -705,8 +714,9 @@ class Course:
         # against either view, since schedule entries are keyed by
         # (word, topic), not by which Course object selected them.
         #
-        # topic_groups/word_chained_topics/answer_chained_topics/gated_topics/
-        # topic_instructions/cue_generatable_topics/primary_answer_only_topics
+        # areas/topic_groups/word_chained_topics/answer_chained_topics/
+        # gated_topics/topic_instructions/cue_generatable_topics/
+        # primary_answer_only_topics
         # are deliberately left untouched rather than filtered down too: a
         # chain/gate pointing at a topic excluded here just never finds an
         # exercise to expedite
