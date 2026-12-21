@@ -50,7 +50,7 @@ prepositions:
   title:
     ru: Предлоги
     en: Prepositions
-  # /progress shows no score for this group. Use it, for example, for a
+  # /progress doesn't show this group. Use it, for example, for a
   # group that has few exercises yet.
   hide_score: true
   topics:

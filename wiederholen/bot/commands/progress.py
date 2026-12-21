@@ -24,14 +24,11 @@ router = Router()
 
 NOT_STARTED = "🆕"
 FEW_ANSWERS = "⏳"
-SCORE_HIDDEN = "➖"
 
 
 def _get_mark(group_level: GroupLevel) -> str | None:
     if not group_level.is_started:
         return NOT_STARTED
-    if group_level.is_score_hidden:
-        return SCORE_HIDDEN
     if group_level.level is None:
         return FEW_ANSWERS
     return None
@@ -78,7 +75,6 @@ async def command_progress(
             for mark, text in (
                 (NOT_STARTED, locale.progress_not_started),
                 (FEW_ANSWERS, locale.progress_few_answers),
-                (SCORE_HIDDEN, locale.progress_score_hidden),
             )
             if mark in marks
         ]
