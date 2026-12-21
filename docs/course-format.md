@@ -222,13 +222,13 @@ Each group has these keys:
 |---|---|---|
 | `title` | yes | `{ru, en}`, the name of the group in `/topics` and `/progress` |
 | `topics` | no | the topics of the group, each with its settings (see below) |
-| `hide_score` | no | **bot only.** `true` leaves the group out of `/progress`. The line of a group there is its score, so the whole line goes. The topics of the group don't go to "Other topics" either (see [Progress](repetition-schedule.md#groups)). Use it for a group that isn't ready for a score, for example a new group with few exercises. The setting changes nothing else. The learner still sees the group in `/topics`, and its exercises come as usual |
+| `hide_score` | no | **bot only.** `true` leaves the group out of `/progress`. The line of a group there is its score, so the whole line goes (see [Progress](repetition-schedule.md#groups)). Use it for a group that isn't ready for a score, for example a new group with few exercises. The setting changes nothing else. The learner still sees the group in `/topics`, and its exercises come as usual |
 
 The group ids are part of the links from the landing site to the bot (see [Topic groups from a link](bot.md#topic-groups-from-a-link)). A group with a new id doesn't break a link, but the link stops selecting the group. A group id must not contain `-`, because `-` separates the groups in a link. It also must not be a language of the bot, such as `en`, because the first part of a link would then select both. An id that YAML reads as a number or as `true` or `false`, such as `2024` or `yes`, needs quotes.
 
 The course fails to load if a group id breaks these rules, or if a group's `title` or a topic's `instruction` doesn't have a key for each language of the course, or has a key that isn't a language of the bot. It also fails to load if a group or a topic has a key that isn't in its table, or if `hide_score` isn't `true` or `false`.
 
-A topic belongs to one group at most. Learners can't choose a topic that isn't in any group, so the bot shows it only to learners who chose no group.
+A topic belongs to one group at most. Learners can't choose a topic that isn't in any group, so the bot shows it only to learners who chose no group. It also gets no score in `/progress`.
 
 Each topic can have these settings, all optional:
 

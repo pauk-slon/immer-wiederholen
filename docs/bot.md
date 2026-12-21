@@ -339,7 +339,7 @@ In `/topics`, a checked box shows that the exercises come from this group. So wi
 
 The bot applies the selection where it picks something to show. These places are `/wiederholen`, the "next" and "one more lesson" buttons, and the reminder, so no learner gets a reminder about groups that they deselected. The bot intentionally doesn't apply the selection in two places:
 
-- **`/progress`.** It shows the learner's progress in all topics, not only today's focus.
+- **`/progress`.** It shows the learner's progress in all topic groups, not only today's focus.
 - **Answer checks.** The bot checks an exercise that it already showed against the full course, so a chain into an unselected group still schedules progress there.
 
 The daily limit on new words counts all topics, selected or not.

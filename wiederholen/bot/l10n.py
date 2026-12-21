@@ -218,7 +218,6 @@ class Locale:
     progress_title: str
     progress_today: str
     progress_levels_title: str
-    progress_other_topics: str
     progress_not_started: str
     progress_few_answers: str
     nothing_due_text: str
@@ -331,7 +330,6 @@ RU: Final = Locale(
     progress_title="📊 Ваш прогресс",
     progress_today="📝 Сегодня ответов: {answered_count} (верно: {correct_today})",
     progress_levels_title="🎓 Оценки (из 100)",
-    progress_other_topics="Другие темы",
     progress_not_started="заданий по теме ещё не было",
     progress_few_answers="мало ответов, чтобы оценить",
     nothing_due_text="🎉 На сегодня всё! Загляните завтра.",
@@ -419,7 +417,6 @@ EN: Final = Locale(
     progress_title="📊 Your progress",
     progress_today="📝 Answered today: {answered_count} (correct: {correct_today})",
     progress_levels_title="🎓 Scores (out of 100)",
-    progress_other_topics="Other topics",
     progress_not_started="no exercises in this topic yet",
     progress_few_answers="too few answers to assess",
     nothing_due_text="🎉 That's all for today! Come back tomorrow.",
@@ -507,7 +504,6 @@ TR: Final = Locale(
     progress_title="📊 İlerlemeniz",
     progress_today="📝 Bugünkü cevaplar: {answered_count} (doğru: {correct_today})",
     progress_levels_title="🎓 Puanlar (100 üzerinden)",
-    progress_other_topics="Diğer konular",
     progress_not_started="bu konuda henüz alıştırma yok",
     progress_few_answers="henüz yeterli cevap yok",
     nothing_due_text="🎉 Bugünlük bu kadar! Yarın görüşmek üzere!",
@@ -595,7 +591,6 @@ AR: Final = Locale(
     progress_title="📊 تقدمك",
     progress_today="📝 إجابات اليوم: {answered_count} (منها {correct_today} صحيحة)",
     progress_levels_title="🎓 درجاتك (من 100)",
-    progress_other_topics="مواضيع أخرى",
     progress_not_started="لم تتمرن على هذا الموضوع بعد",
     progress_few_answers="الإجابات غير كافية للتقييم",
     nothing_due_text="🎉 هذا كل شيء لليوم! نلتقي غدًا.",

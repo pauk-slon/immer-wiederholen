@@ -71,8 +71,7 @@ class LessonProgress:
 
 @dataclass(frozen=True)
 class GroupLevel:
-    # None for the topics outside every group
-    group_id: str | None
+    group_id: str
     # Whether the learner answered a pair of the group
     is_started: bool
     # From 0 (below the easiest exercises of the group) to 1 (above the
@@ -484,28 +483,20 @@ class Tutor:
 
     def progress(self) -> Progress:
         answered_today, correct_today = self._student_record.get_answer_stats_today()
-        topics_by_group: dict[str | None, frozenset[Topic]] = {
-            group_id: group.topics
-            for group_id, group in self._course.topic_groups.items()
-            if not group.hide_score
-        }
-        topics_by_group[None] = frozenset(
-            topic
-            for word_topics in self._exercises_by_word_topic.values()
-            for topic in word_topics
-        ).difference(*(group.topics for group in self._course.topic_groups.values()))
         return Progress(
             answered_today=answered_today,
             correct_today=correct_today,
             group_levels=tuple(
                 group_level
-                for group_id, topics in topics_by_group.items()
-                if (group_level := self._get_group_level(group_id, topics)) is not None
+                for group_id, group in self._course.topic_groups.items()
+                if not group.hide_score
+                and (group_level := self._get_group_level(group_id, group.topics))
+                is not None
             ),
         )
 
     def _get_group_level(
-        self, group_id: str | None, topics: frozenset[Topic]
+        self, group_id: str, topics: frozenset[Topic]
     ) -> GroupLevel | None:
         difficulties: list[float] = []
         results: list[tuple[float, bool]] = []
