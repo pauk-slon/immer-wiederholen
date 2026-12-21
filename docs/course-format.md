@@ -190,7 +190,7 @@ A course fails to load if:
 
 ## topics.yaml
 
-`topics.yaml` puts topics into groups. Learners choose groups with `/topics`. If a learner chooses no group, the exercises come from all groups. The bot lists the groups in file order.
+`topics.yaml` puts topics into groups. Learners choose groups with `/topics`. If a learner chooses no group, the exercises come from the groups of the empty selection. Without [areas](#areas), these are all groups. The bot lists the groups in file order.
 
 ```yaml
 verbs:                      # group id
@@ -222,11 +222,12 @@ Each group has these keys:
 |---|---|---|
 | `title` | yes | `{ru, en}`, the name of the group in `/topics` and `/progress` |
 | `topics` | no | the topics of the group, each with its settings (see below) |
+| `area` | if the course has areas | the id of one of the [areas](#areas) in `course.yaml` |
 | `hide_score` | no | **bot only.** `true` leaves the group out of `/progress`. The line of a group there is its score, so the whole line goes. The topics of the group don't go to "Other topics" either (see [Progress](repetition-schedule.md#groups)). Use it for a group that isn't ready for a score, for example a new group with few exercises. The setting changes nothing else. The learner still sees the group in `/topics`, and its exercises come as usual |
 
 The group ids are part of the links from the landing site to the bot (see [Topic groups from a link](bot.md#topic-groups-from-a-link)). A group with a new id doesn't break a link, but the link stops selecting the group. A group id must not contain `-`, because `-` separates the groups in a link. It also must not be a language of the bot, such as `en`, because the first part of a link would then select both.
 
-The course fails to load if a group's `title` or a topic's `instruction` doesn't have a key for each language of the course, or has a key that isn't a language of the bot. It also fails to load if a group or a topic has a key that isn't in its table, or if `hide_score` isn't `true` or `false`.
+The course fails to load if a group id breaks these rules, or if a group's `title` or a topic's `instruction` doesn't have a key for each language of the course, or has a key that isn't a language of the bot. It also fails to load if a group or a topic has a key that isn't in its table, or if `hide_score` isn't `true` or `false`.
 
 A topic belongs to one group at most. Learners can't choose a topic that isn't in any group, so the bot shows it only to learners who chose no group.
 
@@ -290,7 +291,60 @@ default_language: en
 
 If you remove a language from `languages`, the chats with this language keep it stored. These learners see the default language. If you add the language again, they get it back (see [The /language setting](bot.md#the-language-setting)).
 
-Both keys are required. A default in the code would hide a choice that the author of the course must make. The course fails to load if a key is missing, if `languages` is empty, has a language twice or has a language that the bot doesn't have, or if `default_language` isn't in `languages`.
+Both language keys are required. A default in the code would hide a choice that the author of the course must make. The course fails to load if a key is missing, if `languages` is empty, has a language twice or has a language that the bot doesn't have, or if `default_language` isn't in `languages`.
+
+`course.yaml` can also have [areas](#areas).
+
+### Areas
+
+An area is a part of the language that topic groups belong to, such as grammar or vocabulary. Areas are optional. A course without them shows its topic groups in one list.
+
+The loader reads areas, but the bot and the web app don't use them yet. Until then, `/topics` and `/progress` show no headings, and every area is in the empty selection (see [#508](https://github.com/pauk-slon/immer-wiederholen/issues/508)).
+
+```yaml
+languages: [ru, en]
+default_language: en
+areas:                      # in the order of /topics and /progress
+  grammar:                  # area id
+    title:
+      ru: Грамматика
+      en: Grammar
+  vocabulary:
+    title:
+      ru: Лексика
+      en: Vocabulary
+```
+
+Each topic group of `topics.yaml` then names its area:
+
+```yaml
+vocabulary_art:
+  area: vocabulary
+  title:
+    ru: "Лексика: искусство"
+    en: "Vocabulary: art"
+  topics:
+    art_meaning:
+```
+
+Each area has these keys:
+
+| Key | Required | Meaning |
+|---|---|---|
+| `title` | yes | `{ru, en}`, the heading of the area in `/topics` and `/progress` |
+| `opt_in` | no | `true` leaves the topic groups of the area out of the empty selection. A learner gets them only after choosing them. This setting isn't supported yet, and the course fails to load with it (see [#508](https://github.com/pauk-slon/immer-wiederholen/issues/508)) |
+
+An area id follows the rules of a group id. It also must not be the id of a topic group, so that a link can carry area ids later, next to group ids.
+
+The course fails to load if:
+
+- an area id breaks these rules, or an area has a key that isn't in its table
+- an area's `title` doesn't have a key for each language of the course, or has a key that isn't a language of the bot
+- a group names an area that `course.yaml` doesn't have
+- the course has areas, and a group names no area
+- an area has no group, because `/topics` would show an empty heading
+- the course has areas, and a topic of `exercises.yaml` isn't in a group. `/progress` would need a heading for such topics
+- every area is `opt_in`, because the empty selection would have no exercises
 
 ## bot.yaml
 

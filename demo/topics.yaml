@@ -1,7 +1,8 @@
 # Format reference: docs/course-format.md
 #
 # Topic groups, in the order /topics shows them. Every topic in
-# exercises.yaml belongs to exactly one group.
+# exercises.yaml belongs to exactly one group. A group id must not contain
+# "-" and must not be a language of the bot, because /start links carry it.
 #
 # Topics are linked per word: answering one topic for a word affects the
 # linked topics for the same word (or, with chains_by_answer, for the word
@@ -18,6 +19,8 @@ verbs:
   title:
     ru: Глаголы
     en: Verbs
+  # One of the areas of course.yaml. Needed when the course has areas.
+  area: grammar
   topics:
     partizip_ii:
       # Answering partizip_ii for a word brings that word's
@@ -50,6 +53,7 @@ prepositions:
   title:
     ru: Предлоги
     en: Prepositions
+  area: vocabulary
   # /progress doesn't show this group. Use it, for example, for a
   # group that has few exercises yet.
   hide_score: true

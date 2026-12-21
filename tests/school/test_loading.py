@@ -5,7 +5,8 @@ import pytest
 
 from tests.conftest import TmpYamlFile
 from tests.plugins.curriculum import make_exercise, make_exercise_data
-from wiederholen.school.curriculum import Course, Exercise, TopicGroup
+from wiederholen.school.curriculum import Area, Course, Exercise, TopicGroup
+from wiederholen.school.i18n import Language
 
 
 class TestExerciseValidation:
@@ -975,5 +976,245 @@ class TestCourseLanguages:
             pytest.raises(ValueError, match="instruction keys must be a subset"),
             tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
             tmp_yaml_file(topics, filename="topics.yaml"),
+        ):
+            Course.load(tmp_path)
+
+
+_AREAS = {
+    "grammar": {"title": {"ru": "Грамматика", "en": "Grammar"}},
+    "vocabulary": {"title": {"ru": "Лексика", "en": "Vocabulary"}},
+}
+_COURSE_WITH_AREAS = {
+    "languages": ["ru", "en"],
+    "default_language": "ru",
+    "areas": _AREAS,
+}
+_TITLE: dict[Language, str] = {"ru": "Группа", "en": "Group"}
+_TOPICS_IN_AREAS = {
+    "verbs": {"title": _TITLE, "area": "grammar", "topics": {"government": None}},
+    "art": {"title": _TITLE, "area": "vocabulary", "topics": {"art_meaning": None}},
+}
+
+
+class TestAreas:
+    def test_loads_areas_in_order_and_the_area_of_each_topic_group(
+        self, tmp_path: Path, tmp_yaml_file: TmpYamlFile
+    ) -> None:
+        with (
+            tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
+            tmp_yaml_file(_TOPICS_IN_AREAS, filename="topics.yaml"),
+            tmp_yaml_file(_COURSE_WITH_AREAS, filename="course.yaml"),
+        ):
+            course = Course.load(tmp_path)
+
+        assert course.areas == {
+            "grammar": Area(title={"ru": "Грамматика", "en": "Grammar"}),
+            "vocabulary": Area(title={"ru": "Лексика", "en": "Vocabulary"}),
+        }
+        assert list(course.areas) == ["grammar", "vocabulary"]
+        assert course.topic_groups["verbs"].area == "grammar"
+        assert course.topic_groups["art"].area == "vocabulary"
+
+    def test_a_course_without_areas_has_every_topic_group_in_the_empty_selection(
+        self, tmp_path: Path, tmp_yaml_file: TmpYamlFile
+    ) -> None:
+        topics = {
+            "verbs": {"title": _TITLE, "topics": {"government": None}},
+            "nouns": {"title": _TITLE, "topics": {"genus": None}},
+        }
+        with (
+            tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
+            tmp_yaml_file(topics, filename="topics.yaml"),
+        ):
+            course = Course.load(tmp_path)
+
+        assert course.areas == {}
+        assert course.empty_selection_groups == ("verbs", "nouns")
+
+    def test_the_empty_selection_leaves_out_the_topic_groups_of_an_opt_in_area(
+        self,
+    ) -> None:
+        course = Course(
+            [make_exercise()],
+            areas={
+                "grammar": Area(title=_TITLE),
+                "vocabulary": Area(title=_TITLE, opt_in=True),
+            },
+            topic_groups={
+                "verbs": TopicGroup(_TITLE, frozenset({"a"}), area="grammar"),
+                "art": TopicGroup(_TITLE, frozenset({"b"}), area="vocabulary"),
+                "nouns": TopicGroup(_TITLE, frozenset({"c"}), area="grammar"),
+            },
+        )
+
+        assert course.empty_selection_groups == ("verbs", "nouns")
+
+    def test_opt_in_isnt_supported_yet(
+        self, tmp_path: Path, tmp_yaml_file: TmpYamlFile
+    ) -> None:
+        config = _COURSE_WITH_AREAS | {
+            "areas": _AREAS | {"vocabulary": _AREAS["vocabulary"] | {"opt_in": True}}
+        }
+        with (
+            pytest.raises(ValueError, match="opt_in of area 'vocabulary' isn't"),
+            tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
+            tmp_yaml_file(_TOPICS_IN_AREAS, filename="topics.yaml"),
+            tmp_yaml_file(config, filename="course.yaml"),
+        ):
+            Course.load(tmp_path)
+
+    @pytest.mark.parametrize(
+        ("area", "error", "message"),
+        [
+            (
+                {"title": _TITLE, "hidden": True},
+                ValueError,
+                r"unknown keys \['hidden'\]",
+            ),
+            ({}, ValueError, "must have a title"),
+            ({"title": _TITLE, "opt_in": "no"}, TypeError, "must be true or false"),
+            (
+                {"title": {"ru": "Лексика"}},
+                ValueError,
+                "'vocabulary' title has no text",
+            ),
+            ({"title": {"de": "Wortschatz"}}, ValueError, "must be a subset"),
+        ],
+    )
+    def test_a_wrong_area_raises(
+        self,
+        tmp_path: Path,
+        tmp_yaml_file: TmpYamlFile,
+        area: dict,
+        error: type[Exception],
+        message: str,
+    ) -> None:
+        config = _COURSE_WITH_AREAS | {"areas": _AREAS | {"vocabulary": area}}
+        with (
+            pytest.raises(error, match=message),
+            tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
+            tmp_yaml_file(_TOPICS_IN_AREAS, filename="topics.yaml"),
+            tmp_yaml_file(config, filename="course.yaml"),
+        ):
+            Course.load(tmp_path)
+
+    @pytest.mark.parametrize(
+        ("area_id", "message"),
+        [
+            ("word-lists", "must not contain '-'"),
+            ("en", "must not be a language of the bot"),
+        ],
+    )
+    def test_a_wrong_area_id_raises(
+        self, tmp_path: Path, tmp_yaml_file: TmpYamlFile, area_id: str, message: str
+    ) -> None:
+        config = _COURSE_WITH_AREAS | {"areas": {area_id: _AREAS["grammar"]}}
+        with (
+            pytest.raises(ValueError, match=f"area id '{area_id}' {message}"),
+            tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
+            tmp_yaml_file(config, filename="course.yaml"),
+        ):
+            Course.load(tmp_path)
+
+    @pytest.mark.parametrize(
+        ("group_id", "message"),
+        [
+            ("verb-government", "must not contain '-'"),
+            ("ru", "must not be a language of the bot"),
+        ],
+    )
+    def test_a_wrong_topic_group_id_raises(
+        self, tmp_path: Path, tmp_yaml_file: TmpYamlFile, group_id: str, message: str
+    ) -> None:
+        topics = {group_id: {"title": _TITLE, "topics": {"government": None}}}
+        with (
+            pytest.raises(ValueError, match=f"topic group id '{group_id}' {message}"),
+            tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
+            tmp_yaml_file(topics, filename="topics.yaml"),
+        ):
+            Course.load(tmp_path)
+
+    @pytest.mark.parametrize(
+        ("topics", "message"),
+        [
+            (
+                _TOPICS_IN_AREAS | {"nouns": {"title": _TITLE, "topics": {}}},
+                "topic group 'nouns' must name an area",
+            ),
+            (
+                _TOPICS_IN_AREAS
+                | {"nouns": {"title": _TITLE, "area": "nouns", "topics": {}}},
+                "names the area 'nouns', which course.yaml doesn't have",
+            ),
+            (
+                {"verbs": _TOPICS_IN_AREAS["verbs"]},
+                "area 'vocabulary' has no topic group",
+            ),
+            (
+                _TOPICS_IN_AREAS
+                | {"grammar": {"title": _TITLE, "area": "grammar", "topics": {}}},
+                "topic group id 'grammar' is also an area id",
+            ),
+            (
+                {
+                    "verbs": {"title": _TITLE, "area": "grammar", "topics": {}},
+                    "art": _TOPICS_IN_AREAS["art"],
+                },
+                r"topics \['government'\] must be in a topic group",
+            ),
+        ],
+    )
+    def test_a_course_with_areas_raises_on_a_wrong_topic_group(
+        self, tmp_path: Path, tmp_yaml_file: TmpYamlFile, topics: dict, message: str
+    ) -> None:
+        with (
+            pytest.raises(ValueError, match=message),
+            tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
+            tmp_yaml_file(topics, filename="topics.yaml"),
+            tmp_yaml_file(_COURSE_WITH_AREAS, filename="course.yaml"),
+        ):
+            Course.load(tmp_path)
+
+    def test_a_course_with_areas_needs_topics_yaml(
+        self, tmp_path: Path, tmp_yaml_file: TmpYamlFile
+    ) -> None:
+        with (
+            pytest.raises(ValueError, match="has no topic group"),
+            tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
+            tmp_yaml_file(_COURSE_WITH_AREAS, filename="course.yaml"),
+        ):
+            Course.load(tmp_path)
+
+    def test_an_area_of_a_topic_group_needs_areas_in_course_yaml(
+        self, tmp_path: Path, tmp_yaml_file: TmpYamlFile
+    ) -> None:
+        with (
+            pytest.raises(ValueError, match="which course.yaml doesn't have"),
+            tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
+            tmp_yaml_file(_TOPICS_IN_AREAS, filename="topics.yaml"),
+        ):
+            Course.load(tmp_path)
+
+    def test_a_course_of_opt_in_areas_only_raises(self) -> None:
+        course = Course(
+            [make_exercise()],
+            areas={"vocabulary": Area(title=_TITLE, opt_in=True)},
+            topic_groups={
+                "art": TopicGroup(
+                    _TITLE, frozenset({make_exercise().topic}), area="vocabulary"
+                )
+            },
+        )
+        with pytest.raises(ValueError, match="at least one area must not be opt_in"):
+            course._check_areas()
+
+    def test_areas_that_arent_a_mapping_raise(
+        self, tmp_path: Path, tmp_yaml_file: TmpYamlFile
+    ) -> None:
+        config = _COURSE_WITH_AREAS | {"areas": ["grammar", "vocabulary"]}
+        with (
+            pytest.raises(TypeError, match="areas must be a mapping of area ids"),
+            tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
+            tmp_yaml_file(config, filename="course.yaml"),
         ):
             Course.load(tmp_path)

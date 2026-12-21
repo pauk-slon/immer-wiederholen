@@ -5,3 +5,15 @@
 languages: [ru, en]
 # One of languages, for a learner whose language the course doesn't have
 default_language: en
+# The areas of the language, in the order of /topics and /progress. Each
+# topic group in topics.yaml names one of them. A course without areas shows
+# its topic groups in one list.
+areas:
+  grammar:
+    title:
+      ru: Грамматика
+      en: Grammar
+  vocabulary:
+    title:
+      ru: Лексика
+      en: Vocabulary
