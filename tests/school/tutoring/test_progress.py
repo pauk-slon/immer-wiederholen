@@ -72,7 +72,6 @@ def test_a_group_that_hides_its_score_isnt_shown() -> None:
 
     progress = Tutor(course, record).progress()
 
-    # Its topics don't go to the topics outside every group either
     assert progress.group_levels == (
         GroupLevel(group_id="nouns", is_started=False, level=None),
     )
@@ -261,7 +260,7 @@ def test_a_group_counts_the_pairs_of_all_its_topics() -> None:
     assert progress.group_levels[0].level is not None
 
 
-def test_topics_outside_every_group_come_last_as_one_group() -> None:
+def test_topics_outside_every_group_arent_shown() -> None:
     verb = make_exercise(word="gehen", topic="partizip_ii", level=["A1"])
     noun = make_exercise(word="Haus", topic="genus", answer="das", level=["A1"])
     record = {
@@ -273,18 +272,16 @@ def test_topics_outside_every_group_come_last_as_one_group() -> None:
 
     progress = Tutor(_course([verb, noun], verbs={"partizip_ii"}), record).progress()
 
-    assert [level.group_id for level in progress.group_levels] == ["verbs", None]
+    assert [level.group_id for level in progress.group_levels] == ["verbs"]
 
 
-def test_a_course_without_groups_is_one_group() -> None:
+def test_a_course_without_groups_has_no_levels() -> None:
     exercises = _verbs({"gehen": ["A1"], "fahren": ["A2"]})
     record = {"word_schedule": {"gehen": {"partizip_ii": _entry(1)}}}
 
     progress = Tutor(Course(exercises), record).progress()
 
-    assert progress.group_levels == (
-        GroupLevel(group_id=None, is_started=True, level=None),
-    )
+    assert progress.group_levels == ()
 
 
 def _level_of_one_pair(entry: dict) -> float | None:

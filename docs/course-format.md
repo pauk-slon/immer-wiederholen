@@ -222,7 +222,7 @@ Each group has these keys:
 |---|---|---|
 | `title` | yes | `{ru, en}`, the name of the group in `/topics` and `/progress` |
 | `topics` | no | the topics of the group, each with its settings (see below) |
-| `hide_score` | no | **bot only.** `true` leaves the group out of `/progress`. The line of a group there is its score, so the whole line goes. The topics of the group don't go to "Other topics" either (see [Progress](repetition-schedule.md#groups)). Use it for a group that isn't ready for a score, for example a new group with few exercises. The setting changes nothing else. The learner still sees the group in `/topics`, and its exercises come as usual |
+| `hide_score` | no | **bot only.** `true` leaves the group out of `/progress`. The line of a group there is its score, so the whole line goes. (see [Progress](repetition-schedule.md#groups)). Use it for a group that isn't ready for a score, for example a new group with few exercises. The setting changes nothing else. The learner still sees the group in `/topics`, and its exercises come as usual |
 
 The group ids are part of the links from the landing site to the bot (see [Topic groups from a link](bot.md#topic-groups-from-a-link)). A group with a new id doesn't break a link, but the link stops selecting the group. A group id must not contain `-`, because `-` separates the groups in a link. It also must not be a language of the bot, such as `en`, because the first part of a link would then select both.
 

@@ -181,7 +181,7 @@ async def test_reflects_the_streak(
     assert requests[0].text == f"{RU.progress_title}\n\n{today}\n{streak_line}"
 
 
-async def test_names_the_topics_outside_every_group(
+async def test_leaves_out_the_topics_outside_every_group(
     feed_message: FeedMessage,
     seed_student_record: SeedStudentRecord,
     student_id: StudentID,
@@ -206,12 +206,7 @@ async def test_names_the_topics_outside_every_group(
         "/progress", course=Course([make_exercise(level=["A1"])])
     )
 
-    assert requests[0].text.startswith(
-        f"{RU.progress_title}\n\n"
-        f"{RU.progress_levels_title}\n"
-        f"{RU.progress_other_topics}: {FEW_ANSWERS}\n"
-        f"<i>{FEW_ANSWERS} — {RU.progress_few_answers}</i>\n\n"
-    )
+    assert RU.progress_levels_title not in requests[0].text
 
 
 async def test_escapes_the_title_of_a_group(
