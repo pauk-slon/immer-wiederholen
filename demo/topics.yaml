@@ -55,11 +55,6 @@ areas:
               ru: Расставьте слова в правильном порядке
               en: Arrange the words in the correct order
 
-  vocabulary:
-    title:
-      ru: Лексика
-      en: Vocabulary
-    groups:
       prepositions:
         title:
           ru: Предлоги
@@ -78,3 +73,18 @@ areas:
               ru: Напишите пропущенное слово
               en: Enter the missing word
             cue_generation: true
+
+  vocabulary:
+    title:
+      ru: Лексика
+      en: Vocabulary
+    groups:
+      art:
+        title:
+          ru: Искусство и музеи
+          en: Art and museums
+        topics:
+          art_meaning:
+            instruction:
+              ru: Выберите слово по смыслу
+              en: Choose the word that fits
