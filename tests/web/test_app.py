@@ -12,11 +12,14 @@ from tests.plugins.curriculum import make_exercise, make_exercise_data
 from tests.plugins.telegram_login import TelegramLoginPayloadFactory
 from wiederholen.school import (
     Course,
+    Exercise,
+    Language,
     RedisStudentIdentityStore,
     RedisStudentRecordBook,
     StudentIdentityStore,
     StudentRecordBook,
 )
+from wiederholen.school.curriculum import Area, TopicGroup
 from wiederholen.web.app import (
     check_answer,
     check_recall,
@@ -221,6 +224,21 @@ async def test_next_exercise_sets_the_same_cookie_again(
     assert second.cookies.get("wiederholen_student_id") == first_cookie
 
 
+def _course_with_an_opt_in_area(*exercises: Exercise) -> Course:
+    title: dict[Language, str] = {"ru": "Тема", "en": "Topic"}
+    return Course(
+        list(exercises),
+        areas={
+            "grammar": Area(title=title),
+            "vocabulary": Area(title=title, opt_in=True),
+        },
+        topic_groups={
+            "verbs": TopicGroup(title, frozenset({"government"}), area="grammar"),
+            "art": TopicGroup(title, frozenset({"art_meaning"}), area="vocabulary"),
+        },
+    )
+
+
 async def test_next_exercise_restricts_to_the_given_topics(
     web_app_factory: WebAppFactory,
 ) -> None:
@@ -236,16 +254,44 @@ async def test_next_exercise_restricts_to_the_given_topics(
     assert response.json()["topic"] == "partizip_ii"
 
 
-async def test_next_exercise_with_empty_topics_draws_from_the_whole_course(
+async def test_next_exercise_with_empty_topics_draws_from_the_empty_selection(
     web_app_factory: WebAppFactory,
 ) -> None:
     government = make_exercise(word="warten", topic="government")
-    app = web_app_factory(Course([government]))
+    art = make_exercise(word="das Gemälde", topic="art_meaning")
+    app = web_app_factory(_course_with_an_opt_in_area(government, art))
 
     async with AsyncTestClient(app=app, base_url="https://testserver.local") as client:
         response = await client.post("/api/exercise/next", json={"topics": []})
 
     assert response.json()["topic"] == "government"
+
+
+async def test_next_exercise_with_empty_topics_leaves_out_an_opt_in_area(
+    web_app_factory: WebAppFactory,
+) -> None:
+    art = make_exercise(word="das Gemälde", topic="art_meaning")
+    app = web_app_factory(_course_with_an_opt_in_area(art))
+
+    async with AsyncTestClient(app=app, base_url="https://testserver.local") as client:
+        response = await client.post("/api/exercise/next", json={"topics": []})
+
+    assert response.status_code == 200
+    assert response.json() is None
+
+
+async def test_next_exercise_gives_the_topics_of_an_opt_in_area_it_names(
+    web_app_factory: WebAppFactory,
+) -> None:
+    art = make_exercise(word="das Gemälde", topic="art_meaning")
+    app = web_app_factory(_course_with_an_opt_in_area(art))
+
+    async with AsyncTestClient(app=app, base_url="https://testserver.local") as client:
+        response = await client.post(
+            "/api/exercise/next", json={"topics": ["art_meaning"]}
+        )
+
+    assert response.json()["topic"] == "art_meaning"
 
 
 async def test_next_exercise_returns_null_when_nothing_matches_the_topics(

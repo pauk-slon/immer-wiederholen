@@ -3,7 +3,7 @@
 `wiederholen.web` is the second frontend to `wiederholen.school`, next to the Telegram bot. It is a [Litestar](https://litestar.dev/) app with a small JSON API and two pages that use one web component. It runs as its own process (`python -m wiederholen.web`, port 8000, see [Configuration](configuration.md)).
 
 - **The widget**, `<german-exercise-widget>`, is embedded on landing pages. The name is from the first course, and the widget works with any course. A page about a grammar topic embeds a widget that is limited to that topic.
-- **The standalone app** at `/` is the same widget as a full page. It uses the whole course.
+- **The standalone app** at `/` is the same widget as a full page. It uses the empty selection, like a bot learner without a selection.
 
 Learners who log in with Telegram share their progress with the bot (see [Telegram login](#telegram-login)). The web app doesn't have some features of the bot. These are topic selection, reminders, lesson recalls, illustrations and hints from grammar classes.
 
@@ -43,7 +43,7 @@ Content-Type: application/json
 
 Each exercise endpoint calls one method of `Tutor`. These are `next_exercise()`, `check_answer()`, `request_recall()` and `check_recall()`. The endpoints behave like the bot, with the same side effects. For example, a request for an optional recall shortens the next interval of the pair, and a repeated recall avoids the previous one (see [Repetition schedule](repetition-schedule.md)).
 
-**`topics`** limits the exercise to those topics through `Course.restricted_to()`. The limit applies to one request, and the server doesn't store it, so the progress of a learner includes every page where they practiced. An empty list means the whole course. This is how the standalone app works without a list of all topics. The other three exercise endpoints don't restrict anything by `topics`. They use it only to find the right session (see below).
+**`topics`** limits the exercise to those topics through `Course.restricted_to()`. The limit applies to one request, and the server doesn't store it, so the progress of a learner includes every page where they practiced. An empty list means the [empty selection](glossary.md#the-course) (`Course.empty_selection`). This is how the standalone app works without a list of topics. A list can name topics of an area with `opt_in`, for example on a page about vocabulary. The other three exercise endpoints don't restrict anything by `topics`. They use it only to find the right session (see below).
 
 **The exercise** (`ExerciseDTO`) never includes the answer:
 
@@ -100,7 +100,7 @@ The topics are part of the key, because all pages on the domain share the cookie
 
 | Attribute | Meaning |
 |---|---|
-| `topics` | comma-separated topics to practice. Empty or missing means all topics |
+| `topics` | comma-separated topics to practice. Empty or missing means the empty selection |
 | `lang` | `ru` (the default), `en`, `tr` or `ar`, for both the exercise and the widget's own texts. It must be a language of the course (see [Course format](course-format.md#courseyaml)), so a widget for a course without `ru` needs it |
 | `api-base` | the location of the API. The default is the origin that `widget.js` was loaded from |
 | `recall` | enables recalls (off by default) |
@@ -199,7 +199,7 @@ Without these reports, a failure in the browser appears only as a line in the ac
 
 ## The standalone app
 
-The web app serves [`static/app/`](https://github.com/pauk-slon/immer-wiederholen/tree/main/wiederholen/web/static/app) at `/`. The app is the same `<german-exercise-widget>`, as the main content of the page and without `topics`, so it uses the whole course. It enables `recall` and the Telegram login. The app is meant to grow toward the features of the bot, and an embedded widget stays a light sample. Both pages use one component and differ only in attributes and two size properties, so every fix applies to both.
+The web app serves [`static/app/`](https://github.com/pauk-slon/immer-wiederholen/tree/main/wiederholen/web/static/app) at `/`. The app is the same `<german-exercise-widget>`, as the main content of the page and without `topics`, so it uses the empty selection. It enables `recall` and the Telegram login. The app is meant to grow toward the features of the bot, and an embedded widget stays a light sample. The app has no topic selection yet, and it doesn't see the selection of the bot. So a learner who logged in with Telegram and selected an area with `opt_in` in the bot doesn't get it in the app (see [#514](https://github.com/pauk-slon/immer-wiederholen/issues/514)). Both pages use one component and differ only in attributes and two size properties, so every fix applies to both.
 
 The app loads `widget.js` from `/widget/widget.js` on the same origin. The page sets `--gew-max-width: 36rem` and `--gew-height: 26rem` for a bigger card, because practice is the only purpose of the page.
 

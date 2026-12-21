@@ -279,13 +279,11 @@ async def next_exercise(
         request, state["student_identity_store"]
     )
 
-    # An empty topics list means "no restriction" — the whole course — not
-    # "restrict to nothing": Course.restricted_to([]) would otherwise filter
-    # every exercise out, since an empty frozenset matches no topic. This is
-    # what lets the standalone app practice across the whole course without
-    # needing to know (or send) every topic name up front, unlike a landing
-    # page's embedded widget, which always names its own specific topics.
-    restricted_course = course.restricted_to(data.topics) if data.topics else course
+    # An empty topics list is the empty selection, as for a learner of the
+    # bot who chose no topic group. The standalone app sends it
+    restricted_course = (
+        course.restricted_to(data.topics) if data.topics else course.empty_selection
+    )
     lesson = await session_store.get_lesson(student_id, data.topics)
     async with _check_out_record(student_record_book, student_id) as student_record:
         exercise = Tutor(

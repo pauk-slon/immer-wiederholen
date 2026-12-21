@@ -190,7 +190,7 @@ A course fails to load if:
 
 ## topics.yaml
 
-`topics.yaml` puts topics into topic groups, and topic groups into areas. Learners choose topic groups with `/topics`. A learner who chooses no topic group has the empty selection, and the exercises come from the topic groups of the areas without `opt_in`. The bot lists the areas, and the topic groups in each area, in file order.
+`topics.yaml` puts topics into topic groups, and topic groups into areas. Learners select topic groups with `/topics`. A learner who selects no topic group has the empty selection, and the exercises come from the topic groups of the areas without `opt_in`. The bot lists the areas, and the topic groups in each area, in file order.
 
 ```yaml
 areas:
@@ -237,7 +237,7 @@ areas:
 
 An area is a part of the language that topic groups belong to, such as grammar or vocabulary. A course with one kind of material has one area.
 
-`/topics` and `/progress` show the areas as headings. `/progress` shows no headings if only one area has shown topic groups. The web app doesn't use areas yet.
+`/topics` and `/progress` show the areas as headings. `/progress` shows no headings if only one area has shown topic groups. The web app shows no areas.
 
 Each area has these keys:
 
@@ -245,7 +245,11 @@ Each area has these keys:
 |---|---|---|
 | `title` | yes | `{ru, en}`, the heading of the area in `/topics` and `/progress` |
 | `groups` | yes | the topic groups of the area (see below) |
-| `opt_in` | no | `true` leaves the topic groups of the area out of the empty selection. A learner gets them only after choosing them. Use it for an area that the learners of the course don't expect, such as vocabulary in a grammar course. A learner who chose every topic group of the other areas has the empty selection. So `opt_in` on an area that learners already have takes it away from such learners. This setting isn't supported yet, because the web app still gives the whole course, and the course fails to load with it (see [#508](https://github.com/pauk-slon/immer-wiederholen/issues/508)) |
+| `opt_in` | no | `true` leaves the topic groups of the area out of the [empty selection](glossary.md#the-course). A learner gets them only after selecting them in `/topics`. Use it for an area that the learners of the course don't expect, such as vocabulary in a grammar course |
+
+`opt_in` applies wherever the empty selection applies. The bot gives the empty selection to a learner who selected nothing, and the web app gives it when a request has no `topics`, as in the standalone app. A widget that names topics of an area with `opt_in` gives these topics.
+
+`opt_in` on an area that learners already have takes it away from some of them. A learner who selected every topic group of the other areas has the empty selection, so this learner loses the area.
 
 ### Topic groups
 
@@ -287,7 +291,7 @@ The course fails to load if:
 - an area's `groups` isn't a mapping, or an area has no topic group, because `/topics` would show an empty heading
 - two areas have a topic group with the same id
 - a topic is in two topic groups
-- a topic of `exercises.yaml` isn't in a topic group. The empty selection has only topic groups, and a learner can't choose such a topic, so no learner would get it
+- a topic of `exercises.yaml` isn't in a topic group. The empty selection has only topic groups, and a learner can't select such a topic, so no learner would get it
 - every area is `opt_in`, because the empty selection would have no exercises
 
 ### Linking topics
@@ -311,7 +315,7 @@ The pair waits a day, because on the same day the learner would answer the secon
 - **`gates`**. The bot doesn't show `partizip_ii_meaning` for `singen` until the learner answers `partizip_ii` for `singen`. After that, the gate schedules the pair for the next day, like a chain. Use a gate when one topic makes sense only after another. For example, a sentence with a Partizip II form makes sense only after the learner has practiced the form itself. Gates are not derived from chains (see [ADR 0012](adr/0012-gates-declared-explicitly.md)).
 - **`chains_by_answer`**. Answering `verb_preposition` for `warten` (answer `auf`) schedules `preposition_meaning` for **`auf`**. Use it when the next topic is about the answer, not the word.
 
-Chains can cross groups, but gates can't. A gated topic must be in the same group as the topic that gates it. Otherwise a learner who chooses only its group could never unlock it. Two topics must not gate each other, because then neither of them would ever unlock.
+Chains can cross groups, but gates can't. A gated topic must be in the same group as the topic that gates it. Otherwise a learner who selects only its group could never unlock it. Two topics must not gate each other, because then neither of them would ever unlock.
 
 [Repetition schedule](repetition-schedule.md) describes how links interact with the rest of the schedule, such as the daily limit on new words and due reviews.
 

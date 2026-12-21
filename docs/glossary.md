@@ -18,11 +18,11 @@ This page defines the terms that the other pages use. Each term has one meaning.
 
 **Topic.** What an exercise practices about a word, such as the grammar point `partizip_ii` or the vocabulary of a theme. Two topics can practice the same thing in different ways, such as `partizip_ii` and `partizip_ii_meaning`.
 
-**Topic group.** A named set of topics in `topics.yaml`. The learner chooses topic groups in `/topics`.
+**Topic group.** A named set of topics in `topics.yaml`. The learner selects topic groups in `/topics`.
 
 **Area.** A part of the language that topic groups belong to, such as grammar or vocabulary (see [Areas](course-format.md#areas)).
 
-**Empty selection.** The selection of a learner who chose no topic group. Its exercises come from the topic groups of the areas without `opt_in` (`Course.empty_selection_groups`).
+**Empty selection.** The selection of a learner who selected no topic group, and of the web app without `topics`. Its exercises come from the topic groups of the areas without `opt_in` (`Course.empty_selection_groups`, `Course.empty_selection`).
 
 **Pair.** One word in one topic, such as `singen` in `partizip_ii`. The schedule has one entry for each pair.
 

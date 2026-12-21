@@ -89,6 +89,17 @@ async def test_a_selected_opt_in_area_shows_its_groups(
         assert any(_CASE.question in text for text in _sent_texts(requests))
 
 
+async def test_every_selected_area_shows_an_opt_in_area_too(
+    state: FSMContext, feed_message: FeedMessage
+) -> None:
+    await state.update_data(topic_areas=["grammar", "vocabulary"])
+    course = _with_cases_in_an_opt_in_area(_course(_CASE))
+
+    requests = await feed_message("/wiederholen", course=course)
+
+    assert any(_CASE.question in text for text in _sent_texts(requests))
+
+
 async def test_ignores_a_selection_the_course_no_longer_has(
     state: FSMContext, feed_message: FeedMessage
 ) -> None:

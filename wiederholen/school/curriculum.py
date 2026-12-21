@@ -490,6 +490,18 @@ class Course:
             if not self.areas[group.area].opt_in
         )
 
+    @cached_property
+    def empty_selection(self) -> Self:
+        # What a learner who chose no topic group practices
+        return self.restricted_to_groups(self.empty_selection_groups)
+
+    def restricted_to_groups(self, groups: Collection[str]) -> Self:
+        if set(groups) == set(self.topic_groups):
+            return self
+        return self.restricted_to(
+            topic for group_id in groups for topic in self.topic_groups[group_id].topics
+        )
+
     @staticmethod
     def _load_exercises(path: Path) -> list[Exercise]:
         with open(path) as f:
@@ -526,10 +538,6 @@ class Course:
             opt_in = area.get("opt_in", False)
             if not isinstance(opt_in, bool):
                 raise TypeError(f"opt_in of area {area_id!r} must be true or false")
-            # Until the bot and the web app leave such an area out of the
-            # empty selection, it would reach every learner (#508)
-            if opt_in:
-                raise ValueError(f"opt_in of area {area_id!r} isn't supported yet")
             areas[area_id] = Area(title=area["title"], opt_in=opt_in)
             area_groups = area.get("groups") or {}
             if not isinstance(area_groups, dict):
