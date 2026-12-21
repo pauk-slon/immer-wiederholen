@@ -228,7 +228,7 @@ The group ids are part of the links from the landing site to the bot (see [Topic
 
 The course fails to load if a group's `title` or a topic's `instruction` doesn't have a key for each language of the course, or has a key that isn't a language of the bot. It also fails to load if a group or a topic has a key that isn't in its table, or if `hide_score` isn't `true` or `false`.
 
-A topic belongs to one group at most. Learners can't choose a topic that isn't in any group, so the bot shows it only to learners who chose no group. `/progress` gives such a topic no score either.
+A topic belongs to one group at most. Learners can't choose a topic that isn't in any group, so the bot shows it only to learners who chose no group. It also gets no score in `/progress`.
 
 Each topic can have these settings, all optional:
 
