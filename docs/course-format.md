@@ -190,7 +190,7 @@ A course fails to load if:
 
 ## topics.yaml
 
-`topics.yaml` puts topics into topic groups, and topic groups into areas. Learners choose topic groups with `/topics`. A learner who chooses no topic group has the empty selection, and the exercises come from all topic groups. The bot lists the areas, and the topic groups in each area, in file order. Every topic of `exercises.yaml` is in exactly one topic group.
+`topics.yaml` puts topics into topic groups, and topic groups into areas. Learners choose topic groups with `/topics`. A learner who chooses no topic group has the empty selection, and the exercises come from all topic groups. The bot lists the areas, and the topic groups in each area, in file order.
 
 ```yaml
 areas:
@@ -233,13 +233,11 @@ areas:
           art_meaning:
 ```
 
-The file has the key `areas` at the top level, and no other key.
-
 ### Areas
 
 An area is a part of the language that topic groups belong to, such as grammar or vocabulary. A course with one kind of material has one area.
 
-The loader reads areas, but the bot and the web app don't use them yet. Until then, `/topics` and `/progress` show no headings, and the empty selection includes the topic groups of every area (see [#508](https://github.com/pauk-slon/immer-wiederholen/issues/508)).
+The loader reads areas, but the bot and the web app don't show them yet.
 
 Each area has these keys:
 

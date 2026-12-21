@@ -2,9 +2,7 @@
 #
 # Areas, such as grammar or vocabulary, each with its topic groups. Every
 # topic in exercises.yaml belongs to exactly one topic group. /topics shows
-# the topic groups in file order. An area id and a topic group id must not
-# contain "-" and must not be a language of the bot, because /start links
-# carry topic group ids.
+# the topic groups in file order.
 #
 # Topics are linked per word: answering one topic for a word affects the
 # linked topics for the same word (or, with chains_by_answer, for the word

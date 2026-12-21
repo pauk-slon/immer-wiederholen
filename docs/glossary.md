@@ -20,9 +20,9 @@ This page defines the terms that the other pages use. Each term has one meaning.
 
 **Topic group.** A named set of topics in `topics.yaml`. The learner chooses topic groups in `/topics`.
 
-**Area.** A part of the language that topic groups belong to, such as grammar or vocabulary (see [Areas](course-format.md#areas)). A course can have no areas.
+**Area.** A part of the language that topic groups belong to, such as grammar or vocabulary (see [Areas](course-format.md#areas)).
 
-**Empty selection.** The selection of a learner who chose no topic group. Its exercises come from the topic groups of the areas without `opt_in`, or from all topic groups of a course without areas (`Course.empty_selection_groups`).
+**Empty selection.** The selection of a learner who chose no topic group. Its exercises come from the topic groups of the areas without `opt_in` (`Course.empty_selection_groups`).
 
 **Pair.** One word in one topic, such as `singen` in `partizip_ii`. The schedule has one entry for each pair.
 
