@@ -6,7 +6,7 @@ A course is a directory of YAML files and one optional Markdown file. The bot an
 |---|---|---|
 | `exercises.yaml` | yes | the exercises |
 | `course.yaml` | yes | the languages of the course |
-| `topics.yaml` | no | areas, topic groups, links between topics, per-topic settings |
+| `topics.yaml` | yes | areas, topic groups, links between topics, per-topic settings |
 | `bot.yaml` | no | the bot's Telegram name and descriptions |
 | `lesson_recall.md` | no | the guide for a lesson recall |
 
@@ -190,78 +190,36 @@ A course fails to load if:
 
 ## topics.yaml
 
-`topics.yaml` puts topics into groups. Learners choose groups with `/topics`. A learner who chooses no group has the empty selection, and the exercises come from all groups. The bot lists the groups in file order.
-
-```yaml
-verbs:                      # group id
-  title:
-    ru: Глаголы
-    en: Verbs
-  topics:
-    partizip_ii:            # topic name, as in exercises.yaml
-      chains: [perfekt_wortstellung]
-      gates: [partizip_ii_meaning]
-      instruction:
-        ru: Укажите форму Partizip II
-        en: Give the Partizip II form
-    partizip_ii_meaning:
-      cue_generation: true
-    perfekt_wortstellung:   # a topic with no settings
-konjunktiv_ii:
-  title:
-    ru: Konjunktiv II
-    en: Konjunktiv II
-  hide_score: true          # not shown in /progress
-  topics:
-    konjunktiv_ii_forms:
-```
-
-Each group has these keys:
-
-| Key | Required | Meaning |
-|---|---|---|
-| `title` | yes | `{ru, en}`, the name of the group in `/topics` and `/progress` |
-| `topics` | no | the topics of the group, each with its settings (see below) |
-| `hide_score` | no | **bot only.** `true` leaves the group out of `/progress`. The line of a group there is its score, so the whole line goes (see [Progress](repetition-schedule.md#groups)). Use it for a group that isn't ready for a score, for example a new group with few exercises. The setting changes nothing else. The learner still sees the group in `/topics`, and its exercises come as usual |
-
-The group ids are part of the links from the landing site to the bot (see [Topic groups from a link](bot.md#topic-groups-from-a-link)). A group with a new id doesn't break a link, but the link stops selecting the group. A group id must not contain `-`, because `-` separates the groups in a link. It also must not be a language of the bot, such as `en`, because the first part of a link would then select both. An id that YAML reads as a number or as `true` or `false`, such as `2024` or `yes`, needs quotes.
-
-The course fails to load if a group id breaks these rules, or if a group's `title` or a topic's `instruction` doesn't have a key for each language of the course, or has a key that isn't a language of the bot. It also fails to load if a group or a topic has a key that isn't in its table, or if `hide_score` isn't `true` or `false`.
-
-A topic belongs to one group at most. Learners can't choose a topic that isn't in any group, so the bot shows it only to learners who chose no group. It also gets no score in `/progress`.
-
-Each topic can have these settings, all optional:
-
-| Setting | Meaning |
-|---|---|
-| `chains` | topics to schedule for the next day, for the same word, after the learner answers this topic |
-| `gates` | topics to keep hidden for a word until the learner answers this topic for that word |
-| `chains_by_answer` | like `chains`, but for the word that is this exercise's primary answer |
-| `instruction` | `{ru, en}`, shown under every question of this topic, such as "Enter the missing word". The Russian text addresses the learner as "вы", as the rest of the interface does. For typed text, it says "напишите", as the recall prompt does, for example "Напишите пропущенное слово" |
-| `cue_generation` | **bot only.** `true` gives this topic's questions illustrations (see below) |
-| `show_primary_answer_only` | `true` shows only the primary answer after a wrong answer and makes it the only correct option. Every answer still counts as correct (see [Several correct answers](#several-correct-answers)) |
-
-### Areas
-
-An area is a part of the language that topic groups belong to, such as grammar or vocabulary. Areas are optional. A file without them has its topic groups at the top level, and the bot shows them in one list.
-
-The loader reads areas, but the bot and the web app don't use them yet. Until then, `/topics` and `/progress` show no headings, and the empty selection includes the topic groups of every area (see [#508](https://github.com/pauk-slon/immer-wiederholen/issues/508)).
-
-A file with areas has the key `areas` at the top level, and no other key. So `areas` can't be a topic group id. Each area holds its topic groups under `groups`. The topic groups keep the format above. The bot shows the areas, and the topic groups in each area, in file order.
+`topics.yaml` puts topics into topic groups, and topic groups into areas. Learners choose topic groups with `/topics`. A learner who chooses no topic group has the empty selection, and the exercises come from all topic groups. The bot lists the areas, and the topic groups in each area, in file order. Every topic of `exercises.yaml` is in exactly one topic group.
 
 ```yaml
 areas:
-  grammar:                  # area id
+  grammar:                    # area id
     title:
       ru: Грамматика
       en: Grammar
     groups:
-      verbs:                # topic group id
+      verbs:                  # topic group id
         title:
           ru: Глаголы
           en: Verbs
         topics:
-          partizip_ii:
+          partizip_ii:        # topic name, as in exercises.yaml
+            chains: [perfekt_wortstellung]
+            gates: [partizip_ii_meaning]
+            instruction:
+              ru: Укажите форму Partizip II
+              en: Give the Partizip II form
+          partizip_ii_meaning:
+            cue_generation: true
+          perfekt_wortstellung: # a topic with no settings
+      konjunktiv_ii:
+        title:
+          ru: Konjunktiv II
+          en: Konjunktiv II
+        hide_score: true      # not shown in /progress
+        topics:
+          konjunktiv_ii_forms:
   vocabulary:
     title:
       ru: Лексика
@@ -275,26 +233,62 @@ areas:
           art_meaning:
 ```
 
+The file has the key `areas` at the top level, and no other key.
+
+### Areas
+
+An area is a part of the language that topic groups belong to, such as grammar or vocabulary. A course with one kind of material has one area.
+
+The loader reads areas, but the bot and the web app don't use them yet. Until then, `/topics` and `/progress` show no headings, and the empty selection includes the topic groups of every area (see [#508](https://github.com/pauk-slon/immer-wiederholen/issues/508)).
+
 Each area has these keys:
 
 | Key | Required | Meaning |
 |---|---|---|
 | `title` | yes | `{ru, en}`, the heading of the area in `/topics` and `/progress` |
-| `groups` | yes | the topic groups of the area, in the format above |
+| `groups` | yes | the topic groups of the area (see below) |
 | `opt_in` | no | `true` leaves the topic groups of the area out of the empty selection. A learner gets them only after choosing them. This setting isn't supported yet, and the course fails to load with it (see [#508](https://github.com/pauk-slon/immer-wiederholen/issues/508)) |
 
-An area id follows the rules of a topic group id. It also must not be the id of a topic group, because links may carry area ids next to topic group ids. A topic group id is unique across all areas, because the stored selection and the links name a topic group without its area.
+### Topic groups
+
+Each topic group has these keys:
+
+| Key | Required | Meaning |
+|---|---|---|
+| `title` | yes | `{ru, en}`, the name of the topic group in `/topics` and `/progress` |
+| `topics` | no | the topics of the topic group, each with its settings (see below) |
+| `hide_score` | no | **bot only.** `true` leaves the topic group out of `/progress`. The line of a topic group there is its score, so the whole line goes (see [Progress](repetition-schedule.md#groups)). Use it for a topic group that isn't ready for a score, for example a new topic group with few exercises. The setting changes nothing else. The learner still sees the topic group in `/topics`, and its exercises come as usual |
+
+The topic group ids are part of the links from the landing site to the bot (see [Topic groups from a link](bot.md#topic-groups-from-a-link)). A topic group with a new id doesn't break a link, but the link stops selecting the topic group. A topic group id must not contain `-`, because `-` separates the topic groups in a link. It also must not be a language of the bot, such as `en`, because the first part of a link would then select both. An id that YAML reads as a number or as `true` or `false`, such as `2024` or `yes`, needs quotes.
+
+An area id follows the same rules. It also must not be the id of a topic group, because links may carry area ids next to topic group ids. A topic group id is unique across all areas, because the stored selection and the links name a topic group without its area.
+
+### Topic settings
+
+Each topic can have these settings, all optional:
+
+| Setting | Meaning |
+|---|---|
+| `chains` | topics to schedule for the next day, for the same word, after the learner answers this topic |
+| `gates` | topics to keep hidden for a word until the learner answers this topic for that word |
+| `chains_by_answer` | like `chains`, but for the word that is this exercise's primary answer |
+| `instruction` | `{ru, en}`, shown under every question of this topic, such as "Enter the missing word". The Russian text addresses the learner as "вы", as the rest of the interface does. For typed text, it says "напишите", as the recall prompt does, for example "Напишите пропущенное слово" |
+| `cue_generation` | **bot only.** `true` gives this topic's questions illustrations (see below) |
+| `show_primary_answer_only` | `true` shows only the primary answer after a wrong answer and makes it the only correct option. Every answer still counts as correct (see [Several correct answers](#several-correct-answers)) |
+
+### Validation of topics.yaml
 
 The course fails to load if:
 
-- `topics.yaml` has `areas` and another key at the top level, or `areas` is empty or isn't a mapping
-- an area or a topic group isn't a mapping of its keys
-- an area id breaks these rules
-- an area has no `title`, has a key that isn't in its table, or `opt_in` isn't `true` or `false`
-- an area's `title` doesn't have a key for each language of the course, or has a key that isn't a language of the bot
+- `topics.yaml` is missing, has another key than `areas` at the top level, or `areas` is empty or isn't a mapping
+- an area or a topic group isn't a mapping of its keys, or has a key that isn't in its table
+- an area id or a topic group id breaks the rules above
+- an area has no `title`, or `opt_in` or `hide_score` isn't `true` or `false`
+- an area's or a topic group's `title`, or a topic's `instruction`, doesn't have a key for each language of the course, or has a key that isn't a language of the bot
 - an area's `groups` isn't a mapping, or an area has no topic group, because `/topics` would show an empty heading
 - two areas have a topic group with the same id
-- the course has areas, and a topic of `exercises.yaml` isn't in a topic group. The empty selection of such a course has only topic groups, so no learner would get the topic
+- a topic is in two topic groups
+- a topic of `exercises.yaml` isn't in a topic group. The empty selection has only topic groups, and a learner can't choose such a topic, so no learner would get it
 - every area is `opt_in`, because the empty selection would have no exercises
 
 ### Linking topics

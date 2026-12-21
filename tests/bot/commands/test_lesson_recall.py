@@ -1245,10 +1245,12 @@ async def test_a_mistake_doesnt_introduce_a_pair_of_a_deselected_topic(
             "verbs": TopicGroup(
                 title={"ru": "Глаголы", "en": "Verbs"},
                 topics=frozenset({"government"}),
+                area="grammar",
             ),
             "nouns": TopicGroup(
                 title={"ru": "Существительные", "en": "Nouns"},
                 topics=frozenset({"genus"}),
+                area="grammar",
             ),
         },
     )

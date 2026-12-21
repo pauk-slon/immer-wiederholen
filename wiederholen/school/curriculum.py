@@ -353,7 +353,7 @@ class TopicGroup:
     title: dict[Language, str]
     topics: frozenset[Topic]
     hide_score: bool = False
-    area: str | None = None
+    area: str = field(kw_only=True)
 
     def __post_init__(self) -> None:
         _check_language_keys("topic group title", self.title)
@@ -422,8 +422,7 @@ class Course:
     languages: tuple[Language, ...] = field(default=("ru", "en"), kw_only=True)
     # One of languages, for a learner whose language the course doesn't have
     default_language: Language = field(default="ru", kw_only=True)
-    # From topics.yaml, in the order of /topics. A course without areas has
-    # every topic group in the empty selection
+    # From topics.yaml, in the order of /topics
     areas: Mapping[str, Area] = field(default_factory=dict, kw_only=True)
 
     def __post_init__(self) -> None:
@@ -469,26 +468,21 @@ class Course:
 
     def _check_areas(self) -> None:
         # Only at loading, as _check_texts()
-        if not self.areas:
-            return
         for group_id in self.topic_groups:
             if group_id in self.areas:
                 raise ValueError(f"topic group id {group_id!r} is also an area id")
         for area_id in self.areas:
             if not any(group.area == area_id for group in self.topic_groups.values()):
                 raise ValueError(f"area {area_id!r} has no topic group")
-        # The empty selection of a course with areas has only topic groups,
-        # and a learner can't choose such a topic, so nobody would get it
+        # The empty selection has only topic groups, and a learner can't
+        # choose such a topic, so nobody would get it
         grouped = frozenset().union(
             *(group.topics for group in self.topic_groups.values())
         )
         if ungrouped := sorted(
             {exercise.topic for exercise in self.exercises} - grouped
         ):
-            raise ValueError(
-                f"topics {ungrouped} must be in a topic group, "
-                "because the course has areas"
-            )
+            raise ValueError(f"topics {ungrouped} must be in a topic group")
         if all(area.opt_in for area in self.areas.values()):
             raise ValueError("at least one area must not be opt_in")
 
@@ -498,7 +492,7 @@ class Course:
         return tuple(
             group_id
             for group_id, group in self.topic_groups.items()
-            if group.area is None or not self.areas[group.area].opt_in
+            if not self.areas[group.area].opt_in
         )
 
     @staticmethod
@@ -509,25 +503,22 @@ class Course:
 
     @staticmethod
     def _load_areas(
-        path: Path, data: dict
-    ) -> tuple[dict[str, Area], list[tuple[str, dict, str | None]]]:
-        # Returns the areas, and every topic group of the file with its area,
-        # so that the topic groups load the same way with areas and without.
-        # A file without areas has its topic groups at the top level
-        if "areas" not in data:
-            return {}, [(group_id, group, None) for group_id, group in data.items()]
-        # The loader doesn't guess whether a key is an area or a topic group
-        if other := sorted(set(data) - {"areas"}):
+        path: Path, data: object
+    ) -> tuple[dict[str, Area], list[tuple[str, dict, str]]]:
+        # Returns the areas, and every topic group of the file with its area
+        if not isinstance(data, dict) or set(data) != {"areas"}:
+            keys = sorted(data) if isinstance(data, dict) else []
             raise ValueError(
-                f"{path.name} with areas must have no other top-level keys, "
-                f"got {other}. Move a topic group under groups of an area"
+                f"{path.name} must have only the key areas at the top level, "
+                f"got {keys}. Put the topic groups under groups of an area "
+                "(see docs/course-format.md)"
             )
         if not isinstance(data["areas"], dict):
             raise TypeError(f"{path.name} areas must be a mapping of area ids")
         if not data["areas"]:
             raise ValueError(f"{path.name} areas must not be empty")
         areas: dict[str, Area] = {}
-        groups: list[tuple[str, dict, str | None]] = []
+        groups: list[tuple[str, dict, str]] = []
         area_by_group: dict[str, str] = {}
         for area_id, area in data["areas"].items():
             _check_id("area", area_id)
@@ -565,19 +556,8 @@ class Course:
 
     @classmethod
     def _load_topics(cls, path: Path) -> _TopicsConfig:
-        if not path.exists():
-            return _TopicsConfig(
-                areas={},
-                topic_groups={},
-                word_chained_topics={},
-                answer_chained_topics={},
-                gated_topics=frozenset(),
-                topic_instructions={},
-                cue_generatable_topics=frozenset(),
-                primary_answer_only_topics=frozenset(),
-            )
         with open(path) as f:
-            data = yaml.safe_load(f) or {}
+            data = yaml.safe_load(f)
         topic_groups: dict[str, TopicGroup] = {}
         group_by_topic: dict[Topic, str] = {}
         word_chained_topics: dict[str, list[str]] = {}

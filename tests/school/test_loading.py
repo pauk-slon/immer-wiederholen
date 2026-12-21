@@ -370,24 +370,35 @@ class TestLevelValidation:
             Course.load(tmp_path)
 
 
+def _in_area(groups: dict) -> dict:
+    return {
+        "areas": {
+            "grammar": {
+                "title": {"ru": "Грамматика", "en": "Grammar"},
+                "groups": groups,
+            }
+        }
+    }
+
+
 def _grouped(topics: dict) -> dict:
-    return {"group": {"title": {"ru": "Группа", "en": "Group"}, "topics": topics}}
+    return _in_area(
+        {"group": {"title": {"ru": "Группа", "en": "Group"}, "topics": topics}}
+    )
 
 
 class TestTopicsConfigLoading:
-    def test_missing_file_returns_empty(
+    def test_a_course_without_topics_yaml_raises(
         self,
         tmp_path: Path,
         tmp_yaml_file: TmpYamlFile,
     ) -> None:
-        with tmp_yaml_file([], filename="exercises.yaml"):
-            course = Course.load(tmp_path)
-        assert course.word_chained_topics == {}
-        assert course.gated_topics == frozenset()
-        assert course.answer_chained_topics == {}
-        assert course.topic_instructions == {}
-        assert course.cue_generatable_topics == frozenset()
-        assert course.topic_groups == {}
+        (tmp_path / "topics.yaml").unlink()
+        with (
+            pytest.raises(FileNotFoundError),
+            tmp_yaml_file([], filename="exercises.yaml"),
+        ):
+            Course.load(tmp_path)
 
     def test_loads_chains_and_gates(
         self,
@@ -433,21 +444,16 @@ class TestTopicsConfigLoading:
         assert course.word_chained_topics["government"] == []
         assert course.gated_topics == frozenset()
 
-    def test_empty_file_returns_empty(
-        self,
-        tmp_path: Path,
-        tmp_yaml_file: TmpYamlFile,
+    @pytest.mark.parametrize("data", [None, {}])
+    def test_an_empty_file_raises(
+        self, tmp_path: Path, tmp_yaml_file: TmpYamlFile, data: object
     ) -> None:
         with (
+            pytest.raises(ValueError, match="must have only the key areas"),
             tmp_yaml_file([], filename="exercises.yaml"),
-            tmp_yaml_file(None, filename="topics.yaml"),
+            tmp_yaml_file(data, filename="topics.yaml"),
         ):
-            course = Course.load(tmp_path)
-        assert course.word_chained_topics == {}
-        assert course.gated_topics == frozenset()
-        assert course.answer_chained_topics == {}
-        assert course.topic_instructions == {}
-        assert course.cue_generatable_topics == frozenset()
+            Course.load(tmp_path)
 
     def test_loads_topic_instructions(
         self,
@@ -524,13 +530,14 @@ class TestTopicsConfigLoading:
         }
         with (
             tmp_yaml_file([], filename="exercises.yaml"),
-            tmp_yaml_file(data, filename="topics.yaml"),
+            tmp_yaml_file(_in_area(data), filename="topics.yaml"),
         ):
             course = Course.load(tmp_path)
         assert list(course.topic_groups) == ["verb_forms", "cases"]
         assert course.topic_groups["verb_forms"] == TopicGroup(
             title={"ru": "Формы глаголов", "en": "Verb forms"},
             topics=frozenset({"partizip_ii", "partizip_ii_meaning"}),
+            area="grammar",
         )
         assert course.topic_groups["cases"].topics == frozenset({"verb_case"})
         assert course.gated_topics == frozenset({"partizip_ii_meaning"})
@@ -547,7 +554,7 @@ class TestTopicsConfigLoading:
         }
         with (
             tmp_yaml_file([], filename="exercises.yaml"),
-            tmp_yaml_file(data, filename="topics.yaml"),
+            tmp_yaml_file(_in_area(data), filename="topics.yaml"),
         ):
             course = Course.load(tmp_path)
         assert not course.topic_groups["verbs"].hide_score
@@ -566,7 +573,7 @@ class TestTopicsConfigLoading:
                 match=r"topic group 'nouns' has unknown keys \['hide_scores'\]",
             ),
             tmp_yaml_file([], filename="exercises.yaml"),
-            tmp_yaml_file(data, filename="topics.yaml"),
+            tmp_yaml_file(_in_area(data), filename="topics.yaml"),
         ):
             Course.load(tmp_path)
 
@@ -598,7 +605,7 @@ class TestTopicsConfigLoading:
         with (
             pytest.raises(TypeError, match="hide_score of topic group 'nouns'"),
             tmp_yaml_file([], filename="exercises.yaml"),
-            tmp_yaml_file(data, filename="topics.yaml"),
+            tmp_yaml_file(_in_area(data), filename="topics.yaml"),
         ):
             Course.load(tmp_path)
 
@@ -611,7 +618,7 @@ class TestTopicsConfigLoading:
         with (
             pytest.raises(ValueError, match="title keys must be a subset"),
             tmp_yaml_file([], filename="exercises.yaml"),
-            tmp_yaml_file(data, filename="topics.yaml"),
+            tmp_yaml_file(_in_area(data), filename="topics.yaml"),
         ):
             Course.load(tmp_path)
 
@@ -628,7 +635,7 @@ class TestTopicsConfigLoading:
         with (
             pytest.raises(ValueError, match="is in both 'first' and 'second'"),
             tmp_yaml_file([], filename="exercises.yaml"),
-            tmp_yaml_file(data, filename="topics.yaml"),
+            tmp_yaml_file(_in_area(data), filename="topics.yaml"),
         ):
             Course.load(tmp_path)
 
@@ -648,7 +655,7 @@ class TestTopicsConfigLoading:
         with (
             pytest.raises(ValueError, match="must be in the same topic group"),
             tmp_yaml_file([], filename="exercises.yaml"),
-            tmp_yaml_file(data, filename="topics.yaml"),
+            tmp_yaml_file(_in_area(data), filename="topics.yaml"),
         ):
             Course.load(tmp_path)
 
@@ -669,7 +676,7 @@ class TestTopicsConfigLoading:
         }
         with (
             tmp_yaml_file([], filename="exercises.yaml"),
-            tmp_yaml_file(data, filename="topics.yaml"),
+            tmp_yaml_file(_in_area(data), filename="topics.yaml"),
         ):
             course = Course.load(tmp_path)
         assert course.answer_chained_topics == {
@@ -859,12 +866,14 @@ class TestCourseLanguages:
         exercise_data = make_exercise_data(description={"ru": "ждать"}) | {
             "explanation": {"ru": "warten + Akk"}
         }
-        topics = {
-            "group": {
-                "title": {"ru": "Группа"},
-                "topics": {"government": {"instruction": {"ru": "Вставьте"}}},
+        topics = _in_area(
+            {
+                "group": {
+                    "title": {"ru": "Группа"},
+                    "topics": {"government": {"instruction": {"ru": "Вставьте"}}},
+                }
             }
-        }
+        )
         config = {"languages": ["ru"], "default_language": "ru"}
         with (
             tmp_yaml_file([exercise_data], filename="exercises.yaml"),
@@ -940,7 +949,9 @@ class TestCourseLanguages:
     def test_a_group_title_without_a_course_language_raises(
         self, tmp_path: Path, tmp_yaml_file: TmpYamlFile
     ) -> None:
-        topics = {"group": {"title": {"ru": "Группа"}, "topics": {"government": None}}}
+        topics = _in_area(
+            {"group": {"title": {"ru": "Группа"}, "topics": {"government": None}}}
+        )
         with (
             pytest.raises(ValueError, match="'group' title has no text"),
             tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
@@ -1022,7 +1033,7 @@ class TestAreas:
         )
         assert course.topic_groups["work"].area == "vocabulary"
 
-    def test_a_course_without_areas_has_every_topic_group_in_the_empty_selection(
+    def test_topic_groups_at_the_top_level_raise(
         self, tmp_path: Path, tmp_yaml_file: TmpYamlFile
     ) -> None:
         topics = {
@@ -1030,13 +1041,26 @@ class TestAreas:
             "nouns": {"title": _TITLE, "topics": {"genus": None}},
         }
         with (
+            pytest.raises(
+                ValueError,
+                match=r"must have only the key areas at the top level, "
+                r"got \['nouns', 'verbs'\]",
+            ),
             tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
             tmp_yaml_file(topics, filename="topics.yaml"),
         ):
+            Course.load(tmp_path)
+
+    def test_every_topic_group_is_in_the_empty_selection_without_opt_in(
+        self, tmp_path: Path, tmp_yaml_file: TmpYamlFile
+    ) -> None:
+        with (
+            tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
+            tmp_yaml_file(_TOPICS_IN_AREAS, filename="topics.yaml"),
+        ):
             course = Course.load(tmp_path)
 
-        assert course.areas == {}
-        assert course.empty_selection_groups == ("verbs", "nouns")
+        assert course.empty_selection_groups == ("verbs", "art")
 
     def test_the_empty_selection_leaves_out_the_topic_groups_of_an_opt_in_area(
         self,
@@ -1120,7 +1144,7 @@ class TestAreas:
                 _TOPICS_IN_AREAS
                 | {"nouns": {"title": _TITLE, "topics": {"genus": None}}},
                 ValueError,
-                r"with areas must have no other top-level keys, got \['nouns'\]",
+                r"at the top level, got \['areas', 'nouns'\]",
             ),
             (
                 _with_vocabulary(groups=["art"]),
@@ -1128,7 +1152,7 @@ class TestAreas:
                 "groups of area 'vocabulary' must be a mapping",
             ),
             (
-                {"verbs": _GRAMMAR["groups"]["verbs"], 2024: {"title": _TITLE}},
+                _with_vocabulary(groups={2024: {"title": _TITLE}}),
                 TypeError,
                 "topic group id 2024 must be a string",
             ),
@@ -1151,11 +1175,6 @@ class TestAreas:
                 _with_vocabulary(groups={"art": "Art"}),
                 TypeError,
                 "topic group 'art' must be a mapping of its keys",
-            ),
-            (
-                {"verbs": "Verbs"},
-                TypeError,
-                "topic group 'verbs' must be a mapping of its keys",
             ),
             (
                 {"areas": ["grammar", "vocabulary"]},
@@ -1209,19 +1228,15 @@ class TestAreas:
             ("ru", "must not be a language of the bot"),
         ],
     )
-    @pytest.mark.parametrize("in_area", [False, True])
     def test_a_wrong_topic_group_id_raises(
         self,
         tmp_path: Path,
         tmp_yaml_file: TmpYamlFile,
         group_id: str,
         message: str,
-        in_area: bool,
     ) -> None:
         groups = {group_id: {"title": _TITLE, "topics": {"government": None}}}
-        topics = (
-            {"areas": {"grammar": _GRAMMAR | {"groups": groups}}} if in_area else groups
-        )
+        topics = {"areas": {"grammar": _GRAMMAR | {"groups": groups}}}
         with (
             pytest.raises(ValueError, match=f"topic group id '{group_id}' {message}"),
             tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),

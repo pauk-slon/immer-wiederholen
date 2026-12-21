@@ -1,7 +1,7 @@
 from collections.abc import Generator
 from contextlib import AbstractContextManager, contextmanager
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Final, Protocol
 
 import pytest
 import yaml
@@ -27,13 +27,30 @@ class TmpYamlFile(Protocol):
     ) -> AbstractContextManager[Path]: ...
 
 
+DEFAULT_TOPICS: Final = {
+    "areas": {
+        "grammar": {
+            "title": {"ru": "Грамматика", "en": "Grammar"},
+            "groups": {
+                "government": {
+                    "title": {"ru": "Управление", "en": "Government"},
+                    "topics": {"government": None},
+                }
+            },
+        }
+    }
+}
+
+
 @pytest.fixture
 def tmp_yaml_file(tmp_path: Path) -> TmpYamlFile:
-    # A course needs course.yaml, so a temporary course starts with one. A
-    # test of course.yaml writes its own over it
+    # A course needs course.yaml and topics.yaml, so a temporary course
+    # starts with them. A test of these files writes its own over them. The
+    # topic is the one of make_exercise_data()
     (tmp_path / "course.yaml").write_text(
         yaml.safe_dump({"languages": ["ru", "en"], "default_language": "ru"})
     )
+    (tmp_path / "topics.yaml").write_text(yaml.safe_dump(DEFAULT_TOPICS))
 
     @contextmanager
     def factory(data: Any, *, filename: str = "data.yaml") -> Generator[Path]:

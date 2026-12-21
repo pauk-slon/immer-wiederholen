@@ -273,10 +273,12 @@ async def test_tick_skips_chat_whose_material_is_only_in_unselected_groups(
             "verb_forms": TopicGroup(
                 title={"ru": "Формы глаголов", "en": "Verb forms"},
                 topics=frozenset({"partizip_ii"}),
+                area="grammar",
             ),
             "cases": TopicGroup(
                 title={"ru": "Падежи", "en": "Cases"},
                 topics=frozenset({"verb_case"}),
+                area="grammar",
             ),
         },
     )

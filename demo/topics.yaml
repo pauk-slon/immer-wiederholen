@@ -1,7 +1,6 @@
 # Format reference: docs/course-format.md
 #
-# Areas, such as grammar or vocabulary, each with its topic groups. A file
-# without areas has its topic groups at the top level. With areas, every
+# Areas, such as grammar or vocabulary, each with its topic groups. Every
 # topic in exercises.yaml belongs to exactly one topic group. /topics shows
 # the topic groups in file order. An area id and a topic group id must not
 # contain "-" and must not be a language of the bot, because /start links
