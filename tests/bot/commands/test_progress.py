@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 from aiogram.fsm.context import FSMContext
@@ -300,7 +301,7 @@ async def test_one_shown_area_gets_no_heading(feed_message: FeedMessage) -> None
     )
 
 
-async def test_shows_a_chosen_group_of_an_opt_in_area(
+async def test_shows_a_selected_group_of_an_opt_in_area(
     state: FSMContext, feed_message: FeedMessage
 ) -> None:
     await state.update_data(topic_groups=["art"])
@@ -310,3 +311,90 @@ async def test_shows_a_chosen_group_of_an_opt_in_area(
     )
 
     assert "<b>Лексика &lt;A&amp;B&gt;</b>\nИскусство:" in requests[0].text
+
+
+def _answered_yesterday() -> dict:
+    today = datetime.now(UTC).date()
+    return {
+        "repetition_interval": 1,
+        "due_date": today.isoformat(),
+        "introduced_at": (today - timedelta(days=30)).isoformat(),
+        "recent_answers": [[(today - timedelta(days=1)).isoformat(), True]],
+    }
+
+
+async def test_areas_without_a_legend_end_with_the_last_group(
+    feed_message: FeedMessage,
+    seed_student_record: SeedStudentRecord,
+    student_id: StudentID,
+) -> None:
+    await seed_student_record(
+        student_id,
+        {
+            "word_schedule": {
+                "gehen": {"partizip_ii": _answered_yesterday()},
+                "das Gemälde": {"art_meaning": _answered_yesterday()},
+            }
+        },
+    )
+
+    requests = await feed_message(
+        "/progress", course=_course_with_vocabulary(opt_in=False)
+    )
+
+    blocks = _levels_blocks(requests[0].text).split("\n\n")
+    assert len(blocks) == 2
+    assert blocks[1].startswith("<b>Лексика &lt;A&amp;B&gt;</b>\nИскусство: ")
+    assert "\n" not in blocks[1].removeprefix("<b>Лексика &lt;A&amp;B&gt;</b>\n")
+
+
+async def test_keeps_a_started_group_of_an_opt_in_area_after_deselecting(
+    state: FSMContext,
+    feed_message: FeedMessage,
+    seed_student_record: SeedStudentRecord,
+    student_id: StudentID,
+) -> None:
+    await state.update_data(topic_groups=["verbs"])
+    await seed_student_record(
+        student_id,
+        {"word_schedule": {"das Gemälde": {"art_meaning": _answered_yesterday()}}},
+    )
+
+    requests = await feed_message(
+        "/progress", course=_course_with_vocabulary(opt_in=True)
+    )
+
+    assert "<b>Лексика &lt;A&amp;B&gt;</b>\nИскусство:" in requests[0].text
+
+
+async def test_shows_the_groups_of_a_selected_opt_in_area(
+    state: FSMContext, feed_message: FeedMessage
+) -> None:
+    await state.update_data(topic_areas=["vocabulary"])
+
+    requests = await feed_message(
+        "/progress", course=_course_with_vocabulary(opt_in=True)
+    )
+
+    assert "<b>Лексика &lt;A&amp;B&gt;</b>\nИскусство:" in requests[0].text
+
+
+async def test_an_area_of_hidden_scores_leaves_one_area_without_a_heading(
+    feed_message: FeedMessage,
+) -> None:
+    course = _course_with_vocabulary(opt_in=False)
+    course = replace(
+        course,
+        topic_groups={
+            **course.topic_groups,
+            "art": replace(course.topic_groups["art"], hide_score=True),
+        },
+    )
+
+    requests = await feed_message("/progress", course=course)
+
+    assert _levels_blocks(requests[0].text) == (
+        f"{RU.progress_levels_title}\n"
+        f"Формы глаголов: {NOT_STARTED}\n"
+        f"<i>{NOT_STARTED} — {RU.progress_not_started}</i>"
+    )

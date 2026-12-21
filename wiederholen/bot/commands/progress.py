@@ -92,7 +92,7 @@ async def command_progress(
     )
     async with student_record_book.check_out(student_id) as student_record:
         tutor = Tutor(course, student_record)
-        progress = tutor.progress(get_selected_groups(data, course))
+        progress = tutor.progress(selected_groups=get_selected_groups(data, course))
         streak = tutor.streak()
     blocks = [locale.progress_title]
     if progress.group_levels:

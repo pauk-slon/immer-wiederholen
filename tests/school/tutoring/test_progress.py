@@ -43,7 +43,7 @@ def test_progress_does_not_persist_entries_for_unscheduled_topics() -> None:
     exercise = make_exercise(word="warten")
     student_record: dict = {}
 
-    Tutor(Course([exercise]), student_record).progress()
+    Tutor(Course([exercise]), student_record).progress(selected_groups=())
 
     assert student_record == {}
 
@@ -51,7 +51,9 @@ def test_progress_does_not_persist_entries_for_unscheduled_topics() -> None:
 def test_a_group_without_an_answered_pair_isnt_started() -> None:
     exercises = _verbs({"gehen": ["A1"]})
 
-    progress = Tutor(_course(exercises, verbs={"partizip_ii"}), {}).progress()
+    progress = Tutor(_course(exercises, verbs={"partizip_ii"}), {}).progress(
+        selected_groups=()
+    )
 
     assert progress.group_levels == (
         GroupLevel(group_id="verbs", is_started=False, level=None),
@@ -80,7 +82,7 @@ def test_a_group_that_hides_its_score_isnt_shown() -> None:
         },
     )
 
-    progress = Tutor(course, record).progress()
+    progress = Tutor(course, record).progress(selected_groups=())
 
     assert progress.group_levels == (
         GroupLevel(group_id="nouns", is_started=False, level=None),
@@ -118,23 +120,27 @@ _VOCABULARY_EXERCISES: Final = [
 
 
 def test_a_group_of_an_opt_in_area_isnt_shown_untouched() -> None:
-    progress = Tutor(_course_with_vocabulary(_VOCABULARY_EXERCISES), {}).progress()
+    progress = Tutor(_course_with_vocabulary(_VOCABULARY_EXERCISES), {}).progress(
+        selected_groups=()
+    )
 
     assert [level.group_id for level in progress.group_levels] == ["verbs"]
 
 
-def test_a_chosen_group_of_an_opt_in_area_is_shown() -> None:
+def test_a_selected_group_of_an_opt_in_area_is_shown() -> None:
     progress = Tutor(_course_with_vocabulary(_VOCABULARY_EXERCISES), {}).progress(
-        ["art"]
+        selected_groups=["art"]
     )
 
     assert [level.group_id for level in progress.group_levels] == ["verbs", "art"]
 
 
-def test_a_started_group_of_an_opt_in_area_is_shown_unchosen() -> None:
+def test_a_started_group_of_an_opt_in_area_is_shown_unselected() -> None:
     record = {"word_schedule": {"das Gemälde": {"art_meaning": _entry(1)}}}
 
-    progress = Tutor(_course_with_vocabulary(_VOCABULARY_EXERCISES), record).progress()
+    progress = Tutor(_course_with_vocabulary(_VOCABULARY_EXERCISES), record).progress(
+        selected_groups=()
+    )
 
     assert [level.group_id for level in progress.group_levels] == ["verbs", "art"]
 
@@ -143,7 +149,9 @@ def test_a_group_without_levels_isnt_shown() -> None:
     exercise = make_exercise(word="gehen", topic="partizip_ii")
     record = {"word_schedule": {"gehen": {"partizip_ii": _entry(8)}}}
 
-    progress = Tutor(_course([exercise], verbs={"partizip_ii"}), record).progress()
+    progress = Tutor(_course([exercise], verbs={"partizip_ii"}), record).progress(
+        selected_groups=()
+    )
 
     assert progress.group_levels == ()
 
@@ -168,7 +176,9 @@ def _group_level(
             word: {"partizip_ii": entry} for word, entry in entry_by_word.items()
         }
     }
-    progress = Tutor(_course(exercises, verbs={"partizip_ii"}), record).progress()
+    progress = Tutor(_course(exercises, verbs={"partizip_ii"}), record).progress(
+        selected_groups=()
+    )
     return progress.group_levels[0].level
 
 
@@ -220,7 +230,9 @@ def test_a_small_group_needs_half_of_its_pairs() -> None:
                 f"verb{i}": {"partizip_ii": _entry(2)} for i in range(answered)
             }
         }
-        progress = Tutor(_course(exercises, verbs={"partizip_ii"}), record).progress()
+        progress = Tutor(_course(exercises, verbs={"partizip_ii"}), record).progress(
+            selected_groups=()
+        )
         return progress.group_levels[0].level
 
     assert level_with(3) is None
@@ -282,7 +294,9 @@ def test_a_pair_that_a_link_scheduled_doesnt_start_a_group() -> None:
         }
     }
 
-    progress = Tutor(_course(exercises, verbs={"partizip_ii"}), record).progress()
+    progress = Tutor(_course(exercises, verbs={"partizip_ii"}), record).progress(
+        selected_groups=()
+    )
 
     assert not progress.group_levels[0].is_started
 
@@ -298,7 +312,7 @@ def test_groups_come_in_the_order_of_the_course() -> None:
     }
     course = _course([verb, noun], nouns={"genus"}, verbs={"partizip_ii"})
 
-    progress = Tutor(course, record).progress()
+    progress = Tutor(course, record).progress(selected_groups=())
 
     assert progress.group_levels == (
         GroupLevel(group_id="nouns", is_started=True, level=None),
@@ -317,7 +331,9 @@ def test_a_group_counts_the_pairs_of_all_its_topics() -> None:
     words = range(Tutor.GROUP_LEVEL_MIN_PAIRS)
     record = {"word_schedule": {f"verb{i}": {topics[i % 2]: known} for i in words}}
 
-    progress = Tutor(_course(exercises, verbs=set(topics)), record).progress()
+    progress = Tutor(_course(exercises, verbs=set(topics)), record).progress(
+        selected_groups=()
+    )
 
     assert progress.group_levels[0].level is not None
 
@@ -332,7 +348,9 @@ def test_topics_outside_every_group_arent_shown() -> None:
         }
     }
 
-    progress = Tutor(_course([verb, noun], verbs={"partizip_ii"}), record).progress()
+    progress = Tutor(_course([verb, noun], verbs={"partizip_ii"}), record).progress(
+        selected_groups=()
+    )
 
     assert [level.group_id for level in progress.group_levels] == ["verbs"]
 
@@ -341,7 +359,7 @@ def test_a_course_without_groups_has_no_levels() -> None:
     exercises = _verbs({"gehen": ["A1"], "fahren": ["A2"]})
     record = {"word_schedule": {"gehen": {"partizip_ii": _entry(1)}}}
 
-    progress = Tutor(Course(exercises), record).progress()
+    progress = Tutor(Course(exercises), record).progress(selected_groups=())
 
     assert progress.group_levels == ()
 
@@ -411,7 +429,7 @@ def test_a_small_group_without_mistakes_reaches_a_high_level() -> None:
     progress = Tutor(
         _course(_verbs(levels), verbs={"partizip_ii"}),
         {"word_schedule": {w: {"partizip_ii": e} for w, e in entry_by_word.items()}},
-    ).progress()
+    ).progress(selected_groups=())
 
     level = progress.group_levels[0].level
     assert level is not None and level > 0.75

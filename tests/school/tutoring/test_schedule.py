@@ -1699,8 +1699,8 @@ class TestTodayAnswers:
 
         tutor.check_answer(exercise, "auf")
 
-        assert tutor.progress().answered_today == 1
-        assert tutor.progress().correct_today == 1
+        assert tutor.progress(selected_groups=()).answered_today == 1
+        assert tutor.progress(selected_groups=()).correct_today == 1
 
     def test_check_answer_counts_a_wrong_answer_as_answered_but_not_correct(
         self,
@@ -1711,8 +1711,8 @@ class TestTodayAnswers:
 
         tutor.check_answer(exercise, "für")
 
-        assert tutor.progress().answered_today == 1
-        assert tutor.progress().correct_today == 0
+        assert tutor.progress(selected_groups=()).answered_today == 1
+        assert tutor.progress(selected_groups=()).correct_today == 0
 
     def test_check_answer_accumulates_across_multiple_answers(self) -> None:
         exercise = make_exercise(word="warten", answer="auf")
@@ -1723,15 +1723,15 @@ class TestTodayAnswers:
         tutor.check_answer(exercise, "für")
         tutor.check_answer(exercise, "auf")
 
-        assert tutor.progress().answered_today == 3
-        assert tutor.progress().correct_today == 2
+        assert tutor.progress(selected_groups=()).answered_today == 3
+        assert tutor.progress(selected_groups=()).correct_today == 2
 
     def test_today_answers_from_a_previous_day_do_not_carry_over(self) -> None:
         exercise = make_exercise(word="warten")
         yesterday = (datetime.now(UTC).date() - timedelta(days=1)).isoformat()
         state = {"today_answers": {"date": yesterday, "answered": 5, "correct": 4}}
 
-        progress = Tutor(Course([exercise]), state).progress()
+        progress = Tutor(Course([exercise]), state).progress(selected_groups=())
 
         assert progress.answered_today == 0
         assert progress.correct_today == 0
@@ -1739,7 +1739,7 @@ class TestTodayAnswers:
     def test_today_answers_are_zero_before_anything_is_answered(self) -> None:
         exercise = make_exercise(word="warten")
 
-        progress = Tutor(Course([exercise]), {}).progress()
+        progress = Tutor(Course([exercise]), {}).progress(selected_groups=())
 
         assert progress.answered_today == 0
         assert progress.correct_today == 0
