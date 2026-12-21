@@ -17,6 +17,7 @@ The learner translates sentences from their language into German.
 - `perfekt_wortstellung`: the word order of the Perfekt. A sentence that starts with a time or a place, so the subject comes after the auxiliary verb.
 - `verb_preposition`: a verb with its preposition and case, such as `warten auf` + Akkusativ.
 - `preposition_meaning`: the meaning of a preposition, such as `auf` + Dativ for a place or `seit` for a duration.
+- `art_meaning`: a word about art and museums, such as `das Gemälde`. A sentence about a visit to a museum or an exhibition.
 
 ## The check
 

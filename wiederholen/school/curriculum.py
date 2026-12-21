@@ -322,6 +322,25 @@ def shuffle_word_bank(word_bank: Sequence[str], answers: Sequence[str]) -> list[
     return shuffled
 
 
+def _check_id(kind: str, item_id: object) -> None:
+    if not isinstance(item_id, str):
+        raise TypeError(f"{kind} id {item_id!r} must be a string, put it in quotes")
+    # A /start link carries the ids after the language: "ru-verbs-nouns"
+    if "-" in item_id:
+        raise ValueError(f"{kind} id {item_id!r} must not contain '-'")
+    if item_id in LANGUAGES:
+        raise ValueError(f"{kind} id {item_id!r} must not be a language of the bot")
+
+
+@dataclass(frozen=True)
+class Area:
+    title: dict[Language, str]
+    opt_in: bool = False
+
+    def __post_init__(self) -> None:
+        _check_language_keys("area title", self.title)
+
+
 @dataclass(frozen=True)
 class TopicGroup:
     # A learner-facing bundle of topics, chosen as one unit (e.g. via the
@@ -330,11 +349,13 @@ class TopicGroup:
     title: dict[Language, str]
     topics: frozenset[Topic]
     hide_score: bool = False
+    area: str = field(kw_only=True)
 
     def __post_init__(self) -> None:
         _check_language_keys("topic group title", self.title)
 
 
+_AREA_KEYS: Final = frozenset({"title", "opt_in", "groups"})
 _GROUP_KEYS: Final = frozenset({"title", "topics", "hide_score"})
 _TOPIC_SETTINGS: Final = frozenset(
     {
@@ -354,6 +375,7 @@ class _LanguagesConfig(TypedDict):
 
 
 class _TopicsConfig(TypedDict):
+    areas: dict[str, Area]
     topic_groups: dict[str, TopicGroup]
     word_chained_topics: dict[str, list[str]]
     answer_chained_topics: dict[str, list[str]]
@@ -396,6 +418,8 @@ class Course:
     languages: tuple[Language, ...] = field(default=("ru", "en"), kw_only=True)
     # One of languages, for a learner whose language the course doesn't have
     default_language: Language = field(default="ru", kw_only=True)
+    # In the order of /topics
+    areas: Mapping[str, Area] = field(default_factory=dict, kw_only=True)
 
     def __post_init__(self) -> None:
         if not self.languages:
@@ -428,11 +452,43 @@ class Course:
             _check_course_language_keys(
                 f"topic group {group_id!r} title", group.title, self.languages
             )
+        for area_id, area in self.areas.items():
+            _check_course_language_keys(
+                f"area {area_id!r} title", area.title, self.languages
+            )
         for topic, instruction in self.topic_instructions.items():
             _check_language_keys(f"topic {topic!r} instruction", instruction)
             _check_course_language_keys(
                 f"topic {topic!r} instruction", instruction, self.languages
             )
+
+    def _check_areas(self) -> None:
+        # Only at loading, as _check_texts()
+        for group_id in self.topic_groups:
+            if group_id in self.areas:
+                raise ValueError(f"topic group id {group_id!r} is also an area id")
+        for area_id in self.areas:
+            if not any(group.area == area_id for group in self.topic_groups.values()):
+                raise ValueError(f"area {area_id!r} has no topic group")
+        # The empty selection has only topic groups, and a learner can't
+        # choose such a topic, so nobody would get it
+        grouped = frozenset().union(
+            *(group.topics for group in self.topic_groups.values())
+        )
+        if ungrouped := sorted(
+            {exercise.topic for exercise in self.exercises} - grouped
+        ):
+            raise ValueError(f"topics {ungrouped} must be in a topic group")
+        if all(area.opt_in for area in self.areas.values()):
+            raise ValueError("at least one area must not be opt_in")
+
+    @cached_property
+    def empty_selection_groups(self) -> tuple[str, ...]:
+        return tuple(
+            group_id
+            for group_id, group in self.topic_groups.items()
+            if not self.areas[group.area].opt_in
+        )
 
     @staticmethod
     def _load_exercises(path: Path) -> list[Exercise]:
@@ -441,19 +497,61 @@ class Course:
         return [Exercise.from_dict(item) for item in items]
 
     @staticmethod
-    def _load_topics(path: Path) -> _TopicsConfig:
-        if not path.exists():
-            return _TopicsConfig(
-                topic_groups={},
-                word_chained_topics={},
-                answer_chained_topics={},
-                gated_topics=frozenset(),
-                topic_instructions={},
-                cue_generatable_topics=frozenset(),
-                primary_answer_only_topics=frozenset(),
+    def _load_areas_and_groups(
+        path: Path, data: object
+    ) -> tuple[dict[str, Area], list[tuple[str, dict, str]]]:
+        if not isinstance(data, dict) or set(data) != {"areas"}:
+            keys = sorted(data) if isinstance(data, dict) else []
+            raise ValueError(
+                f"{path.name} must have only the key areas at the top level, "
+                f"got {keys}. Put the topic groups under groups of an area "
+                "(see docs/course-format.md)"
             )
+        if not isinstance(data["areas"], dict):
+            raise TypeError(f"{path.name} areas must be a mapping of area ids")
+        if not data["areas"]:
+            raise ValueError(f"{path.name} areas must not be empty")
+        areas: dict[str, Area] = {}
+        groups: list[tuple[str, dict, str]] = []
+        area_by_group: dict[str, str] = {}
+        for area_id, area in data["areas"].items():
+            _check_id("area", area_id)
+            area = area or {}
+            if not isinstance(area, dict):
+                raise TypeError(f"area {area_id!r} must be a mapping of its keys")
+            if unknown := set(area) - _AREA_KEYS:
+                raise ValueError(f"area {area_id!r} has unknown keys {sorted(unknown)}")
+            if "title" not in area:
+                raise ValueError(f"area {area_id!r} must have a title")
+            opt_in = area.get("opt_in", False)
+            if not isinstance(opt_in, bool):
+                raise TypeError(f"opt_in of area {area_id!r} must be true or false")
+            # Until the bot and the web app leave such an area out of the
+            # empty selection, it would reach every learner (#508)
+            if opt_in:
+                raise ValueError(f"opt_in of area {area_id!r} isn't supported yet")
+            areas[area_id] = Area(title=area["title"], opt_in=opt_in)
+            area_groups = area.get("groups") or {}
+            if not isinstance(area_groups, dict):
+                raise TypeError(
+                    f"groups of area {area_id!r} must be a mapping of topic group ids"
+                )
+            for group_id, group in area_groups.items():
+                # The stored selection and /start links name a topic group
+                # without its area
+                if group_id in area_by_group:
+                    raise ValueError(
+                        f"topic group {group_id!r} is in both "
+                        f"{area_by_group[group_id]!r} and {area_id!r} areas"
+                    )
+                area_by_group[group_id] = area_id
+                groups.append((group_id, group, area_id))
+        return areas, groups
+
+    @classmethod
+    def _load_topics(cls, path: Path) -> _TopicsConfig:
         with open(path) as f:
-            data = yaml.safe_load(f) or {}
+            data = yaml.safe_load(f)
         topic_groups: dict[str, TopicGroup] = {}
         group_by_topic: dict[Topic, str] = {}
         word_chained_topics: dict[str, list[str]] = {}
@@ -463,25 +561,34 @@ class Course:
         topic_instructions: dict[str, dict[Language, str]] = {}
         cue_generatable_topics: set[str] = set()
         primary_answer_only_topics: set[str] = set()
-        for group_id, group in data.items():
+        areas, groups = cls._load_areas_and_groups(path, data)
+        for group_id, group, area_id in groups:
+            _check_id("topic group", group_id)
+            if not isinstance(group, dict):
+                raise TypeError(
+                    f"topic group {group_id!r} must be a mapping of its keys"
+                )
             if unknown := set(group) - _GROUP_KEYS:
                 raise ValueError(
-                    f"group '{group_id}' has unknown keys {sorted(unknown)}"
+                    f"topic group '{group_id}' has unknown keys {sorted(unknown)}"
                 )
             topics = group.get("topics") or {}
             hide_score = group.get("hide_score", False)
             if not isinstance(hide_score, bool):
                 raise TypeError(
-                    f"hide_score of group '{group_id}' must be true or false"
+                    f"hide_score of topic group '{group_id}' must be true or false"
                 )
             topic_groups[group_id] = TopicGroup(
-                title=group["title"], topics=frozenset(topics), hide_score=hide_score
+                title=group["title"],
+                topics=frozenset(topics),
+                hide_score=hide_score,
+                area=area_id,
             )
             for source, relations in topics.items():
                 if source in group_by_topic:
                     raise ValueError(
                         f"topic '{source}' is in both '{group_by_topic[source]}' "
-                        f"and '{group_id}' groups"
+                        f"and '{group_id}' topic groups"
                     )
                 group_by_topic[source] = group_id
                 relations = relations or {}
@@ -512,10 +619,11 @@ class Course:
             for gated in gates:
                 if group_by_topic.get(gated) != group_by_topic[source]:
                     raise ValueError(
-                        f"gated topic '{gated}' must be in the same group as "
+                        f"gated topic '{gated}' must be in the same topic group as "
                         f"its source '{source}' ('{group_by_topic[source]}')"
                     )
         return _TopicsConfig(
+            areas=areas,
             topic_groups=topic_groups,
             word_chained_topics=word_chained_topics,
             answer_chained_topics=answer_chained_topics,
@@ -581,6 +689,7 @@ class Course:
             **cls._load_languages(path / "course.yaml"),
         )
         course._check_texts()
+        course._check_areas()
         return course
 
     def restricted_to(self, topics: Iterable[Topic]) -> Self:
@@ -589,8 +698,9 @@ class Course:
         # against either view, since schedule entries are keyed by
         # (word, topic), not by which Course object selected them.
         #
-        # topic_groups/word_chained_topics/answer_chained_topics/gated_topics/
-        # topic_instructions/cue_generatable_topics/primary_answer_only_topics
+        # areas/topic_groups/word_chained_topics/answer_chained_topics/
+        # gated_topics/topic_instructions/cue_generatable_topics/
+        # primary_answer_only_topics
         # are deliberately left untouched rather than filtered down too: a
         # chain/gate pointing at a topic excluded here just never finds an
         # exercise to expedite

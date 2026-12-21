@@ -22,6 +22,11 @@ def _env(monkeypatch, tmp_yaml_file: TmpYamlFile) -> Generator[None]:
     yield None
 
 
+def _in_area(groups: dict) -> dict:
+    title = {"ru": "Грамматика", "en": "Grammar"}
+    return {"areas": {"grammar": {"title": title, "groups": groups}}}
+
+
 @pytest.fixture
 def course_path(tmp_yaml_file: TmpYamlFile, exercises: list[ExerciseData]):
     topics_data = {
@@ -32,7 +37,7 @@ def course_path(tmp_yaml_file: TmpYamlFile, exercises: list[ExerciseData]):
     }
     with (
         tmp_yaml_file(exercises, filename="exercises.yaml") as exercises_path,
-        tmp_yaml_file(topics_data, filename="topics.yaml"),
+        tmp_yaml_file(_in_area(topics_data), filename="topics.yaml"),
     ):
         yield exercises_path.parent
 
@@ -128,7 +133,7 @@ async def test_skips_an_exercise_whose_cue_is_turned_off(
     }
     with (
         tmp_yaml_file([exercise], filename="exercises.yaml") as path,
-        tmp_yaml_file(topics_data, filename="topics.yaml"),
+        tmp_yaml_file(_in_area(topics_data), filename="topics.yaml"),
     ):
         monkeypatch.setenv("COURSE_PATH", str(path.parent))
         store = _mock_store()
@@ -181,7 +186,7 @@ async def test_a_failed_generation_does_not_stop_the_run(
     }
     with (
         tmp_yaml_file(exercises, filename="exercises.yaml") as path,
-        tmp_yaml_file(topics_data, filename="topics.yaml"),
+        tmp_yaml_file(_in_area(topics_data), filename="topics.yaml"),
     ):
         monkeypatch.setenv("COURSE_PATH", str(path.parent))
         store = _mock_store(existing_url=None)

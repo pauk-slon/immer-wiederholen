@@ -59,14 +59,17 @@ async def test_shows_the_level_of_each_started_group(
             "verbs": TopicGroup(
                 title={"ru": "Формы глаголов", "en": "Verb forms"},
                 topics=frozenset({"partizip_ii"}),
+                area="grammar",
             ),
             "nouns": TopicGroup(
                 title={"ru": "Существительные", "en": "Nouns"},
                 topics=frozenset({"genus"}),
+                area="grammar",
             ),
             "prepositions": TopicGroup(
                 title={"ru": "Предлоги", "en": "Prepositions"},
                 topics=frozenset({"dativ"}),
+                area="grammar",
             ),
         },
     )
@@ -221,6 +224,7 @@ async def test_escapes_the_title_of_a_group(
             "verbs": TopicGroup(
                 title={"ru": "Verben <A&B>", "en": "Verbs"},
                 topics=frozenset({"partizip_ii"}),
+                area="grammar",
             )
         },
     )

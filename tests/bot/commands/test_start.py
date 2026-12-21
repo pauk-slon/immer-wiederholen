@@ -34,10 +34,12 @@ def _course(
             "verb_forms": TopicGroup(
                 title={"ru": "Формы глаголов", "en": "Verb forms"},
                 topics=frozenset({"partizip_ii"}),
+                area="grammar",
             ),
             "cases": TopicGroup(
                 title={"ru": "Падежи", "en": "Cases"},
                 topics=frozenset({"verb_case"}),
+                area="grammar",
             ),
         },
     )

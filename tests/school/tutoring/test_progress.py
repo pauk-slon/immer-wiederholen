@@ -19,7 +19,9 @@ def _course(exercises: list[Exercise], **groups: set[str]) -> Course:
         exercises,
         topic_groups={
             group_id: TopicGroup(
-                title={"ru": group_id, "en": group_id}, topics=frozenset(topics)
+                title={"ru": group_id, "en": group_id},
+                topics=frozenset(topics),
+                area="grammar",
             )
             for group_id, topics in groups.items()
         },
@@ -63,9 +65,12 @@ def test_a_group_that_hides_its_score_isnt_shown() -> None:
                 title={"ru": "verbs", "en": "verbs"},
                 topics=frozenset({"partizip_ii"}),
                 hide_score=True,
+                area="grammar",
             ),
             "nouns": TopicGroup(
-                title={"ru": "nouns", "en": "nouns"}, topics=frozenset({"genus"})
+                title={"ru": "nouns", "en": "nouns"},
+                topics=frozenset({"genus"}),
+                area="grammar",
             ),
         },
     )
