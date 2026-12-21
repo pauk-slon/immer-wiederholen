@@ -181,6 +181,7 @@ class Locale:
     topics_keep_one_area: str
     topics_selected: str
     topics_selected_area: str
+    topics_all_selected: str
     # After the greeting, when a link selected topic groups (#345)
     topics_change_hint: str
     cmd_lesson: str
@@ -304,6 +305,7 @@ RU: Final = Locale(
     topics_keep_one_area="Сначала отметьте тему из другой области",
     topics_selected="✅ Темы: {topics}",
     topics_selected_area="{title} (все темы)",
+    topics_all_selected="✅ Задания будут по всем темам",
     topics_change_hint="Выбрать другие темы: /topics",
     cmd_lesson="Размер урока",
     lesson_size_prompt="Сколько заданий давать в одном уроке?",
@@ -392,6 +394,7 @@ EN: Final = Locale(
     topics_keep_one_area="First check a topic from another area",
     topics_selected="✅ Topics: {topics}",
     topics_selected_area="{title} (all topics)",
+    topics_all_selected="✅ Exercises will cover all topics",
     topics_change_hint="Choose other topics: /topics",
     cmd_lesson="Lesson size",
     lesson_size_prompt="How many exercises should a lesson have?",
@@ -480,6 +483,7 @@ TR: Final = Locale(
     topics_keep_one_area="Önce başka bir alandan bir konu seçin",
     topics_selected="✅ Konular: {topics}",
     topics_selected_area="{title} (tüm konular)",
+    topics_all_selected="✅ Alıştırmalar tüm konulardan olacak",
     topics_change_hint="Başka konular seçmek için: /topics",
     cmd_lesson="Ders uzunluğu",
     lesson_size_prompt="Bir derste kaç alıştırma olsun?",
@@ -568,6 +572,7 @@ AR: Final = Locale(
     topics_keep_one_area="اختر أولًا موضوعًا من مجال آخر",
     topics_selected="✅ المواضيع: {topics}",
     topics_selected_area="{title} (كل المواضيع)",
+    topics_all_selected="✅ ستكون التمارين من كل المواضيع",
     topics_change_hint="لاختيار مواضيع أخرى: /topics",
     cmd_lesson="طول الدرس",
     lesson_size_prompt="كم تمرينًا تريد في الدرس الواحد؟",

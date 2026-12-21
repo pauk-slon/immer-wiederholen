@@ -570,6 +570,23 @@ async def test_taking_the_offer_greets_again_in_the_app_language(
     assert data["topic_groups"] == ["cases"]
 
 
+async def test_taking_the_offer_keeps_the_topics_of_a_link_with_every_group(
+    feed_message: FeedMessage, feed_callback_query: FeedCallbackQuery
+) -> None:
+    await feed_message(
+        "/start en-cases-verb_forms", course=_course(), language_code="ru"
+    )
+
+    requests = await feed_callback_query(
+        f"{OFFERED_LANGUAGE_PREFIX}ru", course=_course()
+    )
+
+    [edit] = [r for r in requests if isinstance(r, EditMessageText)]
+    assert edit.text == (
+        f"{RU.start}\n\n✅ Темы: Грамматика (все темы)\n{RU.topics_change_hint}"
+    )
+
+
 async def test_taking_the_offer_keeps_the_greeting_of_the_course(
     feed_message: FeedMessage, feed_callback_query: FeedCallbackQuery
 ) -> None:

@@ -29,6 +29,9 @@ router = Router()
 TOGGLE_TOPIC_GROUP_PREFIX: Final = "__topic_group__:"
 TOGGLE_TOPIC_AREA_PREFIX: Final = "__topic_area__:"
 TOPICS_DONE: Final = "__topics_done__"
+# The button that the area buttons replaced. An old /topics message can
+# still have it
+OLD_SELECT_ALL: Final = "__topic_groups_all__"
 # Marks the button of an area, which the column of centered buttons would
 # otherwise show as one more group
 AREA_MARK: Final = "📚"
@@ -39,11 +42,14 @@ def _make_area_text(
 ) -> str:
     groups = get_area_groups(course, area_id)
     checked = sum(group_id in included for group_id in groups)
-    text = LOCALES[language].btn_topics_area.format(
-        title=course.areas[area_id].title[language]
+    title = course.areas[area_id].title[language]
+    # The count comes right after the title, because Telegram cuts a long
+    # button at its end
+    text = (
+        f"{title} · {checked}/{len(groups)}"
+        if 0 < checked < len(groups)
+        else LOCALES[language].btn_topics_area.format(title=title)
     )
-    if 0 < checked < len(groups):
-        text += f" · {checked}/{len(groups)}"
     return checkbox_option(f"{AREA_MARK} {text}", checked == len(groups))
 
 
@@ -182,7 +188,12 @@ async def handle_toggle_topic_area(
     if set(area_groups) <= set(included):
         included = [group_id for group_id in included if group_id not in area_groups]
         if not included:
-            await callback.answer(LOCALES[language].topics_keep_one_area)
+            locale = LOCALES[language]
+            await callback.answer(
+                locale.topics_keep_one_area
+                if len(course.areas) > 1
+                else locale.topics_keep_one
+            )
             return
     else:
         included = [
@@ -194,6 +205,17 @@ async def handle_toggle_topic_area(
     await _show_selection(callback, course, included, language)
 
 
+@router.callback_query(F.data == OLD_SELECT_ALL)
+async def handle_old_select_all(
+    callback: CallbackQuery, state: FSMContext, course: Course
+) -> None:
+    # Shows the current buttons, so that the tap gets a reply
+    data = await state.get_data()
+    await _show_selection(
+        callback, course, included_groups(data, course), get_language(data, course)
+    )
+
+
 @router.callback_query(F.data == TOPICS_DONE)
 async def handle_topics_done(
     callback: CallbackQuery, state: FSMContext, course: Course
@@ -201,7 +223,12 @@ async def handle_topics_done(
     data = await state.get_data()
     language = get_language(data, course)
     locale = LOCALES[language]
-    summary = describe_selected_groups(course, included_groups(data, course), language)
+    included = included_groups(data, course)
+    summary = (
+        locale.topics_all_selected
+        if set(included) == set(course.topic_groups)
+        else describe_selected_groups(course, included, language)
+    )
     if isinstance(callback.message, Message):
         await callback.message.edit_text(
             summary, reply_markup=make_next_button(locale.btn_continue)

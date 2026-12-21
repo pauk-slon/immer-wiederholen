@@ -30,7 +30,7 @@ from wiederholen.bot.pending_buttons import (
     edit_buttoned_message,
     remember_buttoned_message,
 )
-from wiederholen.bot.topic_selection import get_selected_groups, to_stored_selection
+from wiederholen.bot.topic_selection import included_groups, to_stored_selection
 from wiederholen.school import Course, Language
 
 router = Router()
@@ -153,7 +153,10 @@ async def handle_offered_language(
         return
     await choose_language(state, language)
     if isinstance(callback.message, Message):
-        groups = get_selected_groups(await state.get_data(), course)
+        data = await state.get_data()
+        # A link that selected the empty selection stored nothing but the
+        # keys, and its greeting named the groups all the same
+        groups = included_groups(data, course) if "topic_groups" in data else []
         await edit_buttoned_message(
             callback.message,
             state,

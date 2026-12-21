@@ -10,6 +10,7 @@ from tests.plugins.aiogram import FeedCallbackQuery, FeedMessage, button_styles
 from wiederholen.bot.button_styles import RECOMMENDED
 from wiederholen.bot.commands.topics import (
     AREA_MARK,
+    OLD_SELECT_ALL,
     TOGGLE_TOPIC_AREA_PREFIX,
     TOGGLE_TOPIC_GROUP_PREFIX,
     TOPICS_DONE,
@@ -51,7 +52,8 @@ def _course(*, vocabulary_opt_in: bool = False) -> Course:
 
 def _area(title: str, *, checked: bool, count: str = "") -> str:
     mark = "✅" if checked else "⬜"
-    return f"{mark} {AREA_MARK} {RU.btn_topics_area.format(title=title)}{count}"
+    text = f"{title} · {count}" if count else RU.btn_topics_area.format(title=title)
+    return f"{mark} {AREA_MARK} {text}"
 
 
 def _button_texts(markup: InlineKeyboardMarkup) -> list[str]:
@@ -106,7 +108,7 @@ async def test_marks_selected_groups_and_counts_them_in_their_area(
 
     assert requests[0].text == EN.topics_prompt
     assert _button_texts(requests[0].reply_markup) == [
-        f"⬜ {AREA_MARK} {EN.btn_topics_area.format(title='Grammar')} · 1/2",
+        f"⬜ {AREA_MARK} Grammar · 1/2",
         "⬜ Verb forms",
         "✅ Cases",
         f"⬜ {AREA_MARK} {EN.btn_topics_area.format(title='Vocabulary')}",
@@ -161,7 +163,7 @@ async def test_unchecking_a_group_of_the_empty_selection_keeps_the_others(
 
     assert await _stored(state) == (["vocabulary"], ["verb_forms"])
     assert _edited_buttons(requests) == [
-        _area("Грамматика", checked=False, count=" · 1/2"),
+        _area("Грамматика", checked=False, count="1/2"),
         "✅ Формы глаголов",
         "⬜ Падежи",
         _area("Лексика", checked=True),
@@ -303,6 +305,39 @@ async def test_the_only_checked_area_stays_checked(
     assert answer.text == RU.topics_keep_one_area
 
 
+async def test_the_only_area_of_a_course_stays_checked(
+    feed_callback_query: FeedCallbackQuery,
+) -> None:
+    course = _course()
+    course = Course(
+        [],
+        areas={"grammar": course.areas["grammar"]},
+        topic_groups={"cases": course.topic_groups["cases"]},
+    )
+
+    requests = await feed_callback_query(
+        f"{TOGGLE_TOPIC_AREA_PREFIX}grammar", course=course
+    )
+
+    [answer] = [r for r in requests if isinstance(r, AnswerCallbackQuery)]
+    assert answer.text == RU.topics_keep_one
+
+
+async def test_an_old_all_topics_button_shows_the_current_buttons(
+    state: FSMContext, feed_callback_query: FeedCallbackQuery
+) -> None:
+    await state.update_data(topic_groups=["cases"])
+
+    requests = await feed_callback_query(OLD_SELECT_ALL, course=_course())
+
+    assert _edited_buttons(requests)[:3] == [
+        _area("Грамматика", checked=False, count="1/2"),
+        "⬜ Формы глаголов",
+        "✅ Падежи",
+    ]
+    assert await _stored(state) == ([], ["cases"])
+
+
 async def test_toggling_an_unknown_area_selects_nothing(
     state: FSMContext, feed_callback_query: FeedCallbackQuery
 ) -> None:
@@ -331,6 +366,15 @@ async def test_done_names_a_whole_area_and_the_single_groups(
         for button in row
     ] == [(RU.btn_continue, NEXT_EXERCISE)]
     assert (await state.get_data())["last_buttoned_message_id"] is not None
+
+
+async def test_done_with_every_group_says_every_topic_is_included(
+    feed_callback_query: FeedCallbackQuery,
+) -> None:
+    requests = await feed_callback_query(TOPICS_DONE, course=_course())
+
+    edits = [r for r in requests if isinstance(r, EditMessageText)]
+    assert edits[0].text == RU.topics_all_selected
 
 
 async def test_done_without_a_selection_names_the_empty_selection(
