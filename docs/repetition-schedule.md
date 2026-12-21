@@ -271,9 +271,9 @@ A right first answer can be a guess, but two guesses on different days are rare.
 
 ### Groups
 
-`group_levels` has every group with levels, in the order of the course, so a new learner sees what the course has. A group is started (`is_started`) when the learner answered one of its pairs (`introduced_at`). A pair that a link scheduled doesn't start a group. A group with too few pairs with a result has no level. The topics outside every group come last as one more group, with `group_id` set to `None`. So a course without `topics.yaml` gets one level for all its topics. `/topics` doesn't change the list (see [Topic selection](bot.md#topic-selection)).
+`group_levels` has every group with levels, except a group with `hide_score`, in the order of the course, so a new learner sees what the course has. A group is started (`is_started`) when the learner answered one of its pairs (`introduced_at`). A pair that a link scheduled doesn't start a group. A group with too few pairs with a result has no level. The topics outside every group come last as one more group, with `group_id` set to `None`. So a course without `topics.yaml` gets one level for all its topics. `/topics` doesn't change the list (see [Topic selection](bot.md#topic-selection)).
 
-A group with `hide_score` in `topics.yaml` isn't in `group_levels`, and its topics don't go to the topics outside every group (see [topics.yaml](course-format.md#topicsyaml)). The author of the course decides which groups get a level, because a group with few pairs gives a level with a large error. The topics outside every group can't hide their level.
+A group with `hide_score` in `topics.yaml` isn't in `group_levels` (see [topics.yaml](course-format.md#topicsyaml)). Its topics don't go to the topics outside every group either. Otherwise they would get a level there. The author of the course decides which groups `/progress` shows, because a group with few pairs gives a level with a large error. The topics outside every group can't hide their level.
 
 ### Why a score per group
 
