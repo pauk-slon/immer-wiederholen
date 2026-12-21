@@ -190,7 +190,7 @@ A course fails to load if:
 
 ## topics.yaml
 
-`topics.yaml` puts topics into topic groups, and topic groups into areas. Learners choose topic groups with `/topics`. A learner who chooses no topic group has the empty selection, and the exercises come from all topic groups. The bot lists the areas, and the topic groups in each area, in file order.
+`topics.yaml` puts topics into topic groups, and topic groups into areas. Learners choose topic groups with `/topics`. A learner who chooses no topic group has the empty selection, and the exercises come from the topic groups of the areas without `opt_in`. The bot lists the areas, and the topic groups in each area, in file order.
 
 ```yaml
 areas:
@@ -237,7 +237,7 @@ areas:
 
 An area is a part of the language that topic groups belong to, such as grammar or vocabulary. A course with one kind of material has one area.
 
-The loader reads areas, but the bot and the web app don't show them yet.
+`/topics` shows the areas as headings. `/progress` and the web app don't use them yet.
 
 Each area has these keys:
 
@@ -245,7 +245,7 @@ Each area has these keys:
 |---|---|---|
 | `title` | yes | `{ru, en}`, the heading of the area in `/topics` and `/progress` |
 | `groups` | yes | the topic groups of the area (see below) |
-| `opt_in` | no | `true` leaves the topic groups of the area out of the empty selection. A learner gets them only after choosing them. This setting isn't supported yet, and the course fails to load with it (see [#508](https://github.com/pauk-slon/immer-wiederholen/issues/508)) |
+| `opt_in` | no | `true` leaves the topic groups of the area out of the empty selection. A learner gets them only after choosing them. Use it for an area that the learners of the course don't expect, such as vocabulary in a grammar course. A learner who chose every topic group of the other areas has the empty selection. So `opt_in` on an area that learners already have takes it away from such learners. This setting isn't supported yet, because the web app still gives the whole course, and the course fails to load with it (see [#508](https://github.com/pauk-slon/immer-wiederholen/issues/508)) |
 
 ### Topic groups
 

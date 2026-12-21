@@ -110,6 +110,7 @@ _LASTING_CHAT_STATE_KEYS: Final = (
     "language",
     LANGUAGE_SETTLED,
     BOARDED_AT,
+    "topic_areas",
     "topic_groups",
     "remind_after_hours",
     "lesson_size",

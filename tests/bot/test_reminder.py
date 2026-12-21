@@ -29,7 +29,7 @@ from wiederholen.school import (
     StudentIdentityStore,
     StudentRecordBook,
 )
-from wiederholen.school.curriculum import TopicGroup
+from wiederholen.school.curriculum import Area, TopicGroup
 
 
 def _stale_answer() -> str:
@@ -269,6 +269,7 @@ async def test_tick_skips_chat_whose_material_is_only_in_unselected_groups(
     exercise = make_exercise(topic="partizip_ii")
     course = Course(
         [exercise],
+        areas={"grammar": Area(title={"ru": "Грамматика", "en": "Grammar"})},
         topic_groups={
             "verb_forms": TopicGroup(
                 title={"ru": "Формы глаголов", "en": "Verb forms"},

@@ -175,10 +175,12 @@ class Locale:
     topics_prompt: str
     topics_unavailable: str
     btn_topics_done: str
-    btn_topics_all: str
+    btn_topics_area: str
     # A toast when the learner unchecks the last topic group
     topics_keep_one: str
+    topics_keep_one_area: str
     topics_selected: str
+    topics_selected_area: str
     topics_all_selected: str
     # After the greeting, when a link selected topic groups (#345)
     topics_change_hint: str
@@ -298,9 +300,11 @@ RU: Final = Locale(
     topics_prompt="Выберите темы для заданий.",
     topics_unavailable="Выбор тем пока недоступен",
     btn_topics_done="Готово",
-    btn_topics_all="Все темы",
+    btn_topics_area="{title}: все темы",
     topics_keep_one="Нужна хотя бы одна тема",
+    topics_keep_one_area="Сначала отметьте тему из другой области",
     topics_selected="✅ Темы: {topics}",
+    topics_selected_area="{title} (все темы)",
     topics_all_selected="✅ Задания будут по всем темам",
     topics_change_hint="Выбрать другие темы: /topics",
     cmd_lesson="Размер урока",
@@ -385,9 +389,11 @@ EN: Final = Locale(
     topics_prompt="Choose topics for your exercises.",
     topics_unavailable="Choosing topics isn't available yet",
     btn_topics_done="Done",
-    btn_topics_all="All topics",
+    btn_topics_area="{title}: all topics",
     topics_keep_one="Keep at least one topic",
+    topics_keep_one_area="First check a topic from another area",
     topics_selected="✅ Topics: {topics}",
+    topics_selected_area="{title} (all topics)",
     topics_all_selected="✅ Exercises will cover all topics",
     topics_change_hint="Choose other topics: /topics",
     cmd_lesson="Lesson size",
@@ -472,9 +478,11 @@ TR: Final = Locale(
     topics_prompt="Alıştırmalar için konuları seçin.",
     topics_unavailable="Konu seçimi henüz kullanılamıyor",
     btn_topics_done="Tamam",
-    btn_topics_all="Tüm konular",
+    btn_topics_area="{title}: tüm konular",
     topics_keep_one="En az bir konu seçili kalmalı",
+    topics_keep_one_area="Önce başka bir alandan bir konu seçin",
     topics_selected="✅ Konular: {topics}",
+    topics_selected_area="{title} (tüm konular)",
     topics_all_selected="✅ Alıştırmalar tüm konulardan olacak",
     topics_change_hint="Başka konular seçmek için: /topics",
     cmd_lesson="Ders uzunluğu",
@@ -559,9 +567,11 @@ AR: Final = Locale(
     topics_prompt="اختر مواضيع التمارين.",
     topics_unavailable="اختيار المواضيع غير متاح بعد",
     btn_topics_done="تم",
-    btn_topics_all="كل المواضيع",
+    btn_topics_area="{title}: كل المواضيع",
     topics_keep_one="يجب أن يبقى موضوع واحد على الأقل",
+    topics_keep_one_area="اختر أولًا موضوعًا من مجال آخر",
     topics_selected="✅ المواضيع: {topics}",
+    topics_selected_area="{title} (كل المواضيع)",
     topics_all_selected="✅ ستكون التمارين من كل المواضيع",
     topics_change_hint="لاختيار مواضيع أخرى: /topics",
     cmd_lesson="طول الدرس",
