@@ -568,6 +568,22 @@ class TestTopicsConfigLoading:
         ):
             Course.load(tmp_path)
 
+    def test_unknown_topic_setting_raises(
+        self,
+        tmp_path: Path,
+        tmp_yaml_file: TmpYamlFile,
+    ) -> None:
+        data = {"partizip_ii": {"cue_generaton": True}}
+        with (
+            pytest.raises(
+                ValueError,
+                match=r"topic 'partizip_ii' has unknown settings \['cue_generaton'\]",
+            ),
+            tmp_yaml_file([], filename="exercises.yaml"),
+            tmp_yaml_file(_grouped(data), filename="topics.yaml"),
+        ):
+            Course.load(tmp_path)
+
     def test_hide_score_that_isnt_a_boolean_raises(
         self,
         tmp_path: Path,
