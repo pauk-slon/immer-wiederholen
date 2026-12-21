@@ -323,7 +323,6 @@ def shuffle_word_bank(word_bank: Sequence[str], answers: Sequence[str]) -> list[
 
 
 def _check_id(kind: str, item_id: object) -> None:
-    # YAML reads an id such as 2024 or yes as a number or a boolean
     if not isinstance(item_id, str):
         raise TypeError(f"{kind} id {item_id!r} must be a string, put it in quotes")
     # A /start link carries the ids after the language: "ru-verbs-nouns"
@@ -335,10 +334,7 @@ def _check_id(kind: str, item_id: object) -> None:
 
 @dataclass(frozen=True)
 class Area:
-    # A part of the language that topic groups belong to, such as grammar or
-    # vocabulary
     title: dict[Language, str]
-    # The topic groups of such an area aren't in the empty selection
     opt_in: bool = False
 
     def __post_init__(self) -> None:
@@ -422,7 +418,7 @@ class Course:
     languages: tuple[Language, ...] = field(default=("ru", "en"), kw_only=True)
     # One of languages, for a learner whose language the course doesn't have
     default_language: Language = field(default="ru", kw_only=True)
-    # From topics.yaml, in the order of /topics
+    # In the order of /topics
     areas: Mapping[str, Area] = field(default_factory=dict, kw_only=True)
 
     def __post_init__(self) -> None:
@@ -488,7 +484,6 @@ class Course:
 
     @cached_property
     def empty_selection_groups(self) -> tuple[str, ...]:
-        # The topic groups of a learner who chose none
         return tuple(
             group_id
             for group_id, group in self.topic_groups.items()
@@ -502,10 +497,9 @@ class Course:
         return [Exercise.from_dict(item) for item in items]
 
     @staticmethod
-    def _load_areas(
+    def _load_areas_and_groups(
         path: Path, data: object
     ) -> tuple[dict[str, Area], list[tuple[str, dict, str]]]:
-        # Returns the areas, and every topic group of the file with its area
         if not isinstance(data, dict) or set(data) != {"areas"}:
             keys = sorted(data) if isinstance(data, dict) else []
             raise ValueError(
@@ -567,7 +561,7 @@ class Course:
         topic_instructions: dict[str, dict[Language, str]] = {}
         cue_generatable_topics: set[str] = set()
         primary_answer_only_topics: set[str] = set()
-        areas, groups = cls._load_areas(path, data)
+        areas, groups = cls._load_areas_and_groups(path, data)
         for group_id, group, area_id in groups:
             _check_id("topic group", group_id)
             if not isinstance(group, dict):

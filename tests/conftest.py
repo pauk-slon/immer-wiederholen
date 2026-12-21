@@ -44,9 +44,8 @@ DEFAULT_TOPICS: Final = {
 
 @pytest.fixture
 def tmp_yaml_file(tmp_path: Path) -> TmpYamlFile:
-    # A course needs course.yaml and topics.yaml, so a temporary course
-    # starts with them. A test of these files writes its own over them. The
-    # topic is the one of make_exercise_data()
+    # A course needs course.yaml and topics.yaml. The topic of the default
+    # topics.yaml is the one of make_exercise_data()
     (tmp_path / "course.yaml").write_text(
         yaml.safe_dump({"languages": ["ru", "en"], "default_language": "ru"})
     )
