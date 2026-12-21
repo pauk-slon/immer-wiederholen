@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 from aiogram.fsm.context import FSMContext
@@ -11,7 +12,9 @@ from wiederholen.bot.commands.progress import FEW_ANSWERS, NOT_STARTED
 from wiederholen.bot.commands.wiederholen import NEXT_EXERCISE
 from wiederholen.bot.l10n import EN, RU, Locale, format_count
 from wiederholen.school import Course, StudentID, Tutor
-from wiederholen.school.curriculum import TopicGroup
+from wiederholen.school.curriculum import Area, TopicGroup
+
+_AREAS = {"grammar": Area(title={"ru": "Грамматика", "en": "Grammar"})}
 
 
 def _without_levels(locale: Locale, **counts: int) -> str:
@@ -55,6 +58,7 @@ async def test_shows_the_level_of_each_started_group(
             make_exercise(word="Haus", topic="genus", answer="das", level=["A1"]),
             make_exercise(word="mit", topic="dativ", answer="mit", level=["A1"]),
         ],
+        areas=_AREAS,
         topic_groups={
             "verbs": TopicGroup(
                 title={"ru": "Формы глаголов", "en": "Verb forms"},
@@ -220,6 +224,7 @@ async def test_escapes_the_title_of_a_group(
 ) -> None:
     course = Course(
         [make_exercise(word="gehen", topic="partizip_ii", level=["A1"])],
+        areas=_AREAS,
         topic_groups={
             "verbs": TopicGroup(
                 title={"ru": "Verben <A&B>", "en": "Verbs"},
@@ -233,3 +238,163 @@ async def test_escapes_the_title_of_a_group(
 
     assert f"Verben &lt;A&amp;B&gt;: {NOT_STARTED}" in requests[0].text
     assert FEW_ANSWERS not in requests[0].text
+
+
+def _course_with_vocabulary(*, opt_in: bool) -> Course:
+    return Course(
+        [
+            make_exercise(word="gehen", topic="partizip_ii", level=["A1"]),
+            make_exercise(word="das Gemälde", topic="art_meaning", level=["A2"]),
+        ],
+        areas={
+            "grammar": Area(title={"ru": "Грамматика", "en": "Grammar"}),
+            "vocabulary": Area(
+                title={"ru": "Лексика <A&B>", "en": "Vocabulary"}, opt_in=opt_in
+            ),
+        },
+        topic_groups={
+            "verbs": TopicGroup(
+                title={"ru": "Формы глаголов", "en": "Verb forms"},
+                topics=frozenset({"partizip_ii"}),
+                area="grammar",
+            ),
+            "art": TopicGroup(
+                title={"ru": "Искусство", "en": "Art"},
+                topics=frozenset({"art_meaning"}),
+                area="vocabulary",
+            ),
+        },
+    )
+
+
+def _levels_blocks(text: str) -> str:
+    # Everything between the title and today's answers
+    return "\n\n".join(text.split("\n\n")[1:-1])
+
+
+async def test_puts_the_groups_under_the_headings_of_their_areas(
+    feed_message: FeedMessage,
+) -> None:
+    requests = await feed_message(
+        "/progress", course=_course_with_vocabulary(opt_in=False)
+    )
+
+    assert _levels_blocks(requests[0].text) == (
+        f"{RU.progress_levels_title}\n"
+        "<b>Грамматика</b>\n"
+        f"Формы глаголов: {NOT_STARTED}\n\n"
+        "<b>Лексика &lt;A&amp;B&gt;</b>\n"
+        f"Искусство: {NOT_STARTED}\n\n"
+        f"<i>{NOT_STARTED} — {RU.progress_not_started}</i>"
+    )
+
+
+async def test_one_shown_area_gets_no_heading(feed_message: FeedMessage) -> None:
+    requests = await feed_message(
+        "/progress", course=_course_with_vocabulary(opt_in=True)
+    )
+
+    assert _levels_blocks(requests[0].text) == (
+        f"{RU.progress_levels_title}\n"
+        f"Формы глаголов: {NOT_STARTED}\n"
+        f"<i>{NOT_STARTED} — {RU.progress_not_started}</i>"
+    )
+
+
+async def test_shows_a_selected_group_of_an_opt_in_area(
+    state: FSMContext, feed_message: FeedMessage
+) -> None:
+    await state.update_data(topic_groups=["art"])
+
+    requests = await feed_message(
+        "/progress", course=_course_with_vocabulary(opt_in=True)
+    )
+
+    assert "<b>Лексика &lt;A&amp;B&gt;</b>\nИскусство:" in requests[0].text
+
+
+def _answered_yesterday() -> dict:
+    today = datetime.now(UTC).date()
+    return {
+        "repetition_interval": 1,
+        "due_date": today.isoformat(),
+        "introduced_at": (today - timedelta(days=30)).isoformat(),
+        "recent_answers": [[(today - timedelta(days=1)).isoformat(), True]],
+    }
+
+
+async def test_areas_without_a_legend_end_with_the_last_group(
+    feed_message: FeedMessage,
+    seed_student_record: SeedStudentRecord,
+    student_id: StudentID,
+) -> None:
+    await seed_student_record(
+        student_id,
+        {
+            "word_schedule": {
+                "gehen": {"partizip_ii": _answered_yesterday()},
+                "das Gemälde": {"art_meaning": _answered_yesterday()},
+            }
+        },
+    )
+
+    requests = await feed_message(
+        "/progress", course=_course_with_vocabulary(opt_in=False)
+    )
+
+    blocks = _levels_blocks(requests[0].text).split("\n\n")
+    assert len(blocks) == 2
+    assert blocks[1].startswith("<b>Лексика &lt;A&amp;B&gt;</b>\nИскусство: ")
+    assert "\n" not in blocks[1].removeprefix("<b>Лексика &lt;A&amp;B&gt;</b>\n")
+
+
+async def test_keeps_a_started_group_of_an_opt_in_area_after_deselecting(
+    state: FSMContext,
+    feed_message: FeedMessage,
+    seed_student_record: SeedStudentRecord,
+    student_id: StudentID,
+) -> None:
+    await state.update_data(topic_groups=["verbs"])
+    await seed_student_record(
+        student_id,
+        {"word_schedule": {"das Gemälde": {"art_meaning": _answered_yesterday()}}},
+    )
+
+    requests = await feed_message(
+        "/progress", course=_course_with_vocabulary(opt_in=True)
+    )
+
+    assert "<b>Лексика &lt;A&amp;B&gt;</b>\nИскусство:" in requests[0].text
+
+
+async def test_shows_the_groups_of_a_selected_opt_in_area(
+    state: FSMContext, feed_message: FeedMessage
+) -> None:
+    await state.update_data(topic_areas=["vocabulary"])
+
+    requests = await feed_message(
+        "/progress", course=_course_with_vocabulary(opt_in=True)
+    )
+
+    assert "<b>Лексика &lt;A&amp;B&gt;</b>\nИскусство:" in requests[0].text
+
+
+async def test_an_area_of_hidden_scores_leaves_one_area_without_a_heading(
+    feed_message: FeedMessage,
+) -> None:
+    course = _course_with_vocabulary(opt_in=False)
+    course = replace(
+        course,
+        topic_groups={
+            **course.topic_groups,
+            "art": replace(course.topic_groups["art"], hide_score=True),
+        },
+    )
+
+    requests = await feed_message("/progress", course=course)
+
+    assert _levels_blocks(requests[0].text) == (
+        f"{RU.progress_levels_title}\n"
+        f"Формы глаголов: {NOT_STARTED}\n"
+        f"<i>{NOT_STARTED} — {RU.progress_not_started}</i>"
+    )

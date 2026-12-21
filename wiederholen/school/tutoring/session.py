@@ -1,5 +1,5 @@
 import random
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from enum import StrEnum
@@ -12,6 +12,7 @@ from wiederholen.school.curriculum import (
     Pair,
     Recall,
     Topic,
+    TopicGroup,
     fold_case,
 )
 from wiederholen.school.tutoring.ability import estimate_ability
@@ -481,7 +482,7 @@ class Tutor:
         )
         return exercise
 
-    def progress(self) -> Progress:
+    def progress(self, *, selected_groups: Collection[str]) -> Progress:
         answered_today, correct_today = self._student_record.get_answer_stats_today()
         return Progress(
             answered_today=answered_today,
@@ -492,7 +493,21 @@ class Tutor:
                 if not group.hide_score
                 and (group_level := self._get_group_level(group_id, group.topics))
                 is not None
+                and self._is_group_shown(group_level, group, selected_groups)
             ),
+        )
+
+    def _is_group_shown(
+        self,
+        group_level: GroupLevel,
+        group: TopicGroup,
+        selected_groups: Collection[str],
+    ) -> bool:
+        # A learner who never touched an opt_in area doesn't need its scores
+        return (
+            not self._course.areas[group.area].opt_in
+            or group_level.group_id in selected_groups
+            or group_level.is_started
         )
 
     def _get_group_level(
