@@ -266,8 +266,9 @@ def _course_with_vocabulary(*, opt_in: bool) -> Course:
     )
 
 
-def _levels_block(text: str) -> str:
-    return text.split("\n\n")[1]
+def _levels_blocks(text: str) -> str:
+    # Everything between the title and today's answers
+    return "\n\n".join(text.split("\n\n")[1:-1])
 
 
 async def test_puts_the_groups_under_the_headings_of_their_areas(
@@ -277,12 +278,12 @@ async def test_puts_the_groups_under_the_headings_of_their_areas(
         "/progress", course=_course_with_vocabulary(opt_in=False)
     )
 
-    assert _levels_block(requests[0].text) == (
+    assert _levels_blocks(requests[0].text) == (
         f"{RU.progress_levels_title}\n"
         "<b>Грамматика</b>\n"
-        f"Формы глаголов: {NOT_STARTED}\n"
+        f"Формы глаголов: {NOT_STARTED}\n\n"
         "<b>Лексика &lt;A&amp;B&gt;</b>\n"
-        f"Искусство: {NOT_STARTED}\n"
+        f"Искусство: {NOT_STARTED}\n\n"
         f"<i>{NOT_STARTED} — {RU.progress_not_started}</i>"
     )
 
@@ -292,7 +293,7 @@ async def test_one_shown_area_gets_no_heading(feed_message: FeedMessage) -> None
         "/progress", course=_course_with_vocabulary(opt_in=True)
     )
 
-    assert _levels_block(requests[0].text) == (
+    assert _levels_blocks(requests[0].text) == (
         f"{RU.progress_levels_title}\n"
         f"Формы глаголов: {NOT_STARTED}\n"
         f"<i>{NOT_STARTED} — {RU.progress_not_started}</i>"

@@ -45,7 +45,7 @@ def _format_group_level(
     return f"{title}: {round(group_level.level * 100)}"
 
 
-def _format_group_levels(
+def _format_areas(
     group_levels: tuple[GroupLevel, ...], course: Course, language: Language
 ) -> list[str]:
     by_area: dict[str, list[GroupLevel]] = {}
@@ -55,18 +55,24 @@ def _format_group_levels(
     # A heading only tells areas apart
     if len(by_area) == 1:
         return [
-            _format_group_level(group_level, course, language)
-            for group_level in group_levels
-        ]
-    lines: list[str] = []
-    for area_id, area in course.areas.items():
-        if area_id in by_area:
-            lines.append(f"<b>{html.escape(area.title[language])}</b>")
-            lines.extend(
+            "\n".join(
                 _format_group_level(group_level, course, language)
-                for group_level in by_area[area_id]
+                for group_level in group_levels
             )
-    return lines
+        ]
+    return [
+        "\n".join(
+            [
+                f"<b>{html.escape(area.title[language])}</b>",
+                *(
+                    _format_group_level(group_level, course, language)
+                    for group_level in by_area[area_id]
+                ),
+            ]
+        )
+        for area_id, area in course.areas.items()
+        if area_id in by_area
+    ]
 
 
 @router.message(Command("progress"))
@@ -99,15 +105,16 @@ async def command_progress(
             )
             if mark in marks
         ]
-        blocks.append(
-            "\n".join(
-                [
-                    locale.progress_levels_title,
-                    *_format_group_levels(progress.group_levels, course, language),
-                    *legend,
-                ]
+        first, *others = _format_areas(progress.group_levels, course, language)
+        if others:
+            # Blank lines keep the areas apart, and the legend apart from the
+            # last area
+            legend_blocks = ["\n".join(legend)] if legend else []
+            blocks.extend(
+                [f"{locale.progress_levels_title}\n{first}", *others, *legend_blocks]
             )
-        )
+        else:
+            blocks.append("\n".join([locale.progress_levels_title, first, *legend]))
     today = locale.progress_today.format(
         answered_count=progress.answered_today,
         correct_today=progress.correct_today,
