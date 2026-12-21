@@ -18,7 +18,7 @@ from wiederholen.bot.pending_buttons import (
     remember_buttoned_message,
 )
 from wiederholen.bot.topic_selection import (
-    get_selected_groups,
+    get_area_groups,
     included_groups,
     to_stored_selection,
 )
@@ -27,57 +27,101 @@ from wiederholen.school import Course, Language
 router = Router()
 
 TOGGLE_TOPIC_GROUP_PREFIX: Final = "__topic_group__:"
+TOGGLE_TOPIC_AREA_PREFIX: Final = "__topic_area__:"
 TOPICS_DONE: Final = "__topics_done__"
-SELECT_ALL_TOPIC_GROUPS: Final = "__topic_groups_all__"
+# Marks the button of an area, which the column of centered buttons would
+# otherwise show as one more group
+AREA_MARK: Final = "📚"
+
+
+def _make_area_text(
+    course: Course, area_id: str, included: list[str], language: Language
+) -> str:
+    groups = get_area_groups(course, area_id)
+    checked = sum(group_id in included for group_id in groups)
+    text = LOCALES[language].btn_topics_area.format(
+        title=course.areas[area_id].title[language]
+    )
+    if 0 < checked < len(groups):
+        text += f" · {checked}/{len(groups)}"
+    return checkbox_option(f"{AREA_MARK} {text}", checked == len(groups))
 
 
 def _make_topic_buttons(
     course: Course, included: list[str], language: Language, locale: Locale
 ) -> InlineKeyboardMarkup:
     # A check shows what the exercises come from
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
+    rows: list[list[InlineKeyboardButton]] = []
+    for area_id in course.areas:
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    text=_make_area_text(course, area_id, included, language),
+                    callback_data=f"{TOGGLE_TOPIC_AREA_PREFIX}{area_id}",
+                )
+            ]
+        )
+        rows.extend(
             [
                 InlineKeyboardButton(
                     text=checkbox_option(
-                        locale.btn_topics_all,
-                        set(included) == set(course.topic_groups),
+                        course.topic_groups[group_id].title[language],
+                        group_id in included,
                     ),
-                    callback_data=SELECT_ALL_TOPIC_GROUPS,
-                )
-            ]
-        ]
-        + [
-            [
-                InlineKeyboardButton(
-                    text=checkbox_option(group.title[language], group_id in included),
                     callback_data=f"{TOGGLE_TOPIC_GROUP_PREFIX}{group_id}",
                 )
             ]
-            for group_id, group in course.topic_groups.items()
-        ]
-        + [
-            [
-                InlineKeyboardButton(
-                    text=locale.btn_topics_done,
-                    callback_data=TOPICS_DONE,
-                    style=RECOMMENDED,
-                )
-            ]
+            for group_id in get_area_groups(course, area_id)
+        )
+    rows.append(
+        [
+            InlineKeyboardButton(
+                text=locale.btn_topics_done,
+                callback_data=TOPICS_DONE,
+                style=RECOMMENDED,
+            )
         ]
     )
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def describe_selected_groups(
     course: Course, selected: list[str], language: Language
 ) -> str:
-    return LOCALES[language].topics_selected.format(
-        topics=", ".join(
-            group.title[language]
-            for group_id, group in course.topic_groups.items()
-            if group_id in selected
-        )
+    locale = LOCALES[language]
+    parts: list[str] = []
+    for area_id, area in course.areas.items():
+        groups = get_area_groups(course, area_id)
+        if set(groups) <= set(selected):
+            parts.append(locale.topics_selected_area.format(title=area.title[language]))
+        else:
+            parts.extend(
+                course.topic_groups[group_id].title[language]
+                for group_id in groups
+                if group_id in selected
+            )
+    return locale.topics_selected.format(topics=", ".join(parts))
+
+
+async def _store_selection(
+    state: FSMContext, groups: list[str], course: Course
+) -> None:
+    stored = to_stored_selection(groups, course)
+    await state.update_data(
+        topic_areas=stored.topic_areas, topic_groups=stored.topic_groups
     )
+
+
+async def _show_selection(
+    callback: CallbackQuery, course: Course, included: list[str], language: Language
+) -> None:
+    if isinstance(callback.message, Message):
+        await callback.message.edit_reply_markup(
+            reply_markup=_make_topic_buttons(
+                course, included, language, LOCALES[language]
+            )
+        )
+    await callback.answer()
 
 
 @router.message(Command("topics"))
@@ -112,40 +156,42 @@ async def handle_toggle_topic_group(
     included = included_groups(data, course)
     if group_id in included:
         if len(included) == 1:
-            # An empty selection would mean every topic
+            # The selection would become the empty selection again
             await callback.answer(LOCALES[language].topics_keep_one)
             return
         included.remove(group_id)
     else:
         included.append(group_id)
-    await state.update_data(topic_groups=to_stored_selection(included, course))
-    if isinstance(callback.message, Message):
-        await callback.message.edit_reply_markup(
-            reply_markup=_make_topic_buttons(
-                course, included, language, LOCALES[language]
-            )
-        )
-    await callback.answer()
+    await _store_selection(state, included, course)
+    await _show_selection(callback, course, included, language)
 
 
-@router.callback_query(F.data == SELECT_ALL_TOPIC_GROUPS)
-async def handle_select_all_topic_groups(
+@router.callback_query(F.data.startswith(TOGGLE_TOPIC_AREA_PREFIX))
+async def handle_toggle_topic_area(
     callback: CallbackQuery, state: FSMContext, course: Course
 ) -> None:
+    assert callback.data is not None
+    area_id = callback.data.removeprefix(TOGGLE_TOPIC_AREA_PREFIX)
     data = await state.get_data()
     language = get_language(data, course)
-    # Telegram refuses an edit that changes nothing
-    if not get_selected_groups(data, course):
+    if area_id not in course.areas:
         await callback.answer()
         return
-    await state.update_data(topic_groups=[])
-    if isinstance(callback.message, Message):
-        await callback.message.edit_reply_markup(
-            reply_markup=_make_topic_buttons(
-                course, list(course.topic_groups), language, LOCALES[language]
-            )
-        )
-    await callback.answer()
+    area_groups = get_area_groups(course, area_id)
+    included = included_groups(data, course)
+    if set(area_groups) <= set(included):
+        included = [group_id for group_id in included if group_id not in area_groups]
+        if not included:
+            await callback.answer(LOCALES[language].topics_keep_one_area)
+            return
+    else:
+        included = [
+            group_id
+            for group_id in course.topic_groups
+            if group_id in included or group_id in area_groups
+        ]
+    await _store_selection(state, included, course)
+    await _show_selection(callback, course, included, language)
 
 
 @router.callback_query(F.data == TOPICS_DONE)
@@ -155,12 +201,7 @@ async def handle_topics_done(
     data = await state.get_data()
     language = get_language(data, course)
     locale = LOCALES[language]
-    selected = get_selected_groups(data, course)
-    summary = (
-        describe_selected_groups(course, selected, language)
-        if selected
-        else locale.topics_all_selected
-    )
+    summary = describe_selected_groups(course, included_groups(data, course), language)
     if isinstance(callback.message, Message):
         await callback.message.edit_text(
             summary, reply_markup=make_next_button(locale.btn_continue)

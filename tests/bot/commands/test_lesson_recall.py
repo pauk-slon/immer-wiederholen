@@ -47,7 +47,7 @@ from wiederholen.school import (
     StudentRecordBook,
     TranslationCheck,
 )
-from wiederholen.school.curriculum import TopicGroup
+from wiederholen.school.curriculum import Area, TopicGroup
 
 GUIDE = "Write two sentences."
 WARTEN = make_exercise(word="warten", answer="auf")
@@ -1241,6 +1241,7 @@ async def test_a_mistake_doesnt_introduce_a_pair_of_a_deselected_topic(
     course = Course(
         [*COURSE.exercises, film],
         lesson_recall_guide=GUIDE,
+        areas={"grammar": Area(title={"ru": "Грамматика", "en": "Grammar"})},
         topic_groups={
             "verbs": TopicGroup(
                 title={"ru": "Глаголы", "en": "Verbs"},

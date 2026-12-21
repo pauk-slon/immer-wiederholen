@@ -119,7 +119,9 @@ async def command_start(
             **record_onboarding(datetime.now(UTC)),
         }
         if groups:
-            new_chat_data["topic_groups"] = to_stored_selection(groups, course)
+            stored = to_stored_selection(groups, course)
+            new_chat_data["topic_areas"] = stored.topic_areas
+            new_chat_data["topic_groups"] = stored.topic_groups
             # Only ids that the course has, never text from the link itself
             span.set_attribute("telegram.start.topic_groups", groups)
         await state.update_data(new_chat_data)

@@ -1,12 +1,15 @@
+from dataclasses import replace
+
 from aiogram.fsm.context import FSMContext
 
 from tests.plugins.aiogram import FeedCallbackQuery, FeedMessage
 from tests.plugins.curriculum import make_exercise
 from wiederholen.bot.commands.wiederholen import NEXT_EXERCISE, RECALL, UserState
 from wiederholen.bot.l10n import RU
-from wiederholen.school import Course, Exercise
-from wiederholen.school.curriculum import TopicGroup
+from wiederholen.school import Course, Exercise, Language
+from wiederholen.school.curriculum import Area, TopicGroup
 
+_TITLE: dict[Language, str] = {"ru": "Лексика", "en": "Vocabulary"}
 _PARTIZIP = make_exercise(word="sprechen", topic="partizip_ii")
 _CASE = make_exercise(word="helfen", topic="verb_case")
 
@@ -14,6 +17,7 @@ _CASE = make_exercise(word="helfen", topic="verb_case")
 def _course(*exercises: Exercise) -> Course:
     return Course(
         list(exercises),
+        areas={"grammar": Area(title={"ru": "Грамматика", "en": "Grammar"})},
         topic_groups={
             "verb_forms": TopicGroup(
                 title={"ru": "Формы глаголов", "en": "Verb forms"},
@@ -50,6 +54,34 @@ async def test_without_a_selection_shows_any_group(
     requests = await feed_message("/wiederholen", course=_course(_PARTIZIP))
 
     assert any(_PARTIZIP.question in text for text in _sent_texts(requests))
+
+
+async def test_without_a_selection_leaves_out_an_opt_in_area(
+    state: FSMContext, feed_message: FeedMessage
+) -> None:
+    course = _course(_CASE)
+    course = replace(
+        course,
+        areas={**course.areas, "vocabulary": Area(title=_TITLE, opt_in=True)},
+        topic_groups={
+            **course.topic_groups,
+            "cases": replace(course.topic_groups["cases"], area="vocabulary"),
+        },
+    )
+
+    requests = await feed_message("/wiederholen", course=course)
+
+    assert RU.nothing_due_text in _sent_texts(requests)
+
+
+async def test_a_selected_area_shows_its_groups(
+    state: FSMContext, feed_message: FeedMessage
+) -> None:
+    await state.update_data(topic_areas=["grammar"])
+
+    requests = await feed_message("/wiederholen", course=_course(_CASE))
+
+    assert any(_CASE.question in text for text in _sent_texts(requests))
 
 
 async def test_ignores_a_selection_the_course_no_longer_has(

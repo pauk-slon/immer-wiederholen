@@ -254,7 +254,7 @@ A restart of the bot during a model call loses the call, and the chat stays in `
 | Setting | FSM key | Set by | Used by |
 |---|---|---|---|
 | language | `language` | the `/language` menu, `/start` in a new chat (from the link or the app language) | every reply, the reminder |
-| topic groups | `topic_groups` | `/topics`, a `/start` deep link in a new chat | the choice of what to show, the reminder (see below) |
+| topic selection | `topic_areas`, `topic_groups` | `/topics`, a `/start` deep link in a new chat | the choice of what to show, the reminder (see below) |
 | lesson size | `lesson_size` | `/lesson` | the choice of a new lesson (see [The /lesson setting](#the-lesson-setting)) |
 | reminder interval | `remind_after_hours` | `/reminders` | the reminder (see [The /reminders setting](#the-reminders-setting)) |
 
@@ -331,11 +331,17 @@ The delayed offer comes only after a lesson, not with a reminder. The app langua
 
 ### Topic selection
 
-`/topics` shows a button per topic group. Each tap selects or deselects a group and saves the selection at once. The bot stores the selection as `topic_groups`, a list of group ids.
+`/topics` shows a button per area, and under it a button per topic group of the area. A tap on a topic group selects or deselects it. A tap on an area selects all its topic groups, or deselects them if all are selected. Each tap saves the selection at once.
 
-[`topic_selection.restrict_to_selected_groups()`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/topic_selection.py) limits the course to the selected groups with `Course.restricted_to()`. The web widget uses the same method. An empty selection means all topics. The function ignores group ids that the course no longer defines. If none of the selected groups exists any more, the learner gets all topics, not none.
+A learner who chose nothing has the empty selection. It has the topic groups of the areas without `opt_in` (`Course.empty_selection_groups`). So a course can add an area, such as vocabulary, that reaches only the learners who choose it.
 
-In `/topics`, a checked box shows that the exercises come from this group. So with an empty selection, "All topics" and every group are checked. A tap on a group then unchecks only this group, and the others stay, so a check never disappears without a tap on it. A selection of every group is stored as an empty selection, from `/topics` and from a [link](#topic-groups-from-a-link) alike. A group that the course gets later is then also included. The last checked group can't be unchecked, because an empty selection would give all topics again. The bot says so in a short notice. A choice of one option, such as `/lesson` or `/reminders`, uses different marks from a choice of several, such as `/topics`, so the learner sees whether one or several options can be chosen.
+The bot stores the selection in two lists. `topic_areas` has the areas whose topic groups are all selected. `topic_groups` has the other selected topic groups. A stored area includes the topic groups that the course adds to it later. A selection that is the empty selection is stored as two empty lists, so it also gets the topic groups that the course adds later. The same selection is always stored the same way, whichever buttons made it, from `/topics` and from a [link](#topic-groups-from-a-link) alike. For example, the last topic group of an area that the learner checks moves the area into `topic_areas`.
+
+[`topic_selection.restrict_to_selected_groups()`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/topic_selection.py) limits the course to the selected topic groups with `Course.restricted_to()`. It ignores ids that the course no longer has. If none of them exists any more, the learner gets the empty selection, not nothing.
+
+In `/topics`, a checked box shows that the exercises come from this topic group. An area is checked when all its topic groups are. An area with only some of its topic groups checked shows how many. Without the count, it would look the same as an area with none. The button of an area starts with a mark, because Telegram centers every button in one column, and the area would look like one more topic group. A tap on a topic group of the empty selection unchecks only this topic group, and the others stay, so a check never disappears without a tap on it. The last checked topic group can't be unchecked. An area can't be unchecked either if no topic group outside it is checked. Otherwise nothing would be selected, and the learner would get the empty selection again. The bot says so in a short notice. A choice of one option, such as `/lesson` or `/reminders`, uses different marks from a choice of several, such as `/topics`, so the learner sees whether one or several options can be chosen.
+
+The summary after "Done", and the greeting of a link, name an area whose topic groups are all selected as a whole, not each of its topic groups.
 
 The bot applies the selection where it picks something to show. These places are `/wiederholen`, the "next" and "one more lesson" buttons, and the reminder, so no learner gets a reminder about groups that they deselected. The bot intentionally doesn't apply the selection in two places:
 
@@ -348,7 +354,7 @@ The daily limit on new words counts all topics, selected or not.
 
 The landing site links to the bot from each grammar page, so that the learner continues with the topics of the page (see [#345](https://github.com/pauk-slon/immer-wiederholen/issues/345) and [ADR 0029](adr/0029-start-payload-selects-topic-groups.md)). The payload of the link is the language, then group ids, separated by `-`. The language can be left out. For example, `t.me/<bot>?start=ru-verb_government-prepositions` selects two groups, and `t.me/<bot>?start=prepositions` selects one group without a language. [Course format](course-format.md#topicsyaml) says which group ids a link can carry.
 
-`/start` applies the payload only to a new chat (see [Onboarding](#onboarding)). It saves the groups as `topic_groups`, so `/topics` shows them and the learner can change them. The bot skips a group id that the course doesn't have. If the course has none of the groups, the learner gets the greeting without topics. The language and the groups apply independently. A payload without a language of the course still selects its groups, and the chat gets the same language as a chat from a link without a language (see [The language of a new chat](#the-language-of-a-new-chat)).
+`/start` applies the payload only to a new chat (see [Onboarding](#onboarding)). It saves the groups as `/topics` would (see [Topic selection](#topic-selection)), so `/topics` shows them and the learner can change them. The bot skips a group id that the course doesn't have. If the course has none of the groups, the learner gets the greeting without topics. The language and the groups apply independently. A payload without a language of the course still selects its groups, and the chat gets the same language as a chat from a link without a language (see [The language of a new chat](#the-language-of-a-new-chat)).
 
 After groups from a link, the greeting also shows the selected groups and points to `/topics`. Without these lines, a learner could think that the bot has no other exercises.
 

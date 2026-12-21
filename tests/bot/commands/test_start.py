@@ -19,7 +19,7 @@ from wiederholen.bot.commands.start import OFFERED_LANGUAGE_PREFIX
 from wiederholen.bot.commands.wiederholen import NEXT_EXERCISE, UserState
 from wiederholen.bot.l10n import EN, LOCALES, RU
 from wiederholen.school import Course, Language
-from wiederholen.school.curriculum import TopicGroup
+from wiederholen.school.curriculum import Area, TopicGroup
 
 
 def _course(
@@ -30,6 +30,7 @@ def _course(
         [],
         languages=languages,
         default_language=default_language,
+        areas={"grammar": Area(title={"ru": "Грамматика", "en": "Grammar"})},
         topic_groups={
             "verb_forms": TopicGroup(
                 title={"ru": "Формы глаголов", "en": "Verb forms"},
@@ -259,7 +260,7 @@ async def test_deep_link_payload_after_start_keeps_language(
         # Every group of the course is stored as no selection, as in /topics
         (
             "en-cases-verb_forms",
-            f"{EN.start}\n\n✅ Topics: Verb forms, Cases\n{EN.topics_change_hint}",
+            f"{EN.start}\n\n✅ Topics: Grammar (all topics)\n{EN.topics_change_hint}",
             [],
         ),
     ],
@@ -360,6 +361,7 @@ async def test_selected_topic_groups_narrow_the_first_exercise(
             make_exercise(word="sprechen", topic="partizip_ii"),
             make_exercise(word="helfen", topic="verb_case"),
         ],
+        areas=_course().areas,
         topic_groups=_course().topic_groups,
     )
     await feed_message("/start ru-cases", course=course)
