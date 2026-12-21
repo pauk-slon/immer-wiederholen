@@ -1,10 +1,11 @@
 # Format reference: docs/course-format.md
 #
-# Areas, such as grammar or vocabulary, each with its topic groups, in the
-# order /topics shows them. Every topic in exercises.yaml belongs to exactly
-# one group. A file without areas has its topic groups at the top level.
-# An area id and a group id must not contain "-" and must not be a language
-# of the bot, because /start links carry them.
+# Areas, such as grammar or vocabulary, each with its topic groups. A file
+# without areas has its topic groups at the top level. With areas, every
+# topic in exercises.yaml belongs to exactly one topic group. /topics shows
+# the topic groups in file order. An area id and a topic group id must not
+# contain "-" and must not be a language of the bot, because /start links
+# carry topic group ids.
 #
 # Topics are linked per word: answering one topic for a word affects the
 # linked topics for the same word (or, with chains_by_answer, for the word
@@ -30,8 +31,8 @@ areas:
         topics:
           partizip_ii:
             # Answering partizip_ii for a word brings that word's
-            # perfekt_wortstellung forward in the schedule (it can come up on its
-            # own too, the chain just makes it sooner)...
+            # perfekt_wortstellung forward in the schedule (it can come up on
+            # its own too, the chain just makes it sooner)...
             chains: [perfekt_wortstellung]
             # ...and unlocks its partizip_ii_meaning, which isn't shown at all
             # until then. A gated topic must be in the same group as its source.
@@ -41,7 +42,8 @@ areas:
               ru: Укажите форму Partizip II
               en: Give the Partizip II form
             # After a wrong answer, show only the primary answer, the first item
-            # of answer (senden: gesendet), not every form that counts as correct.
+            # of answer (senden: gesendet), not every form that counts as
+            # correct.
             show_primary_answer_only: true
           partizip_ii_meaning:
             instruction:
@@ -64,9 +66,9 @@ areas:
         hide_score: true
         topics:
           verb_preposition:
-            # Like chains, but keyed by the answer: answering "warten → auf" brings
-            # forward preposition_meaning for auf, not for warten. Unlike gates,
-            # chains may cross groups.
+            # Like chains, but keyed by the answer: answering "warten → auf"
+            # brings forward preposition_meaning for auf, not for warten. Unlike
+            # gates, chains may cross groups.
             chains_by_answer: [preposition_meaning]
           preposition_meaning:
             instruction:

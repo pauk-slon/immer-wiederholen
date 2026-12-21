@@ -6,7 +6,7 @@ A course is a directory of YAML files and one optional Markdown file. The bot an
 |---|---|---|
 | `exercises.yaml` | yes | the exercises |
 | `course.yaml` | yes | the languages of the course |
-| `topics.yaml` | no | topic groups, links between topics, per-topic settings |
+| `topics.yaml` | no | areas, topic groups, links between topics, per-topic settings |
 | `bot.yaml` | no | the bot's Telegram name and descriptions |
 | `lesson_recall.md` | no | the guide for a lesson recall |
 
@@ -29,7 +29,7 @@ explanation:
 Each exercise practices one **word** in one **topic**:
 
 - `word` is the vocabulary item, for example the verb `singen`.
-- `topic` is the grammar aspect, for example `partizip_ii` (give the Partizip II form) or `partizip_ii_meaning` (use the form in a sentence).
+- `topic` is what the exercise practices about the word. It can be a grammar point, for example `partizip_ii` (give the Partizip II form) or `partizip_ii_meaning` (use the form in a sentence). It can also be the vocabulary of a theme, for example `art_meaning` (choose a word about art that fits a sentence).
 
 Topics are free-form names. The code attaches no meaning to them, so a new topic needs only data, not a code change.
 
@@ -190,7 +190,7 @@ A course fails to load if:
 
 ## topics.yaml
 
-`topics.yaml` puts topics into groups. Learners choose groups with `/topics`. If a learner chooses no group, the exercises come from the groups of the empty selection. Without [areas](#areas), these are all groups. The bot lists the groups in file order.
+`topics.yaml` puts topics into groups. Learners choose groups with `/topics`. A learner who chooses no group has the empty selection, and the exercises come from all groups. The bot lists the groups in file order.
 
 ```yaml
 verbs:                      # group id
@@ -245,9 +245,9 @@ Each topic can have these settings, all optional:
 
 An area is a part of the language that topic groups belong to, such as grammar or vocabulary. Areas are optional. A file without them has its topic groups at the top level, and the bot shows them in one list.
 
-The loader reads areas, but the bot and the web app don't use them yet. Until then, `/topics` and `/progress` show no headings, and every area is in the empty selection (see [#508](https://github.com/pauk-slon/immer-wiederholen/issues/508)).
+The loader reads areas, but the bot and the web app don't use them yet. Until then, `/topics` and `/progress` show no headings, and the empty selection includes the topic groups of every area (see [#508](https://github.com/pauk-slon/immer-wiederholen/issues/508)).
 
-A file with areas has the key `areas` at the top level, and no other key. So `areas` can't be a group id. Each area holds its groups under `groups`. The groups keep the format above. The bot shows the areas, and the groups in each area, in file order.
+A file with areas has the key `areas` at the top level, and no other key. So `areas` can't be a topic group id. Each area holds its topic groups under `groups`. The topic groups keep the format above. The bot shows the areas, and the topic groups in each area, in file order.
 
 ```yaml
 areas:
@@ -256,7 +256,7 @@ areas:
       ru: Грамматика
       en: Grammar
     groups:
-      verbs:                # group id
+      verbs:                # topic group id
         title:
           ru: Глаголы
           en: Verbs
@@ -267,10 +267,10 @@ areas:
       ru: Лексика
       en: Vocabulary
     groups:
-      vocabulary_art:
+      art:
         title:
-          ru: "Лексика: искусство"
-          en: "Vocabulary: art"
+          ru: Искусство и музеи
+          en: Art and museums
         topics:
           art_meaning:
 ```
@@ -280,19 +280,20 @@ Each area has these keys:
 | Key | Required | Meaning |
 |---|---|---|
 | `title` | yes | `{ru, en}`, the heading of the area in `/topics` and `/progress` |
-| `groups` | yes | the groups of the area, in the format above |
-| `opt_in` | no | `true` leaves the groups of the area out of the empty selection. A learner gets them only after choosing them. This setting isn't supported yet, and the course fails to load with it (see [#508](https://github.com/pauk-slon/immer-wiederholen/issues/508)) |
+| `groups` | yes | the topic groups of the area, in the format above |
+| `opt_in` | no | `true` leaves the topic groups of the area out of the empty selection. A learner gets them only after choosing them. This setting isn't supported yet, and the course fails to load with it (see [#508](https://github.com/pauk-slon/immer-wiederholen/issues/508)) |
 
-An area id follows the rules of a group id. It also must not be the id of a group, so that a link can carry area ids later, next to group ids. A group id is unique across all areas, because the stored selection and the links name a group without its area.
+An area id follows the rules of a topic group id. It also must not be the id of a topic group, because links may carry area ids next to topic group ids. A topic group id is unique across all areas, because the stored selection and the links name a topic group without its area.
 
 The course fails to load if:
 
-- `topics.yaml` has `areas` and another key at the top level
-- an area id breaks these rules, or an area has a key that isn't in its table
+- `topics.yaml` has `areas` and another key at the top level, or `areas` isn't a mapping
+- an area id breaks these rules
+- an area has no `title`, has a key that isn't in its table, or `opt_in` isn't `true` or `false`
 - an area's `title` doesn't have a key for each language of the course, or has a key that isn't a language of the bot
-- an area has no group, because `/topics` would show an empty heading
-- two areas have a group with the same id
-- the course has areas, and a topic of `exercises.yaml` isn't in a group. `/progress` would need a heading for such topics
+- an area's `groups` isn't a mapping, or an area has no topic group, because `/topics` would show an empty heading
+- two areas have a topic group with the same id
+- the course has areas, and a topic of `exercises.yaml` isn't in a topic group. `/progress` would need a heading for such topics
 - every area is `opt_in`, because the empty selection would have no exercises
 
 ### Linking topics
@@ -344,7 +345,7 @@ default_language: en
 
 If you remove a language from `languages`, the chats with this language keep it stored. These learners see the default language. If you add the language again, they get it back (see [The /language setting](bot.md#the-language-setting)).
 
-Both language keys are required. A default in the code would hide a choice that the author of the course must make. The course fails to load if a key is missing, if `languages` is empty, has a language twice or has a language that the bot doesn't have, or if `default_language` isn't in `languages`.
+Both keys are required. A default in the code would hide a choice that the author of the course must make. The course fails to load if a key is missing, if `languages` is empty, has a language twice or has a language that the bot doesn't have, or if `default_language` isn't in `languages`.
 
 ## bot.yaml
 
