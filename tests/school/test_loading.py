@@ -1138,6 +1138,26 @@ class TestAreas:
                 "area id True must be a string",
             ),
             (
+                {"areas": {}},
+                ValueError,
+                "areas must not be empty",
+            ),
+            (
+                {"areas": {"grammar": "Grammar"}},
+                TypeError,
+                "area 'grammar' must be a mapping of its keys",
+            ),
+            (
+                _with_vocabulary(groups={"art": "Art"}),
+                TypeError,
+                "topic group 'art' must be a mapping of its keys",
+            ),
+            (
+                {"verbs": "Verbs"},
+                TypeError,
+                "topic group 'verbs' must be a mapping of its keys",
+            ),
+            (
                 {"areas": ["grammar", "vocabulary"]},
                 TypeError,
                 "areas must be a mapping of area ids",

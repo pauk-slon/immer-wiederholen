@@ -287,7 +287,8 @@ An area id follows the rules of a topic group id. It also must not be the id of 
 
 The course fails to load if:
 
-- `topics.yaml` has `areas` and another key at the top level, or `areas` isn't a mapping
+- `topics.yaml` has `areas` and another key at the top level, or `areas` is empty or isn't a mapping
+- an area or a topic group isn't a mapping of its keys
 - an area id breaks these rules
 - an area has no `title`, has a key that isn't in its table, or `opt_in` isn't `true` or `false`
 - an area's `title` doesn't have a key for each language of the course, or has a key that isn't a language of the bot

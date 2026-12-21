@@ -523,12 +523,16 @@ class Course:
             )
         if not isinstance(data["areas"], dict):
             raise TypeError(f"{path.name} areas must be a mapping of area ids")
+        if not data["areas"]:
+            raise ValueError(f"{path.name} areas must not be empty")
         areas: dict[str, Area] = {}
         groups: list[tuple[str, dict, str | None]] = []
         area_by_group: dict[str, str] = {}
         for area_id, area in data["areas"].items():
             _check_id("area", area_id)
             area = area or {}
+            if not isinstance(area, dict):
+                raise TypeError(f"area {area_id!r} must be a mapping of its keys")
             if unknown := set(area) - _AREA_KEYS:
                 raise ValueError(f"area {area_id!r} has unknown keys {sorted(unknown)}")
             if "title" not in area:
@@ -585,6 +589,10 @@ class Course:
         areas, groups = cls._load_areas(path, data)
         for group_id, group, area_id in groups:
             _check_id("topic group", group_id)
+            if not isinstance(group, dict):
+                raise TypeError(
+                    f"topic group {group_id!r} must be a mapping of its keys"
+                )
             if unknown := set(group) - _GROUP_KEYS:
                 raise ValueError(
                     f"topic group '{group_id}' has unknown keys {sorted(unknown)}"
