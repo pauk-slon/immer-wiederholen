@@ -1,10 +1,17 @@
 import hashlib
-from typing import Literal
+from typing import Final, Literal
 
 import pytest
 
 from tests.plugins.curriculum import make_exercise
-from wiederholen.school.curriculum import Course, Exercise, shuffle_word_bank
+from wiederholen.school import Language
+from wiederholen.school.curriculum import (
+    Area,
+    Course,
+    Exercise,
+    TopicGroup,
+    shuffle_word_bank,
+)
 
 
 def test_restricted_to_keeps_only_exercises_for_the_given_topics() -> None:
@@ -243,3 +250,47 @@ def test_exercise_built_with_a_string_answer_raises() -> None:
             distractors=[],
             explanation={"ru": "да", "en": "yes"},
         )
+
+
+_TITLE: Final[dict[Language, str]] = {"ru": "Тема", "en": "Topic"}
+_VERB = make_exercise(word="gehen", topic="a")
+_ART = make_exercise(word="das Gemälde", topic="b")
+
+
+def _course_with_an_opt_in_area() -> Course:
+    return Course(
+        [_VERB, _ART],
+        areas={
+            "grammar": Area(title=_TITLE),
+            "vocabulary": Area(title=_TITLE, opt_in=True),
+        },
+        topic_groups={
+            "verbs": TopicGroup(_TITLE, frozenset({"a"}), area="grammar"),
+            "art": TopicGroup(_TITLE, frozenset({"b"}), area="vocabulary"),
+        },
+    )
+
+
+def test_the_empty_selection_has_the_exercises_of_its_topic_groups() -> None:
+    course = _course_with_an_opt_in_area()
+
+    assert course.empty_selection.exercises == [_VERB]
+    assert course.empty_selection is course.empty_selection
+
+
+def test_the_empty_selection_without_opt_in_is_the_course() -> None:
+    course = Course([make_exercise()])
+
+    assert course.empty_selection is course
+
+
+def test_restricted_to_groups_keeps_the_exercises_of_the_groups() -> None:
+    course = _course_with_an_opt_in_area()
+
+    assert course.restricted_to_groups(["art"]).exercises == [_ART]
+
+
+def test_restricted_to_every_group_is_the_course() -> None:
+    course = _course_with_an_opt_in_area()
+
+    assert course.restricted_to_groups(["art", "verbs"]) is course

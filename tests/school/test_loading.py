@@ -1092,30 +1092,6 @@ class TestAreas:
         assert course.areas["vocabulary"].opt_in
         assert course.empty_selection_groups == ("verbs",)
 
-    def test_the_empty_selection_has_the_exercises_of_its_topic_groups(
-        self,
-    ) -> None:
-        verb = make_exercise(word="gehen", topic="a")
-        art = make_exercise(word="das Gemälde", topic="b")
-        course = Course(
-            [verb, art],
-            areas={
-                "grammar": Area(title=_TITLE),
-                "vocabulary": Area(title=_TITLE, opt_in=True),
-            },
-            topic_groups={
-                "verbs": TopicGroup(_TITLE, frozenset({"a"}), area="grammar"),
-                "art": TopicGroup(_TITLE, frozenset({"b"}), area="vocabulary"),
-            },
-        )
-
-        assert course.empty_selection.exercises == [verb]
-
-    def test_the_empty_selection_without_opt_in_is_the_course(self) -> None:
-        course = Course([make_exercise()])
-
-        assert course.empty_selection is course
-
     @pytest.mark.parametrize(
         ("topics", "error", "message"),
         [

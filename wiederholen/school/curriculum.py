@@ -493,12 +493,13 @@ class Course:
     @cached_property
     def empty_selection(self) -> Self:
         # What a learner who chose no topic group practices
-        if len(self.empty_selection_groups) == len(self.topic_groups):
+        return self.restricted_to_groups(self.empty_selection_groups)
+
+    def restricted_to_groups(self, groups: Collection[str]) -> Self:
+        if set(groups) == set(self.topic_groups):
             return self
         return self.restricted_to(
-            topic
-            for group_id in self.empty_selection_groups
-            for topic in self.topic_groups[group_id].topics
+            topic for group_id in groups for topic in self.topic_groups[group_id].topics
         )
 
     @staticmethod

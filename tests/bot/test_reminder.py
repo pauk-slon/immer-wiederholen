@@ -25,6 +25,7 @@ from wiederholen.bot.reminder import POLL_INTERVAL_SECONDS, main, run, tick
 from wiederholen.bot.reminder_settings import SNOOZE_REMINDER
 from wiederholen.school import (
     Course,
+    Language,
     StudentID,
     StudentIdentityStore,
     StudentRecordBook,
@@ -294,6 +295,47 @@ async def test_tick_skips_chat_whose_material_is_only_in_unselected_groups(
         storage=redis_storage, key=StorageKey(bot_id=bot.id, chat_id=1, user_id=1)
     )
     await state.update_data(topic_groups=["cases"])
+
+    mock_request = AsyncMock(return_value=True)
+    with patch.object(bot.session, "make_request", mock_request):
+        await tick(
+            bot, redis_storage, student_record_book, student_identity_store, course
+        )
+
+    assert mock_request.call_args_list == []
+
+
+async def test_tick_skips_chat_whose_material_is_only_in_an_opt_in_area(
+    telegram_bot_token: str,
+    redis_storage: RedisStorage,
+    student_record_book: StudentRecordBook,
+    student_identity_store: StudentIdentityStore,
+    seed_student_record: SeedStudentRecord,
+) -> None:
+    exercise = make_exercise(topic="art_meaning")
+    title: dict[Language, str] = {"ru": "Тема", "en": "Topic"}
+    course = Course(
+        [exercise],
+        areas={
+            "grammar": Area(title=title),
+            "vocabulary": Area(title=title, opt_in=True),
+        },
+        topic_groups={
+            "cases": TopicGroup(title, frozenset({"verb_case"}), area="grammar"),
+            "art": TopicGroup(title, frozenset({"art_meaning"}), area="vocabulary"),
+        },
+    )
+    bot = Bot(token=telegram_bot_token)
+    student_id = await student_identity_store.resolve_or_create_student_id(
+        "telegram", "1"
+    )
+    await seed_student_record(
+        student_id, {"last_exercise": {"answered_at": _stale_answer()}}
+    )
+    state = FSMContext(
+        storage=redis_storage, key=StorageKey(bot_id=bot.id, chat_id=1, user_id=1)
+    )
+    await state.update_data(language="ru")
 
     mock_request = AsyncMock(return_value=True)
     with patch.object(bot.session, "make_request", mock_request):
