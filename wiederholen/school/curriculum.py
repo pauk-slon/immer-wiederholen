@@ -336,6 +336,16 @@ class TopicGroup:
 
 
 _GROUP_KEYS: Final = frozenset({"title", "topics", "hide_score"})
+_TOPIC_SETTINGS: Final = frozenset(
+    {
+        "chains",
+        "gates",
+        "chains_by_answer",
+        "instruction",
+        "cue_generation",
+        "show_primary_answer_only",
+    }
+)
 
 
 class _LanguagesConfig(TypedDict):
@@ -475,6 +485,10 @@ class Course:
                     )
                 group_by_topic[source] = group_id
                 relations = relations or {}
+                if unknown := set(relations) - _TOPIC_SETTINGS:
+                    raise ValueError(
+                        f"topic '{source}' has unknown settings {sorted(unknown)}"
+                    )
                 chains = relations.get("chains", [])
                 gates = relations.get("gates", [])
                 word_chained_topics[source] = list(dict.fromkeys([*chains, *gates]))
