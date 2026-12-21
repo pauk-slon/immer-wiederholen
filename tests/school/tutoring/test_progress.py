@@ -1,8 +1,11 @@
 from datetime import UTC, datetime, timedelta
+from typing import Final
 
 from tests.plugins.curriculum import make_exercise
-from wiederholen.school.curriculum import Course, Exercise, TopicGroup
+from wiederholen.school.curriculum import Area, Course, Exercise, TopicGroup
 from wiederholen.school.tutoring import GroupLevel, StudentRecord, Tutor
+
+_AREAS = {"grammar": Area(title={"ru": "Грамматика", "en": "Grammar"})}
 
 
 def _entry(repetition_interval: int) -> dict:
@@ -17,6 +20,7 @@ def _entry(repetition_interval: int) -> dict:
 def _course(exercises: list[Exercise], **groups: set[str]) -> Course:
     return Course(
         exercises,
+        areas=_AREAS,
         topic_groups={
             group_id: TopicGroup(
                 title={"ru": group_id, "en": group_id},
@@ -60,6 +64,7 @@ def test_a_group_that_hides_its_score_isnt_shown() -> None:
     record = {"word_schedule": {"gehen": {"partizip_ii": _entry(1)}}}
     course = Course(
         [verb, noun],
+        areas=_AREAS,
         topic_groups={
             "verbs": TopicGroup(
                 title={"ru": "verbs", "en": "verbs"},
@@ -80,6 +85,58 @@ def test_a_group_that_hides_its_score_isnt_shown() -> None:
     assert progress.group_levels == (
         GroupLevel(group_id="nouns", is_started=False, level=None),
     )
+
+
+def _course_with_vocabulary(exercises: list[Exercise]) -> Course:
+    return Course(
+        exercises,
+        areas={
+            **_AREAS,
+            "vocabulary": Area(
+                title={"ru": "Лексика", "en": "Vocabulary"}, opt_in=True
+            ),
+        },
+        topic_groups={
+            "verbs": TopicGroup(
+                title={"ru": "verbs", "en": "verbs"},
+                topics=frozenset({"partizip_ii"}),
+                area="grammar",
+            ),
+            "art": TopicGroup(
+                title={"ru": "art", "en": "art"},
+                topics=frozenset({"art_meaning"}),
+                area="vocabulary",
+            ),
+        },
+    )
+
+
+_VOCABULARY_EXERCISES: Final = [
+    make_exercise(word="gehen", topic="partizip_ii", level=["A1"]),
+    make_exercise(word="das Gemälde", topic="art_meaning", level=["A2"]),
+]
+
+
+def test_a_group_of_an_opt_in_area_isnt_shown_untouched() -> None:
+    progress = Tutor(_course_with_vocabulary(_VOCABULARY_EXERCISES), {}).progress()
+
+    assert [level.group_id for level in progress.group_levels] == ["verbs"]
+
+
+def test_a_chosen_group_of_an_opt_in_area_is_shown() -> None:
+    progress = Tutor(_course_with_vocabulary(_VOCABULARY_EXERCISES), {}).progress(
+        ["art"]
+    )
+
+    assert [level.group_id for level in progress.group_levels] == ["verbs", "art"]
+
+
+def test_a_started_group_of_an_opt_in_area_is_shown_unchosen() -> None:
+    record = {"word_schedule": {"das Gemälde": {"art_meaning": _entry(1)}}}
+
+    progress = Tutor(_course_with_vocabulary(_VOCABULARY_EXERCISES), record).progress()
+
+    assert [level.group_id for level in progress.group_levels] == ["verbs", "art"]
 
 
 def test_a_group_without_levels_isnt_shown() -> None:

@@ -271,7 +271,7 @@ A right first answer can be a guess, but two guesses on different days are rare.
 
 ### Groups
 
-`group_levels` has every group with levels, except a group with `hide_score`, in the order of the course, so a new learner sees what the course has. A group is started (`is_started`) when the learner answered one of its pairs (`introduced_at`). A pair that a link scheduled doesn't start a group. A group with too few pairs with a result has no level. `/topics` doesn't change the list (see [Topic selection](bot.md#topic-selection)).
+`group_levels` has every group with levels, except a group with `hide_score`, in the order of the course, so a new learner sees what the course has. A group is started (`is_started`) when the learner answered one of its pairs (`introduced_at`). A pair that a link scheduled doesn't start a group. A group with too few pairs with a result has no level. `/topics` doesn't change the list (see [Topic selection](bot.md#topic-selection)), with one exception. A group of an area with `opt_in` is in the list only if the learner chose it (`progress()` gets the chosen groups) or started it. Otherwise a learner who practices only grammar would see a block of vocabulary groups that never start. A group stays in the list after the learner deselects it, if it is started, so the progress doesn't disappear.
 
 A group with `hide_score` in `topics.yaml` isn't in `group_levels` (see [topics.yaml](course-format.md#topicsyaml)). The author of the course decides which groups `/progress` shows, because a group with few pairs gives a level with a large error.
 

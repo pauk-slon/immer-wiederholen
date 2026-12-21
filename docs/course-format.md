@@ -237,7 +237,7 @@ areas:
 
 An area is a part of the language that topic groups belong to, such as grammar or vocabulary. A course with one kind of material has one area.
 
-`/topics` shows the areas as headings. `/progress` and the web app don't use them yet.
+`/topics` and `/progress` show the areas as headings. `/progress` shows no headings if only one area has shown topic groups. The web app doesn't use areas yet.
 
 Each area has these keys:
 
@@ -281,7 +281,8 @@ The course fails to load if:
 - `topics.yaml` is missing, has another key than `areas` at the top level, or `areas` is empty or isn't a mapping
 - an area or a topic group isn't a mapping of its keys, or has a key that isn't in its table
 - an area id or a topic group id breaks the rules above
-- an area has no `title`, or `opt_in` or `hide_score` isn't `true` or `false`
+- an area has no `title`, or its `opt_in` isn't `true` or `false`
+- the `hide_score` of a topic group isn't `true` or `false`
 - an area's or a topic group's `title`, or a topic's `instruction`, doesn't have a key for each language of the course, or has a key that isn't a language of the bot
 - an area's `groups` isn't a mapping, or an area has no topic group, because `/topics` would show an empty heading
 - two areas have a topic group with the same id

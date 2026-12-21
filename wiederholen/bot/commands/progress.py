@@ -11,6 +11,7 @@ from wiederholen.bot.pending_buttons import (
     clear_stale_buttons,
     remember_buttoned_message,
 )
+from wiederholen.bot.topic_selection import get_selected_groups
 from wiederholen.school import (
     Course,
     GroupLevel,
@@ -44,6 +45,30 @@ def _format_group_level(
     return f"{title}: {round(group_level.level * 100)}"
 
 
+def _format_group_levels(
+    group_levels: tuple[GroupLevel, ...], course: Course, language: Language
+) -> list[str]:
+    by_area: dict[str, list[GroupLevel]] = {}
+    for group_level in group_levels:
+        area_id = course.topic_groups[group_level.group_id].area
+        by_area.setdefault(area_id, []).append(group_level)
+    # A heading only tells areas apart
+    if len(by_area) == 1:
+        return [
+            _format_group_level(group_level, course, language)
+            for group_level in group_levels
+        ]
+    lines: list[str] = []
+    for area_id, area in course.areas.items():
+        if area_id in by_area:
+            lines.append(f"<b>{html.escape(area.title[language])}</b>")
+            lines.extend(
+                _format_group_level(group_level, course, language)
+                for group_level in by_area[area_id]
+            )
+    return lines
+
+
 @router.message(Command("progress"))
 async def command_progress(
     message: Message,
@@ -61,7 +86,7 @@ async def command_progress(
     )
     async with student_record_book.check_out(student_id) as student_record:
         tutor = Tutor(course, student_record)
-        progress = tutor.progress()
+        progress = tutor.progress(get_selected_groups(data, course))
         streak = tutor.streak()
     blocks = [locale.progress_title]
     if progress.group_levels:
@@ -78,10 +103,7 @@ async def command_progress(
             "\n".join(
                 [
                     locale.progress_levels_title,
-                    *(
-                        _format_group_level(group_level, course, language)
-                        for group_level in progress.group_levels
-                    ),
+                    *_format_group_levels(progress.group_levels, course, language),
                     *legend,
                 ]
             )
