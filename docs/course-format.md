@@ -29,7 +29,7 @@ explanation:
 Each exercise practices one **word** in one **topic**:
 
 - `word` is the vocabulary item, for example the verb `singen`.
-- `topic` is what the exercise practices about the word. It can be a grammar point, for example `partizip_ii` (give the Partizip II form) or `partizip_ii_meaning` (use the form in a sentence). It can also be the vocabulary of a theme, for example `art_meaning` (choose a word about art that fits a sentence).
+- `topic` is what the exercise practices about the word. It can be a grammar point, for example `partizip_ii` (give the Partizip II form) or `partizip_ii_meaning` (use the form in a sentence). It can also be the vocabulary of a theme, for example `art_meaning` (choose the German word for a word about art).
 
 Topics are free-form names. The code attaches no meaning to them, so a new topic needs only data, not a code change.
 

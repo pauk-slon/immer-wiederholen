@@ -518,7 +518,8 @@ class Course:
         # The loader doesn't guess whether a key is an area or a topic group
         if other := sorted(set(data) - {"areas"}):
             raise ValueError(
-                f"{path.name} with areas must have no other top-level keys, got {other}"
+                f"{path.name} with areas must have no other top-level keys, "
+                f"got {other}. Move a topic group under groups of an area"
             )
         if not isinstance(data["areas"], dict):
             raise TypeError(f"{path.name} areas must be a mapping of area ids")

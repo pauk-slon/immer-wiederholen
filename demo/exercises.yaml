@@ -177,10 +177,10 @@
 
 - word: die Ausstellung
   topic: art_meaning
-  level: [B1]
+  level: [A2]
   question: Die neue ___ zeigt Fotos aus den Zwanzigerjahren.
   answer: Ausstellung
-  distractors: [Vorstellung, Einstellung, Bestellung]
+  distractors: [Feststellung, Einstellung, Bestellung]
   description:
     ru: Новая выставка показывает фотографии двадцатых годов.
     en: The new exhibition shows photos from the twenties.
