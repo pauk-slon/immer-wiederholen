@@ -207,15 +207,28 @@ verbs:                      # group id
     partizip_ii_meaning:
       cue_generation: true
     perfekt_wortstellung:   # a topic with no settings
+konjunktiv_ii:
+  title:
+    ru: Konjunktiv II
+    en: Konjunktiv II
+  hide_score: true          # no score in /progress
+  topics:
+    konjunktiv_ii_forms:
 ```
+
+Each group has these keys:
+
+| Key | Required | Meaning |
+|---|---|---|
+| `title` | yes | `{ru, en}`, the name of the group in `/topics` and `/progress` |
+| `topics` | no | the topics of the group, each with its settings (see below) |
+| `hide_score` | no | **bot only.** `true` shows no score for the group in `/progress`, only whether the learner started it (see [Progress](repetition-schedule.md#groups)). Use it for a group that isn't ready for a score, for example a new group with few exercises. The setting changes nothing else, so the exercises of the group come as usual |
 
 The group ids are part of the links from the landing site to the bot (see [Topic groups from a link](bot.md#topic-groups-from-a-link)). A group with a new id doesn't break a link, but the link stops selecting the group. A group id must not contain `-`, because `-` separates the groups in a link. It also must not be a language of the bot, such as `en`, because the first part of a link would then select both.
 
-The course fails to load if a group's `title` or a topic's `instruction` doesn't have a key for each language of the course, or has a key that isn't a language of the bot.
+The course fails to load if a group's `title` or a topic's `instruction` doesn't have a key for each language of the course, or has a key that isn't a language of the bot. It also fails to load if `hide_score` isn't `true` or `false`.
 
 A topic belongs to one group at most. Learners can't choose a topic that isn't in any group, so the bot shows it only to learners who chose no group.
-
-**Bot only.** A group can also have `hide_score: true`. Then `/progress` shows no score for the group, only whether the learner started it. Use it for a group that isn't ready for a score, for example a new group with few exercises. The setting changes nothing else, so the exercises of the group come as usual. The course fails to load if `hide_score` isn't `true` or `false` (see [Progress](repetition-schedule.md#groups)).
 
 Each topic can have these settings, all optional:
 

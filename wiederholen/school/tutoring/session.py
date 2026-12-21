@@ -76,7 +76,7 @@ class GroupLevel:
     # Whether the learner answered a pair of the group
     is_started: bool
     # From 0 (below the easiest exercises of the group) to 1 (above the
-    # hardest), None until the group has enough answers or if it hides its score
+    # hardest), None if the group hides its score or has too few results
     level: float | None
     is_score_hidden: bool = False
 
