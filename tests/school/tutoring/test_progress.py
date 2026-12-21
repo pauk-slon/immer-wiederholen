@@ -52,6 +52,32 @@ def test_a_group_without_an_answered_pair_isnt_started() -> None:
     )
 
 
+def test_a_group_that_hides_its_score_has_no_level() -> None:
+    exercises = _verbs({f"verb{i}": ["A1"] for i in range(Tutor.GROUP_LEVEL_MIN_PAIRS)})
+    known = {**_entry(0), "recent_answers": _history((1, True))}
+    record = {
+        "word_schedule": {
+            exercise.word: {"partizip_ii": known} for exercise in exercises
+        }
+    }
+    course = Course(
+        exercises,
+        topic_groups={
+            "verbs": TopicGroup(
+                title={"ru": "verbs", "en": "verbs"},
+                topics=frozenset({"partizip_ii"}),
+                hide_score=True,
+            )
+        },
+    )
+
+    progress = Tutor(course, record).progress()
+
+    assert progress.group_levels == (
+        GroupLevel(group_id="verbs", is_started=True, level=None, is_score_hidden=True),
+    )
+
+
 def test_a_group_without_levels_isnt_shown() -> None:
     exercise = make_exercise(word="gehen", topic="partizip_ii")
     record = {"word_schedule": {"gehen": {"partizip_ii": _entry(8)}}}

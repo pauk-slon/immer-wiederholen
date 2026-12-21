@@ -24,6 +24,17 @@ router = Router()
 
 NOT_STARTED = "🆕"
 FEW_ANSWERS = "⏳"
+SCORE_HIDDEN = "➖"
+
+
+def _get_mark(group_level: GroupLevel) -> str | None:
+    if not group_level.is_started:
+        return NOT_STARTED
+    if group_level.is_score_hidden:
+        return SCORE_HIDDEN
+    if group_level.level is None:
+        return FEW_ANSWERS
+    return None
 
 
 def _format_group_level(
@@ -34,10 +45,9 @@ def _format_group_level(
         if group_level.group_id is None
         else course.topic_groups[group_level.group_id].title[language]
     )
-    if not group_level.is_started:
-        return f"{title}: {NOT_STARTED}"
-    if group_level.level is None:
-        return f"{title}: {FEW_ANSWERS}"
+    if (mark := _get_mark(group_level)) is not None:
+        return f"{title}: {mark}"
+    assert group_level.level is not None
     return f"{title}: {round(group_level.level * 100)}"
 
 
@@ -62,14 +72,16 @@ async def command_progress(
         streak = tutor.streak()
     blocks = [locale.progress_title]
     if progress.group_levels:
-        legend = []
-        if any(not group_level.is_started for group_level in progress.group_levels):
-            legend.append(f"<i>{NOT_STARTED} — {locale.progress_not_started}</i>")
-        if any(
-            group_level.is_started and group_level.level is None
-            for group_level in progress.group_levels
-        ):
-            legend.append(f"<i>{FEW_ANSWERS} — {locale.progress_few_answers}</i>")
+        marks = {_get_mark(group_level) for group_level in progress.group_levels}
+        legend = [
+            f"<i>{mark} — {text}</i>"
+            for mark, text in (
+                (NOT_STARTED, locale.progress_not_started),
+                (FEW_ANSWERS, locale.progress_few_answers),
+                (SCORE_HIDDEN, locale.progress_score_hidden),
+            )
+            if mark in marks
+        ]
         blocks.append(
             "\n".join(
                 [

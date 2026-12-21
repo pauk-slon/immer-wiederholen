@@ -76,8 +76,9 @@ class GroupLevel:
     # Whether the learner answered a pair of the group
     is_started: bool
     # From 0 (below the easiest exercises of the group) to 1 (above the
-    # hardest), None until the group has enough answers
+    # hardest), None if the group hides its score or has too few results
     level: float | None
+    is_score_hidden: bool = False
 
 
 @dataclass(frozen=True)
@@ -484,27 +485,36 @@ class Tutor:
 
     def progress(self) -> Progress:
         answered_today, correct_today = self._student_record.get_answer_stats_today()
-        topics_by_group: dict[str | None, frozenset[Topic]] = {
-            group_id: group.topics
+        groups: dict[str | None, tuple[frozenset[Topic], bool]] = {
+            group_id: (group.topics, group.hide_score)
             for group_id, group in self._course.topic_groups.items()
         }
-        topics_by_group[None] = frozenset(
-            topic
-            for word_topics in self._exercises_by_word_topic.values()
-            for topic in word_topics
-        ).difference(*topics_by_group.values())
+        grouped_topics = [topics for topics, _ in groups.values()]
+        groups[None] = (
+            frozenset(
+                topic
+                for word_topics in self._exercises_by_word_topic.values()
+                for topic in word_topics
+            ).difference(*grouped_topics),
+            False,
+        )
         return Progress(
             answered_today=answered_today,
             correct_today=correct_today,
             group_levels=tuple(
                 group_level
-                for group_id, topics in topics_by_group.items()
-                if (group_level := self._get_group_level(group_id, topics)) is not None
+                for group_id, (topics, hide_score) in groups.items()
+                if (
+                    group_level := self._get_group_level(
+                        group_id, topics, hide_score=hide_score
+                    )
+                )
+                is not None
             ),
         )
 
     def _get_group_level(
-        self, group_id: str | None, topics: frozenset[Topic]
+        self, group_id: str | None, topics: frozenset[Topic], *, hide_score: bool
     ) -> GroupLevel | None:
         difficulties: list[float] = []
         results: list[tuple[float, bool]] = []
@@ -520,12 +530,21 @@ class Tutor:
                 if (level_key := self._course.pair_levels.get((word, topic))) is None:
                     continue
                 difficulties.append(level_key)
+                if hide_score:
+                    continue
                 if (is_known := self._is_pair_known(word, topic)) is not None:
                     results.append((level_key, is_known))
                 if is_known and self._is_pair_confirmed(word, topic):
                     confirmed.append(level_key)
         if not difficulties:
             return None
+        if hide_score:
+            return GroupLevel(
+                group_id=group_id,
+                is_started=is_started,
+                level=None,
+                is_score_hidden=True,
+            )
         # A small group needs half of its pairs, or it would never have a level
         min_pairs = min(self.GROUP_LEVEL_MIN_PAIRS, max(len(difficulties) // 2, 1))
         if len(results) < min_pairs:

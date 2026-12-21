@@ -7,7 +7,7 @@ from aiogram.types import InlineKeyboardMarkup
 from tests.plugins.aiogram import FeedMessage
 from tests.plugins.curriculum import make_exercise
 from tests.plugins.student_record_book import SeedStudentRecord
-from wiederholen.bot.commands.progress import FEW_ANSWERS, NOT_STARTED
+from wiederholen.bot.commands.progress import FEW_ANSWERS, NOT_STARTED, SCORE_HIDDEN
 from wiederholen.bot.commands.wiederholen import NEXT_EXERCISE
 from wiederholen.bot.l10n import EN, RU, Locale, format_count
 from wiederholen.school import Course, StudentID, Tutor
@@ -233,3 +233,54 @@ async def test_escapes_the_title_of_a_group(
 
     assert f"Verben &lt;A&amp;B&gt;: {NOT_STARTED}" in requests[0].text
     assert FEW_ANSWERS not in requests[0].text
+
+
+async def test_marks_a_started_group_that_hides_its_score(
+    feed_message: FeedMessage,
+    seed_student_record: SeedStudentRecord,
+    student_id: StudentID,
+) -> None:
+    today = datetime.now(UTC).date()
+    course = Course(
+        [
+            make_exercise(word="gehen", topic="partizip_ii", level=["A1"]),
+            make_exercise(word="Haus", topic="genus", answer="das", level=["A1"]),
+        ],
+        topic_groups={
+            "verbs": TopicGroup(
+                title={"ru": "Глаголы", "en": "Verbs"},
+                topics=frozenset({"partizip_ii"}),
+                hide_score=True,
+            ),
+            "nouns": TopicGroup(
+                title={"ru": "Существительные", "en": "Nouns"},
+                topics=frozenset({"genus"}),
+                hide_score=True,
+            ),
+        },
+    )
+    await seed_student_record(
+        student_id,
+        {
+            "word_schedule": {
+                "gehen": {
+                    "partizip_ii": {
+                        "repetition_interval": 1,
+                        "due_date": today.isoformat(),
+                        "introduced_at": today.isoformat(),
+                    }
+                }
+            }
+        },
+    )
+
+    requests = await feed_message("/progress", course=course)
+
+    assert requests[0].text.startswith(
+        f"{RU.progress_title}\n\n"
+        f"{RU.progress_levels_title}\n"
+        f"Глаголы: {SCORE_HIDDEN}\n"
+        f"Существительные: {NOT_STARTED}\n"
+        f"<i>{NOT_STARTED} — {RU.progress_not_started}</i>\n"
+        f"<i>{SCORE_HIDDEN} — {RU.progress_score_hidden}</i>\n\n"
+    )
