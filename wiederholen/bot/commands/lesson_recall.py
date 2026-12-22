@@ -241,7 +241,7 @@ def _correction_html(answer: str, correction: str) -> str:
 
 
 def _quote(text_html: str) -> str:
-    # Sets the sentence apart from the explanation above it
+    # Sets the sentence apart from the explanation below it
     return f"<blockquote>{text_html}</blockquote>"
 
 
@@ -582,24 +582,26 @@ async def _check(
         await _offer_check_retry(message, state, locale)
         return
     paragraphs = []
-    if check.explanation:
-        paragraphs.append(html.escape(check.explanation))
     if check.is_correct:
         await state.update_data({_CORRECT_KEY: data.get(_CORRECT_KEY, 0) + 1})
         mark = locale.correct_mark
-        if not paragraphs:
-            paragraphs.append(locale.correct)
+        paragraphs.append(
+            html.escape(check.explanation) if check.explanation else locale.correct
+        )
     else:
-        mark = locale.wrong_mark
         if correction := _shown_correction(check, answer):
+            mark = locale.lesson_recall_correction_mark
             paragraphs.append(
                 locale.lesson_recall_correction.format(
                     correction=_quote(_correction_html(answer, correction))
                 )
             )
         else:
+            mark = locale.wrong_mark
             reference = lesson_recall.sentences[position].reference
             paragraphs.append(_reference_html(locale, reference))
+        if check.explanation:
+            paragraphs.append(html.escape(check.explanation))
     await _send_result_and_go_on(
         message,
         state,

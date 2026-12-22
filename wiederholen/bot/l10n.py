@@ -245,6 +245,7 @@ class Locale:
     lesson_recall_sentence: str
     btn_lesson_recall_skip: str
     lesson_recall_reference: str
+    lesson_recall_correction_mark: str
     lesson_recall_correction: str
     lesson_recall_wait: str
     lesson_recall_generation_failed: str
@@ -358,6 +359,7 @@ RU: Final = Locale(
     lesson_recall_sentence="{position}/{size} ✍️ Переведите:\n{text}",
     btn_lesson_recall_skip="Пропустить",
     lesson_recall_reference="Вариант перевода:\n{reference}",
+    lesson_recall_correction_mark="✏️",
     lesson_recall_correction="Ваш вариант с исправлениями:\n{correction}",
     lesson_recall_wait="⏳ Секунду, я ещё думаю…",
     lesson_recall_generation_failed="⚠️ Не получилось подготовить фразы для перевода.",
@@ -447,6 +449,7 @@ EN: Final = Locale(
     lesson_recall_sentence="{position}/{size} ✍️ Translate:\n{text}",
     btn_lesson_recall_skip="Skip",
     lesson_recall_reference="A possible translation:\n{reference}",
+    lesson_recall_correction_mark="✏️",
     lesson_recall_correction="Your translation, corrected:\n{correction}",
     lesson_recall_wait="⏳ One moment, I'm still thinking…",
     lesson_recall_generation_failed="⚠️ Couldn't prepare the sentences to translate.",
@@ -536,6 +539,7 @@ TR: Final = Locale(
     lesson_recall_sentence="{position}/{size} ✍️ Çevirin:\n{text}",
     btn_lesson_recall_skip="Atla",
     lesson_recall_reference="Olası bir çeviri:\n{reference}",
+    lesson_recall_correction_mark="✏️",
     lesson_recall_correction="Düzeltilmiş çeviriniz:\n{correction}",
     lesson_recall_wait="⏳ Bir saniye, hâlâ düşünüyorum…",
     lesson_recall_generation_failed="⚠️ Çevrilecek cümleler hazırlanamadı.",
@@ -625,6 +629,7 @@ AR: Final = Locale(
     lesson_recall_sentence="{position}/{size} ✍️ ترجم:\n{text}",
     btn_lesson_recall_skip="تخطي",
     lesson_recall_reference="إحدى الترجمات الممكنة:\n{reference}",
+    lesson_recall_correction_mark="✏️",
     lesson_recall_correction="ترجمتك بعد التصحيح:\n{correction}",
     lesson_recall_wait="⏳ لحظة، ما زلت أفكر…",
     lesson_recall_generation_failed="⚠️ تعذر تجهيز الجمل للترجمة.",

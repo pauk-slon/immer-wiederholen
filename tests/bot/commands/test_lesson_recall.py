@@ -551,7 +551,7 @@ async def test_a_right_translation_waits_for_the_learner(
     assert sentence.text == "2/2 ✍️ Переведите:\nВторая фраза."
 
 
-async def test_a_wrong_translation_shows_the_explanation_and_the_correction(
+async def test_a_wrong_translation_shows_the_correction_then_the_explanation(
     send: Any, state: FSMContext, generate: AsyncMock, check: AsyncMock
 ) -> None:
     await _start(send, state)
@@ -564,8 +564,8 @@ async def test_a_wrong_translation_shows_the_explanation_and_the_correction(
     requests = await send.message("Wir warten für <b>.")
 
     assert _sent(requests)[-1].text == (
-        "❌ После warten нужен auf.\n\n"
-        "Ваш вариант с исправлениями:\n<blockquote>Wir warten <u>auf</u> &lt;b&gt;.</blockquote>"
+        "✏️ Ваш вариант с исправлениями:\n<blockquote>Wir warten <u>auf</u> &lt;b&gt;.</blockquote>"
+        "\n\nПосле warten нужен auf."
     )
     assert _sent(requests)[-1].parse_mode == "HTML"
 
@@ -581,7 +581,7 @@ async def test_a_correction_that_only_removes_words_strikes_them_through(
     requests = await send.message("Wir warten sehr auf den Bus.")
 
     assert _sent(requests)[-1].text == (
-        "❌ "
+        "✏️ "
         "Ваш вариант с исправлениями:\n<blockquote>Wir warten <s>sehr</s> auf den Bus.</blockquote>"
     )
 
@@ -597,7 +597,7 @@ async def test_a_correction_that_changes_most_words_has_no_marks(
     requests = await send.message("Ich hoffe für ein Auto.")
 
     assert _sent(requests)[-1].text == (
-        "❌ Ваш вариант с исправлениями:\n<blockquote>Wir warten auf &lt;den&gt; Bus.</blockquote>"
+        "✏️ Ваш вариант с исправлениями:\n<blockquote>Wir warten auf &lt;den&gt; Bus.</blockquote>"
     )
 
 
@@ -612,7 +612,7 @@ async def test_a_short_correction_with_two_changes_keeps_its_marks(
     requests = await send.message("Er hat gewartet.")
 
     assert _sent(requests)[-1].text == (
-        "❌ Ваш вариант с исправлениями:\n<blockquote>Er <u>ist</u> <u>geblieben</u>.</blockquote>"
+        "✏️ Ваш вариант с исправлениями:\n<blockquote>Er <u>ist</u> <u>geblieben</u>.</blockquote>"
     )
 
 
@@ -632,7 +632,7 @@ async def test_an_unchanged_correction_shows_the_reference(
     )
 
 
-async def test_a_wrong_translation_without_a_correction_shows_the_reference(
+async def test_a_wrong_translation_without_a_correction_shows_the_reference_first(
     send: Any, state: FSMContext, generate: AsyncMock, check: AsyncMock
 ) -> None:
     await _start(send, state)
@@ -643,7 +643,8 @@ async def test_a_wrong_translation_without_a_correction_shows_the_reference(
     requests = await send.message("Wir warten für.")
 
     assert _sent(requests)[-1].text == (
-        "❌ После warten нужен auf &lt;b&gt;.\n\nВариант перевода:\n<blockquote>Ref 0</blockquote>"
+        "❌ Вариант перевода:\n<blockquote>Ref 0</blockquote>"
+        "\n\nПосле warten нужен auf &lt;b&gt;."
     )
     assert _sent(requests)[-1].parse_mode == "HTML"
 
