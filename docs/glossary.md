@@ -68,6 +68,8 @@ This page defines the terms that the other pages use. Each term has one meaning.
 
 **Lesson recall.** A translation task after a lesson. A model writes the sentences from the exercises of the lesson and checks the translations. The interface calls it "practice". A lesson recall isn't a kind of recall. Always use the full term.
 
+**Explanation of a sentence.** The explanation that the model writes for each sentence of a lesson recall, together with the sentence. The learner sees it after "I don't know". It isn't the explanation of a check.
+
 **Guide.** The course's `lesson_recall.md`. It tells the model how to write and check a lesson recall.
 
 **Illustration** (`cue`). A picture that the bot shows with a question. Course authors and operators read "illustration". Code and the contributor pages use "cue".

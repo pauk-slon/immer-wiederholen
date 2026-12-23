@@ -243,7 +243,9 @@ class Locale:
     btn_language_offer: str
     lesson_recall_summary: str
     lesson_recall_sentence: str
+    btn_lesson_recall_dont_know: str
     btn_lesson_recall_skip: str
+    lesson_recall_dont_know_mark: str
     lesson_recall_reference: str
     lesson_recall_correction_mark: str
     lesson_recall_correction: str
@@ -357,7 +359,9 @@ RU: Final = Locale(
     btn_language_offer="Заниматься на русском",
     lesson_recall_summary="🏁 {score} верно",
     lesson_recall_sentence="{position}/{size} ✍️ Переведите:\n{text}",
+    btn_lesson_recall_dont_know="Не знаю",
     btn_lesson_recall_skip="Пропустить",
+    lesson_recall_dont_know_mark="💡",
     lesson_recall_reference="Вариант перевода:\n{reference}",
     lesson_recall_correction_mark="✏️",
     lesson_recall_correction="Ваш вариант с исправлениями:\n{correction}",
@@ -447,7 +451,9 @@ EN: Final = Locale(
     btn_language_offer="Learn in English",
     lesson_recall_summary="🏁 {score} correct",
     lesson_recall_sentence="{position}/{size} ✍️ Translate:\n{text}",
+    btn_lesson_recall_dont_know="I don't know",
     btn_lesson_recall_skip="Skip",
+    lesson_recall_dont_know_mark="💡",
     lesson_recall_reference="A possible translation:\n{reference}",
     lesson_recall_correction_mark="✏️",
     lesson_recall_correction="Your translation, corrected:\n{correction}",
@@ -537,7 +543,9 @@ TR: Final = Locale(
     btn_language_offer="Türkçeye geç",
     lesson_recall_summary="🏁 {score} doğru",
     lesson_recall_sentence="{position}/{size} ✍️ Çevirin:\n{text}",
+    btn_lesson_recall_dont_know="Bilmiyorum",
     btn_lesson_recall_skip="Atla",
+    lesson_recall_dont_know_mark="💡",
     lesson_recall_reference="Olası bir çeviri:\n{reference}",
     lesson_recall_correction_mark="✏️",
     lesson_recall_correction="Düzeltilmiş çeviriniz:\n{correction}",
@@ -627,7 +635,9 @@ AR: Final = Locale(
     btn_language_offer="التبديل إلى العربية",
     lesson_recall_summary="🏁 الإجابات الصحيحة: {score}",
     lesson_recall_sentence="{position}/{size} ✍️ ترجم:\n{text}",
+    btn_lesson_recall_dont_know="لا أعرف",
     btn_lesson_recall_skip="تخطي",
+    lesson_recall_dont_know_mark="💡",
     lesson_recall_reference="إحدى الترجمات الممكنة:\n{reference}",
     lesson_recall_correction_mark="✏️",
     lesson_recall_correction="ترجمتك بعد التصحيح:\n{correction}",

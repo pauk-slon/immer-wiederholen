@@ -383,6 +383,7 @@ The model gets the whole file as text, so write it for the model, in English. Th
 - what each topic practices, so the model knows which form a sentence must contain
 - when a translation is correct
 - what the explanation of a wrong translation says, and in which form it addresses the learner
+- what the explanation of a sentence says to a learner who doesn't know how to translate it
 - how to correct a wrong translation, for example with the smallest changes to the learner's answer
 - the topics whose mistakes the check lists, in a separate section
 

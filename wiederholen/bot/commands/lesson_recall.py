@@ -61,7 +61,8 @@ logger = logging.getLogger(__name__)
 
 router = Router()
 
-SKIP: Final = "__lesson_recall_skip__"
+# The value is older than the label, so buttons already sent still work
+DONT_KNOW: Final = "__lesson_recall_skip__"
 NEXT_SENTENCE: Final = "__lesson_recall_next__"
 
 _MIN_CHANGED_WORDS_WITHOUT_MARKS: Final = 3
@@ -111,8 +112,16 @@ def _keyboard(*rows: list[InlineKeyboardButton]) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=list(rows))
 
 
+def _dont_know_button(locale: Locale) -> InlineKeyboardButton:
+    return InlineKeyboardButton(
+        text=locale.btn_lesson_recall_dont_know, callback_data=DONT_KNOW
+    )
+
+
 def _skip_button(locale: Locale) -> InlineKeyboardButton:
-    return InlineKeyboardButton(text=locale.btn_lesson_recall_skip, callback_data=SKIP)
+    return InlineKeyboardButton(
+        text=locale.btn_lesson_recall_skip, callback_data=DONT_KNOW
+    )
 
 
 def _next_exercise_button(locale: Locale) -> InlineKeyboardButton:
@@ -218,7 +227,7 @@ async def _send_sentence(message: Message, state: FSMContext, locale: Locale) ->
             size=len(lesson_recall.sentences),
             text=lesson_recall.sentences[position].text,
         ),
-        reply_markup=_keyboard([_skip_button(locale)]),
+        reply_markup=_keyboard([_dont_know_button(locale)]),
     )
     await remember_buttoned_message(state, sent)
 
@@ -668,17 +677,25 @@ async def handle_resend(
     )
 
 
-@router.callback_query(LessonRecallState.translating, F.data == SKIP)
-async def handle_skip(callback: CallbackQuery, state: FSMContext) -> None:
+@router.callback_query(LessonRecallState.translating, F.data == DONT_KNOW)
+async def handle_dont_know(callback: CallbackQuery, state: FSMContext) -> None:
     message = callback.message
     if not isinstance(message, Message):
         await callback.answer()
         return
-    trace.get_current_span().set_attribute("lesson_recall.skipped", True)
     data = await state.get_data()
     lesson_recall = LessonRecall.from_dict(data[_LESSON_RECALL_KEY])
     locale = _lesson_recall_locale(data)
-    reference = lesson_recall.sentences[data[_POSITION_KEY]].reference
+    sentence = lesson_recall.sentences[data[_POSITION_KEY]]
+    span = trace.get_current_span()
+    span.set_attribute("lesson_recall.skipped", True)
+    span.set_attribute(
+        "lesson_recall.sentence_topics",
+        [lesson_recall.exercises[index].topic for index in sentence.exercise_indexes],
+    )
+    paragraphs = [_reference_html(locale, sentence.reference)]
+    if sentence.explanation:
+        paragraphs.append(html.escape(sentence.explanation))
     await message.edit_reply_markup(reply_markup=None)
     await forget_buttoned_message(state)
     await callback.answer()
@@ -686,7 +703,7 @@ async def handle_skip(callback: CallbackQuery, state: FSMContext) -> None:
         message,
         state,
         locale,
-        _reference_html(locale, reference),
+        f"{locale.lesson_recall_dont_know_mark} " + "\n\n".join(paragraphs),
     )
 
 
@@ -720,7 +737,7 @@ async def handle_while_reading(message: Message, state: FSMContext) -> None:
     )
 
 
-@router.callback_query(LessonRecallState.checking, F.data.in_({SKIP, RESEND}))
+@router.callback_query(LessonRecallState.checking, F.data.in_({DONT_KNOW, RESEND}))
 async def handle_button_while_checking(
     callback: CallbackQuery, state: FSMContext
 ) -> None:
@@ -728,7 +745,7 @@ async def handle_button_while_checking(
     await callback.answer(locale.lesson_recall_wait)
 
 
-@router.callback_query(F.data.in_({SKIP, RESEND, NEXT_SENTENCE}))
+@router.callback_query(F.data.in_({DONT_KNOW, RESEND, NEXT_SENTENCE}))
 async def handle_old_button(callback: CallbackQuery) -> None:
     await callback.answer()
 
