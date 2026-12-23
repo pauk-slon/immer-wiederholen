@@ -2,7 +2,7 @@ import time
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import AsyncMock, Mock, call, patch
 
 import pytest
 from aiogram.fsm.context import FSMContext
@@ -1356,9 +1356,10 @@ async def test_dont_know_is_recorded_on_the_update_span(
     ) as mock_trace:
         await send.callback(DONT_KNOW)
 
-    mock_trace.get_current_span.return_value.set_attribute.assert_called_once_with(
-        "lesson_recall.skipped", True
-    )
+    assert mock_trace.get_current_span.return_value.set_attribute.call_args_list == [
+        call("lesson_recall.skipped", True),
+        call("lesson_recall.sentence_topics", [WARTEN.topic]),
+    ]
 
 
 async def test_a_wrong_translation_waits_for_the_learner(

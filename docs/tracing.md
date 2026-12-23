@@ -11,7 +11,7 @@ Each unit of work has one root span. Redis calls inside it become child spans, a
 | Span | Process | Attributes |
 |---|---|---|
 | `telegram.message` | bot | `telegram.chat_id`, `telegram.handled`, `telegram.language`, and `telegram.command` (the first word, such as `/wiederholen`) if the text starts with `/`. When they apply, also `telegram.start.*`, `exercise.answer_input`, `lesson_recall.finished`, `lesson_recall.too_long`, `lesson_recall.limit_reached`, `telegram.fallback` and `telegram.language_offer`. The paragraphs below the table describe them |
-| `telegram.callback_query` | bot | `telegram.callback_data`, `telegram.handled`, and `telegram.chat_id` and `telegram.language` unless the button belongs to an old message that Telegram no longer returns. `lesson_recall.skipped` for "I don't know" in a lesson recall, and `lesson_recall.finished` if the sentence was the last one |
+| `telegram.callback_query` | bot | `telegram.callback_data`, `telegram.handled`, and `telegram.chat_id` and `telegram.language` unless the button belongs to an old message that Telegram no longer returns. `lesson_recall.skipped` and `lesson_recall.sentence_topics` for "I don't know" in a lesson recall, and `lesson_recall.finished` if the sentence was the last one |
 | `telegram.widget_query` | bot | `telegram.chat_id`, `telegram.handled`. The data of the query isn't recorded, because it holds the learner's answer. `lesson_recall.limit_reached` and `telegram.language_offer` as for `telegram.message` |
 | `telegram.my_chat_member` | bot | `telegram.chat_id`, `telegram.handled`, `telegram.language`, `telegram.chat_member.status` (`kicked` when the learner blocks the bot, `member` when they unblock it) |
 | `telegram.update` | bot | `telegram.handled` only (any other kind of update) |
@@ -55,7 +55,7 @@ The `lesson_recall.*` spans and attributes never contain a sentence, a translati
 
 `lesson_recall.finished` marks the last translation of a lesson recall, or "I don't know" on its last sentence. `lesson_recall.limit_reached` marks the last answer of a lesson that gets no lesson recall because of the daily limit of lesson recalls. `lesson_recall.too_long` marks a translation over the length limit (see [Lesson recall](bot.md#the-states)). `lesson_recall.skipped` has the name of the earlier "Skip" button. The name stays, so the data before and after the new label can be compared.
 
-`lesson_recall.sentence_topics` on `lesson_recall.check` lists the topics of the exercises that the sentence uses. A sentence usually uses one exercise. `lesson_recall.corrected` is `true` if the bot showed the correction of a wrong translation and `false` if it showed the reference.
+`lesson_recall.sentence_topics` on `lesson_recall.check` lists the topics of the exercises that the sentence uses. A sentence usually uses one exercise. "I don't know" records the same list on the update's span. `lesson_recall.corrected` is `true` if the bot showed the correction of a wrong translation and `false` if it showed the reference.
 
 `lesson_recall.mistakes` is the number of mistakes that the check listed, each as a pair of a word and a topic (see [AI-generated content](authoring.md#lesson-recalls)). It is set only for a result that the learner sees, also when it is 0. `Tutor` reports a `LessonRecallMistake` event for each of them (see [Events from the repetition engine](#events-from-the-repetition-engine)). If the bot can't open the student record for them, the span gets the exception instead of the events, and the learner still gets the verdict.
 
@@ -128,6 +128,7 @@ These queries answer common questions. They work with any backend that can filte
 Group by `telegram.language` to compare the learners of different languages.
 
 - **How many learners stay to the end of a lesson recall.** Divide the number of updates with `lesson_recall.finished` by the number of `lesson_recall.generate` spans without `lesson_recall.failure`.
+- **On which topics learners don't know the translation.** Group the `telegram.callback_query` spans with `lesson_recall.skipped` by `lesson_recall.sentence_topics`, and compare them with the `lesson_recall.check` spans of the same topics. A learner who chose the right form among the options in the lesson may still not build it in a sentence.
 - **Whether the daily limit of lesson recalls is too low.** Count the spans with `lesson_recall.limit_reached`. If many learners reach the limit, it is too low for them.
 - **Whether the length limit of a translation is too low.** Count the spans with `lesson_recall.too_long`. If it happens often, the limit is too low or the sentences are too long.
 - **Which exercises the model leaves out.** Group the `LessonRecallExercise` events by `topic` and count the events with `used` false. Compare this share before and after a change of the guide. A high share isn't always a problem, because the guide tells the model to leave out an exercise whose form the task can't show.

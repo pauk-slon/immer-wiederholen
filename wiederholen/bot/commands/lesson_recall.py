@@ -683,11 +683,16 @@ async def handle_dont_know(callback: CallbackQuery, state: FSMContext) -> None:
     if not isinstance(message, Message):
         await callback.answer()
         return
-    trace.get_current_span().set_attribute("lesson_recall.skipped", True)
     data = await state.get_data()
     lesson_recall = LessonRecall.from_dict(data[_LESSON_RECALL_KEY])
     locale = _lesson_recall_locale(data)
     sentence = lesson_recall.sentences[data[_POSITION_KEY]]
+    span = trace.get_current_span()
+    span.set_attribute("lesson_recall.skipped", True)
+    span.set_attribute(
+        "lesson_recall.sentence_topics",
+        [lesson_recall.exercises[index].topic for index in sentence.exercise_indexes],
+    )
     paragraphs = [_reference_html(locale, sentence.reference)]
     if sentence.explanation:
         paragraphs.append(html.escape(sentence.explanation))
