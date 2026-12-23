@@ -42,6 +42,9 @@ Each sentence of the task has:
   translates into, with nothing added or left out.
 - "exercises": the numbers of the exercises that the sentence uses, at
   least one.
+- "explanation": the explanation for a learner who doesn't know how to
+  translate the sentence, in the learner's language. The learner sees it
+  below the reference, so it doesn't repeat the reference.
 
 Never more sentences than exercises. List each exercise that no sentence
 uses in "left_out", with a short reason.
@@ -95,8 +98,14 @@ _GENERATION_TOOL: Final[ToolParam] = {
                             "description": "The numbers of the exercises that the "
                             "sentence uses.",
                         },
+                        "explanation": {
+                            "type": "string",
+                            "description": "The explanation for a learner who "
+                            "doesn't know how to translate the sentence, in the "
+                            "learner's language.",
+                        },
                     },
-                    "required": ["text", "reference", "exercises"],
+                    "required": ["text", "reference", "exercises", "explanation"],
                 },
             },
             "left_out": {
@@ -164,6 +173,7 @@ class LessonRecallSentence:
     text: str
     reference: str
     exercise_indexes: tuple[int, ...]
+    explanation: str | None = None
 
 
 @dataclass(frozen=True)
@@ -185,6 +195,7 @@ class LessonRecall:
                     "text": sentence.text,
                     "reference": sentence.reference,
                     "exercise_indexes": list(sentence.exercise_indexes),
+                    "explanation": sentence.explanation,
                 }
                 for sentence in self.sentences
             ],
@@ -200,6 +211,8 @@ class LessonRecall:
                     text=s["text"],
                     reference=s["reference"],
                     exercise_indexes=tuple(s["exercise_indexes"]),
+                    # A lesson recall stored before explanations has none
+                    explanation=s.get("explanation"),
                 )
                 for s in d["sentences"]
             ),
@@ -339,10 +352,14 @@ def _parse_usable_sentence(
             return None
         if number - 1 not in indexes:
             indexes.append(number - 1)
+    explanation = raw.get("explanation")
     return LessonRecallSentence(
         text=text.strip(),
         reference=reference.strip(),
         exercise_indexes=tuple(indexes),
+        explanation=explanation.strip() or None
+        if isinstance(explanation, str)
+        else None,
     )
 
 

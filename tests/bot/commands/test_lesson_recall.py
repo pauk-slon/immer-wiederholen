@@ -28,9 +28,9 @@ from tests.plugins.student_record_book import (
 from wiederholen.bot.button_styles import RECOMMENDED
 from wiederholen.bot.commands.lesson_recall import (
     _WAITING_SINCE_KEY,
+    DONT_KNOW,
     NEXT_SENTENCE,
     RESEND,
-    SKIP,
     LessonRecallState,
 )
 from wiederholen.bot.commands.wiederholen import LESSON_RECALL, NEXT_EXERCISE, RECALL
@@ -282,7 +282,7 @@ async def test_the_start_sends_the_lesson_and_shows_the_first_sentence(
     assert kwargs["language"] == "ru"
     (sentence,) = _sent(requests)
     assert sentence.text == "1/2 ✍️ Переведите:\nПервая фраза."
-    assert _buttons(sentence) == [(RU.btn_lesson_recall_skip, SKIP)]
+    assert _buttons(sentence) == [(RU.btn_lesson_recall_dont_know, DONT_KNOW)]
     assert await state.get_state() == LessonRecallState.translating.state
 
 
@@ -676,17 +676,17 @@ async def test_a_wrong_translation_escapes_the_reference(
     )
 
 
-async def test_a_skip_escapes_the_reference(
+async def test_dont_know_escapes_the_reference(
     send: Any, state: FSMContext, generate: AsyncMock
 ) -> None:
     generate.return_value = _RECALL_WITH_MARKUP_IN_THE_REFERENCE
     await _start(send, state)
 
-    requests = await send.callback(SKIP)
+    requests = await send.callback(DONT_KNOW)
 
     assert (
         _sent(requests)[-2].text
-        == "Вариант перевода:\n<blockquote>Tom &amp; &lt;Jerry&gt;</blockquote>"
+        == "💡 Вариант перевода:\n<blockquote>Tom &amp; &lt;Jerry&gt;</blockquote>"
     )
 
 
@@ -715,17 +715,17 @@ async def test_the_last_result_leads_to_the_next_exercise(
     assert "lesson" in data
 
 
-async def test_a_skip_of_the_last_sentence_leads_to_the_next_exercise(
+async def test_dont_know_on_the_last_sentence_leads_to_the_next_exercise(
     send: Any, state: FSMContext, generate: AsyncMock
 ) -> None:
     await _start(send, state)
-    await send.callback(SKIP)
+    await send.callback(DONT_KNOW)
     await send.callback(NEXT_SENTENCE)
 
-    requests = await send.callback(SKIP)
+    requests = await send.callback(DONT_KNOW)
 
     reference, summary = _sent(requests)
-    assert reference.text == "Вариант перевода:\n<blockquote>Ref 1</blockquote>"
+    assert reference.text == "💡 Вариант перевода:\n<blockquote>Ref 1</blockquote>"
     assert summary.text == RU.lesson_recall_summary.format(
         score=format_score(0, 2, "ru")
     )
@@ -756,7 +756,7 @@ async def test_a_failed_check_keeps_the_answer_for_another_try(
     assert message.text == RU.lesson_recall_check_failed
     assert _buttons(message) == [
         (RU.btn_lesson_recall_resend, RESEND),
-        (RU.btn_lesson_recall_skip, SKIP),
+        (RU.btn_lesson_recall_skip, DONT_KNOW),
     ]
     assert button_styles(message) == [RECOMMENDED, None]
     check.side_effect = None
@@ -776,34 +776,60 @@ async def test_a_resend_without_an_answer_does_nothing(
     assert _sent(requests) == []
 
 
-async def test_a_skip_shows_the_reference_without_a_model_call(
+async def test_dont_know_shows_the_reference_without_a_model_call(
     send: Any, state: FSMContext, generate: AsyncMock, check: AsyncMock
 ) -> None:
     await _start(send, state)
 
-    requests = await send.callback(SKIP)
+    requests = await send.callback(DONT_KNOW)
 
     check.assert_not_called()
     [reference] = _sent(requests)
-    assert reference.text == "Вариант перевода:\n<blockquote>Ref 0</blockquote>"
+    assert reference.text == "💡 Вариант перевода:\n<blockquote>Ref 0</blockquote>"
     assert reference.parse_mode == "HTML"
     assert _buttons(reference) == [(RU.btn_next_sentence, NEXT_SENTENCE)]
 
 
-async def test_a_second_fast_skip_doesnt_skip_the_next_sentence(
+async def test_dont_know_shows_the_explanation_of_the_sentence(
+    send: Any, state: FSMContext, generate: AsyncMock, check: AsyncMock
+) -> None:
+    generate.return_value = LessonRecall(
+        exercises=(WARTEN,),
+        sentences=(
+            LessonRecallSentence(
+                text="Первая фраза.",
+                reference="Wir warten auf den Bus.",
+                exercise_indexes=(0,),
+                explanation="После warten нужен auf <b>.",
+            ),
+        ),
+        language="ru",
+    )
+    await _start(send, state)
+
+    requests = await send.callback(DONT_KNOW)
+
+    check.assert_not_called()
+    assert _sent(requests)[-2].text == (
+        "💡 Вариант перевода:\n<blockquote>Wir warten auf den Bus.</blockquote>"
+        "\n\nПосле warten нужен auf &lt;b&gt;."
+    )
+
+
+async def test_a_second_fast_dont_know_doesnt_skip_the_next_sentence(
     send: Any, state: FSMContext, generate: AsyncMock
 ) -> None:
     await _start(send, state)
-    await send.callback(SKIP)
+    await send.callback(DONT_KNOW)
 
-    requests = await send.callback(SKIP)
+    requests = await send.callback(DONT_KNOW)
 
     assert _sent(requests) == []
     assert (await state.get_data())["lesson_recall_position"] == 1
     assert await state.get_state() == LessonRecallState.reading.state
 
 
-async def test_a_skip_on_an_inaccessible_message_does_nothing(
+async def test_dont_know_on_an_inaccessible_message_does_nothing(
     send: Any,
     state: FSMContext,
     generate: AsyncMock,
@@ -819,7 +845,7 @@ async def test_a_skip_on_an_inaccessible_message_does_nothing(
                 "id": "x",
                 "from": {"id": telegram_user_id, "is_bot": False, "first_name": "T"},
                 "chat_instance": "1",
-                "data": SKIP,
+                "data": DONT_KNOW,
             },
         },
         course=COURSE,
@@ -942,15 +968,17 @@ async def test_a_button_while_checking_asks_to_wait(
     await _start(send, state)
     await state.set_state(LessonRecallState.checking)
 
-    requests = await send.callback(SKIP)
+    requests = await send.callback(DONT_KNOW)
 
     answers = [r for r in requests if isinstance(r, AnswerCallbackQuery)]
     assert [a.text for a in answers] == [RU.lesson_recall_wait]
     assert _sent(requests) == []
 
 
-async def test_an_old_skip_button_is_answered(send: Any, state: FSMContext) -> None:
-    requests = await send.callback(SKIP)
+async def test_an_old_dont_know_button_is_answered(
+    send: Any, state: FSMContext
+) -> None:
+    requests = await send.callback(DONT_KNOW)
 
     assert any(isinstance(r, AnswerCallbackQuery) for r in requests)
     assert _sent(requests) == []
@@ -967,7 +995,7 @@ async def test_a_too_long_translation_isnt_checked(
     notice, sentence = _sent(requests)
     assert notice.text == RU.lesson_recall_too_long.format(limit=300)
     assert sentence.text == "1/2 ✍️ Переведите:\nПервая фраза."
-    assert _buttons(sentence) == [(RU.btn_lesson_recall_skip, SKIP)]
+    assert _buttons(sentence) == [(RU.btn_lesson_recall_dont_know, DONT_KNOW)]
     assert any(isinstance(r, EditMessageReplyMarkup) for r in requests)
     assert await state.get_state() == LessonRecallState.translating.state
 
@@ -1306,19 +1334,19 @@ async def test_the_last_sentence_is_recorded_on_the_update_span(
     send: Any, state: FSMContext, generate: AsyncMock
 ) -> None:
     await _start(send, state)
-    await send.callback(SKIP)
+    await send.callback(DONT_KNOW)
     await send.callback(NEXT_SENTENCE)
 
     with patch(
         "wiederholen.bot.commands.lesson_recall.trace", spec=otel_trace
     ) as mock_trace:
-        await send.callback(SKIP)
+        await send.callback(DONT_KNOW)
 
     set_attribute = mock_trace.get_current_span.return_value.set_attribute
     assert set_attribute.call_args_list[-1].args == ("lesson_recall.finished", True)
 
 
-async def test_a_skip_is_recorded_on_the_update_span(
+async def test_dont_know_is_recorded_on_the_update_span(
     send: Any, state: FSMContext, generate: AsyncMock
 ) -> None:
     await _start(send, state)
@@ -1326,7 +1354,7 @@ async def test_a_skip_is_recorded_on_the_update_span(
     with patch(
         "wiederholen.bot.commands.lesson_recall.trace", spec=otel_trace
     ) as mock_trace:
-        await send.callback(SKIP)
+        await send.callback(DONT_KNOW)
 
     mock_trace.get_current_span.return_value.set_attribute.assert_called_once_with(
         "lesson_recall.skipped", True
@@ -1544,14 +1572,14 @@ async def test_an_answer_left_during_the_check_isnt_practice(
     assert (practice["days"], practice["practiced"]) == (0, False)
 
 
-async def test_the_summary_of_a_skipped_lesson_recall_has_no_streak_with_practice(
+async def test_the_summary_of_a_lesson_recall_without_translations_has_no_streak_with_practice(
     send: Any, state: FSMContext, generate: AsyncMock
 ) -> None:
     await _start(send, state)
-    await send.callback(SKIP)
+    await send.callback(DONT_KNOW)
     await send.callback(NEXT_SENTENCE)
 
-    requests = await send.callback(SKIP)
+    requests = await send.callback(DONT_KNOW)
 
     assert _sent(requests)[-1].text == RU.lesson_recall_summary.format(
         score=format_score(0, 2, "ru")

@@ -11,7 +11,7 @@ Each unit of work has one root span. Redis calls inside it become child spans, a
 | Span | Process | Attributes |
 |---|---|---|
 | `telegram.message` | bot | `telegram.chat_id`, `telegram.handled`, `telegram.language`, and `telegram.command` (the first word, such as `/wiederholen`) if the text starts with `/`. When they apply, also `telegram.start.*`, `exercise.answer_input`, `lesson_recall.finished`, `lesson_recall.too_long`, `lesson_recall.limit_reached`, `telegram.fallback` and `telegram.language_offer`. The paragraphs below the table describe them |
-| `telegram.callback_query` | bot | `telegram.callback_data`, `telegram.handled`, and `telegram.chat_id` and `telegram.language` unless the button belongs to an old message that Telegram no longer returns. `lesson_recall.skipped` for "Skip" in a lesson recall, and `lesson_recall.finished` if it skipped the last sentence |
+| `telegram.callback_query` | bot | `telegram.callback_data`, `telegram.handled`, and `telegram.chat_id` and `telegram.language` unless the button belongs to an old message that Telegram no longer returns. `lesson_recall.skipped` for "I don't know" in a lesson recall, and `lesson_recall.finished` if the sentence was the last one |
 | `telegram.widget_query` | bot | `telegram.chat_id`, `telegram.handled`. The data of the query isn't recorded, because it holds the learner's answer. `lesson_recall.limit_reached` and `telegram.language_offer` as for `telegram.message` |
 | `telegram.my_chat_member` | bot | `telegram.chat_id`, `telegram.handled`, `telegram.language`, `telegram.chat_member.status` (`kicked` when the learner blocks the bot, `member` when they unblock it) |
 | `telegram.update` | bot | `telegram.handled` only (any other kind of update) |
@@ -53,7 +53,7 @@ A `telegram.flood_wait` event marks a wait after a flood limit of the Bot API (s
 
 The `lesson_recall.*` spans and attributes never contain a sentence, a translation or an explanation. `lesson_recall.failure` is the message of `AIGenerationError`, a fixed text from the code.
 
-`lesson_recall.finished` marks the last translation of a lesson recall, or a skip of its last sentence. `lesson_recall.limit_reached` marks the last answer of a lesson that gets no lesson recall because of the daily limit of lesson recalls. `lesson_recall.too_long` marks a translation over the length limit (see [Lesson recall](bot.md#the-states)).
+`lesson_recall.finished` marks the last translation of a lesson recall, or "I don't know" on its last sentence. `lesson_recall.limit_reached` marks the last answer of a lesson that gets no lesson recall because of the daily limit of lesson recalls. `lesson_recall.too_long` marks a translation over the length limit (see [Lesson recall](bot.md#the-states)). `lesson_recall.skipped` has the name of the earlier "Skip" button. The name stays, so the data before and after the new label can be compared.
 
 `lesson_recall.sentence_topics` on `lesson_recall.check` lists the topics of the exercises that the sentence uses. A sentence usually uses one exercise. `lesson_recall.corrected` is `true` if the bot showed the correction of a wrong translation and `false` if it showed the reference.
 

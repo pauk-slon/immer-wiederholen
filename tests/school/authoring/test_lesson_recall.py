@@ -272,6 +272,33 @@ async def test_fields_are_stripped() -> None:
     assert sentences[0].reference == "Wir warten."
 
 
+async def test_a_sentence_keeps_its_explanation() -> None:
+    client = _make_client(
+        _task(_sentence() | {"explanation": " После warten нужен auf. "})
+    )
+
+    sentences = await _generate(client)
+
+    assert sentences[0].explanation == "После warten нужен auf."
+
+
+@pytest.mark.parametrize("explanation", [None, "", "  ", 42])
+async def test_a_sentence_without_a_usable_explanation_stays(
+    explanation: Any,
+) -> None:
+    # The learner still gets the reference
+    raw = (
+        _sentence()
+        if explanation is None
+        else _sentence() | {"explanation": explanation}
+    )
+    client = _make_client(_task(raw))
+
+    sentences = await _generate(client)
+
+    assert sentences[0].explanation is None
+
+
 @pytest.mark.parametrize(
     "response",
     [
@@ -324,6 +351,7 @@ LESSON_RECALL = LessonRecall(
             text="Мы ждём автобус.",
             reference="Wir warten auf den Bus.",
             exercise_indexes=(0,),
+            explanation="После warten нужен auf.",
         ),
         LessonRecallSentence(
             text="Надеюсь на хорошую погоду.",
@@ -519,3 +547,13 @@ def test_every_language_has_a_name() -> None:
 
 def test_a_lesson_recall_survives_a_round_trip_through_a_dict() -> None:
     assert LessonRecall.from_dict(LESSON_RECALL.to_dict()) == LESSON_RECALL
+
+
+def test_a_lesson_recall_stored_before_explanations_has_none() -> None:
+    stored = LESSON_RECALL.to_dict()
+    for sentence in stored["sentences"]:
+        del sentence["explanation"]
+
+    lesson_recall = LessonRecall.from_dict(stored)
+
+    assert [s.explanation for s in lesson_recall.sentences] == [None, None]

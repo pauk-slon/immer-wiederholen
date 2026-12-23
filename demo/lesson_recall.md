@@ -39,6 +39,14 @@ Write the explanation in the learner's language. In Russian, address the learner
 - If the learner translated around the practiced form in correct German, say that the translation is correct and name the form that the lesson practiced.
 - No praise and no summary.
 
+## The explanation of a sentence
+
+Each sentence has an explanation for a learner who doesn't know how to translate it. The learner sees it below the reference translation.
+
+- Write it in the learner's language. In Russian, address the learner as "вы".
+- Name the practiced form and how the sentence uses it, in one or two short sentences.
+- Don't repeat the reference translation.
+
 ## The correction
 
 Correct a wrong translation with the smallest changes that fix every mistake. Keep the words and the word order of the learner where they are correct.
