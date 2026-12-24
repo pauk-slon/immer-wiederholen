@@ -7,7 +7,7 @@ from redis.asyncio import Redis
 
 from wiederholen.school.student_record_book import StudentID
 
-type AuthProvider = Literal["telegram", "browser"]
+type AuthProvider = Literal["telegram", "browser", "whatsapp"]
 
 
 class IdentityAlreadyLinkedError(ValueError):

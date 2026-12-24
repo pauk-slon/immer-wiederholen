@@ -57,6 +57,37 @@ services:
     depends_on:
       - valkey
 
+  # A proof of concept, started only with `--profile whatsapp`
+  whatsapp:
+    image: ghcr.io/pauk-slon/immer-wiederholen:dev
+    profiles: [whatsapp]
+    restart: unless-stopped
+    command: python -m wiederholen.whatsapp
+    environment:
+      COURSE_PATH: ${COURSE_PATH:-demo}
+      STUDENT_RECORD_STORAGE_URL: redis://valkey:6379/0
+      STUDENT_IDENTITY_STORAGE_URL: redis://valkey:6379/1
+      WHATSAPP_SESSION_STORAGE_URL: redis://valkey:6379/4
+      WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-}
+      WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+      WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
+      WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
+      # One of the languages of the course, its default language if empty
+      WHATSAPP_LANGUAGE: ${WHATSAPP_LANGUAGE:-}
+    volumes:
+      - .:/app
+    depends_on:
+      - valkey
+
+  # Its public URL is in the log: docker compose logs whatsapp-tunnel
+  whatsapp-tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: [whatsapp]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://whatsapp:8000
+    depends_on:
+      - whatsapp
+
   valkey:
     image: valkey/valkey:8-alpine
     restart: unless-stopped
