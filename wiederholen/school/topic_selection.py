@@ -1,6 +1,6 @@
 from typing import Any, NamedTuple
 
-from wiederholen.school import Course
+from wiederholen.school.curriculum import Course
 
 
 class StoredSelection(NamedTuple):

@@ -41,7 +41,6 @@ from wiederholen.bot.pending_buttons import (
     forget_buttoned_message,
     remember_buttoned_message,
 )
-from wiederholen.bot.topic_selection import restrict_to_selected_groups
 from wiederholen.school import (
     AIGenerationError,
     Course,
@@ -54,6 +53,7 @@ from wiederholen.school import (
     Tutor,
     check_translation,
     generate_lesson_recall,
+    restrict_to_selected_groups,
 )
 from wiederholen.tracing import default_tracer
 

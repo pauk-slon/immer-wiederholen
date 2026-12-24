@@ -17,12 +17,13 @@ from wiederholen.bot.pending_buttons import (
     clear_stale_buttons,
     remember_buttoned_message,
 )
-from wiederholen.bot.topic_selection import (
+from wiederholen.school import (
+    Course,
+    Language,
     get_area_groups,
     included_groups,
     to_stored_selection,
 )
-from wiederholen.school import Course, Language
 
 router = Router()
 

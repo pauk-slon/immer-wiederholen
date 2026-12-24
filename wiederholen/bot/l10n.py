@@ -650,13 +650,6 @@ AR: Final = Locale(
 )
 
 LOCALES: Final[dict[Language, Locale]] = {"ru": RU, "en": EN, "tr": TR, "ar": AR}
-# Each in its own language, for the /language menu
-LANGUAGE_NAMES: Final[dict[Language, str]] = {
-    "ru": "Русский",
-    "en": "English",
-    "tr": "Türkçe",
-    "ar": "العربية",
-}
 
 
 def format_practice_streak_line(practice_days: int, language: Language) -> str | None:

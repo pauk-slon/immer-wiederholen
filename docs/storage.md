@@ -63,7 +63,7 @@ The rest of a Telegram chat's state is in aiogram's FSM storage. This is a plain
 
 When an exercise ends, the bot clears the exercise state and keeps the lasting chat state. `_LASTING_CHAT_STATE_KEYS` in `commands/wiederholen.py` lists the keys of the lasting chat state. If data must live longer than one exercise, add its key to this tuple. Otherwise the end of each exercise removes the data. The tuple keeps this rule in one place. If each call site kept the settings by hand, one missed call site would silently switch a setting off after one exercise. The `bot_blocked` flag isn't in the tuple (see [Blocked chats](bot.md#blocked-chats)).
 
-None of this data is part of the student record, because it is about one Telegram chat and not about what the learner knows. For this reason `/reset`, which deletes the schedule in the record, keeps the chat settings. It removes the current lesson and the exercise state, because they depend on the deleted schedule (see [Resetting](repetition-schedule.md#resetting)). The web app has its own store for the same purpose (`WebSessionStore`, see [Web frontend](web-frontend.md)).
+None of this data is part of the student record, because it is about one Telegram chat and not about what the learner knows. For this reason `/reset`, which deletes the schedule in the record, keeps the chat settings. It removes the current lesson and the exercise state, because they depend on the deleted schedule (see [Resetting](repetition-schedule.md#resetting)). The web app has its own store for the same purpose (`WebSessionStore`, see [Web frontend](web-frontend.md)), and so has the WhatsApp bot (`WhatsAppChatStore`, see [WhatsApp bot](whatsapp.md#chat-state)).
 
 **Conversation state** is the general name for this kind of data. It is the state that each frontend keeps for itself. In the bot it is the chat state, and in the web app it is the session. The student record is shared by all frontends, but conversation state isn't. A lesson is conversation state, so the bot and the web app each have their own lesson (see [ADR 0026](adr/0026-lessons-in-conversation-state.md)).
 
@@ -76,11 +76,11 @@ A learner can use the project in more than one way, for example in a Telegram ch
 The store keeps two concepts apart:
 
 - An **account** is the learner and what they have learned. It is a `StudentID`, an opaque random string (`secrets.token_urlsafe(32)`). `StudentRecordBook` uses it as the key.
-- A **login** is one way to prove that you are that learner. It is a `provider` (`"telegram"` or `"browser"`) with that provider's own `identifier`. The identifier is a Telegram chat id, or a browser token that the web app creates when someone logs in with Telegram.
+- A **login** is one way to prove that you are that learner. It is a `provider` (`"telegram"`, `"browser"` or `"whatsapp"`) with that provider's own `identifier`. The identifier is a Telegram chat id, a browser token that the web app creates when someone logs in with Telegram, or a phone number in WhatsApp.
 
 | Method | What it does |
 |---|---|
-| `resolve_or_create_student_id(provider, identifier)` | returns the learner for this login. For an unknown login, it creates a new learner and links the login to it. The bot calls it for every update, and the web app calls it after a Telegram login. This is how both frontends get the same learner |
+| `resolve_or_create_student_id(provider, identifier)` | returns the learner for this login. For an unknown login, it creates a new learner and links the login to it. The bot calls it for every update, the web app after a Telegram login, and the WhatsApp bot for every message. This is how the bot and the web app get the same learner |
 | `resolve_student_id(provider, identifier)` | the same lookup, but it returns `None` for an unknown login. Callers use it when an unknown login has a fallback. For example, a request with an old browser cookie gets a new anonymous id |
 | `link_identity(student_id, provider, identifier)` | links a login to an existing learner. It raises `IdentityAlreadyLinkedError` if the login already belongs to a different learner. A second link to the same learner does nothing |
 | `iter_identifiers(provider)` | yields each `(identifier, student_id)` for one provider. The reminder uses it to find all Telegram chats |
@@ -95,9 +95,9 @@ The parameter is called `identifier`, not `id`, because `id` would shadow the bu
 
 Tests use a real Redis (Valkey), not an in-memory fake. Valkey is fast enough for a test suite of this size, and it catches behavior that a fake would miss.
 
-- **A dedicated database.** Before any test runs, `tests/plugins/aiogram.py::pytest_configure` sets all four store URLs to one database. By default this is database 15, from the `--redis-db-override` option in `pyproject.toml`. `docker compose run --rm bot pytest` uses the configuration of the `bot` service, and the fixtures flush their database before every test. Without this option, a test run would delete the data of the local bot.
+- **A dedicated database.** Before any test runs, `tests/plugins/aiogram.py::pytest_configure` sets all five store URLs to one database. By default this is database 15, from the `--redis-db-override` option in `pyproject.toml`. `docker compose run --rm bot pytest` uses the configuration of the `bot` service, and the fixtures flush their database before every test. Without this option, a test run would delete the data of the local bot.
 - **Separate stores in CI.** CI passes `--redis-db-override=""` and gives each store its own database on a temporary Valkey. A test that reads from the wrong store then fails in CI. With one shared database, it would pass.
-- **Each fixture clears its own database.** Every store fixture (`redis_storage` for FSM, `student_record_book`, `student_identity_store`, `web_session_store`) flushes its own database before every test. It doesn't assume that the stores share one database.
+- **Each fixture clears its own database.** Every store fixture (`redis_storage` for FSM, `student_record_book`, `student_identity_store`, `web_session_store`, `whatsapp_chat_store`) flushes its own database before every test. It doesn't assume that the stores share one database.
 - **Shared objects are registered once.** The `student_record_book` fixture registers itself as permanent aiogram workflow data (`dispatcher["student_record_book"] = ...`), as `main()` does at startup, so tests don't pass it to every `feed_message()` call. The course differs between tests, so tests pass it with each call.
 - **Function-scoped fixtures.** pytest-asyncio gives every test its own event loop, and a Redis connection can't outlive the loop that created it.
 

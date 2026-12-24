@@ -28,6 +28,7 @@ nav = [
     { "Storage and identity" = "storage.md" },
     { "Telegram bot" = "bot.md" },
     { "Web frontend" = "web-frontend.md" },
+    { "WhatsApp bot" = "whatsapp.md" },
     { "AI-generated content" = "authoring.md" },
     { "Observability" = "tracing.md" },
     { "Architecture decision records" = "adr/README.md" },

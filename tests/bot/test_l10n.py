@@ -4,7 +4,6 @@ from typing import Literal
 import pytest
 
 from wiederholen.bot.l10n import (
-    LANGUAGE_NAMES,
     LOCALES,
     RU,
     append_streak_line,
@@ -14,7 +13,7 @@ from wiederholen.bot.l10n import (
     format_wait,
     get_language,
 )
-from wiederholen.school import LANGUAGES, Course, Language, Streak
+from wiederholen.school import LANGUAGE_NAMES, LANGUAGES, Course, Language, Streak
 
 
 @pytest.mark.parametrize(

@@ -1,6 +1,6 @@
 import logging
 from collections.abc import Sequence
-from typing import Final
+from typing import Final, NamedTuple
 
 import httpx
 
@@ -11,14 +11,28 @@ BUTTON_TITLE_MAX: Final = 20
 LIST_ROW_TITLE_MAX: Final = 24
 MAX_BUTTONS: Final = 3
 MAX_LIST_ROWS: Final = 10
+LIST_ROW_DESCRIPTION_MAX: Final = 72
+
+
+class ListRow(NamedTuple):
+    id: str
+    title: str
+    description: str = ""
 
 
 class CloudAPI:
-    def __init__(self, token: str, phone_number_id: str) -> None:
+    def __init__(
+        self,
+        token: str,
+        phone_number_id: str,
+        *,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
         self._client = httpx.AsyncClient(
             base_url=f"{_GRAPH_API_URL}/{phone_number_id}",
             headers={"Authorization": f"Bearer {token}"},
             timeout=10,
+            transport=transport,
         )
 
     async def _send(self, to: str, payload: dict) -> None:
@@ -54,7 +68,7 @@ class CloudAPI:
         )
 
     async def send_list(
-        self, to: str, text: str, button: str, rows: Sequence[tuple[str, str]]
+        self, to: str, text: str, button: str, rows: Sequence[ListRow]
     ) -> None:
         await self._send(
             to,
@@ -68,7 +82,16 @@ class CloudAPI:
                         "sections": [
                             {
                                 "rows": [
-                                    {"id": id_, "title": title} for id_, title in rows
+                                    {
+                                        "id": row.id,
+                                        "title": row.title,
+                                        **(
+                                            {"description": row.description}
+                                            if row.description
+                                            else {}
+                                        ),
+                                    }
+                                    for row in rows
                                 ]
                             }
                         ],

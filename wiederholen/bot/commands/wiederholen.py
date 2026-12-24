@@ -56,7 +56,6 @@ from wiederholen.bot.pending_buttons import (
     forget_buttoned_message,
     remember_buttoned_message,
 )
-from wiederholen.bot.topic_selection import restrict_to_selected_groups
 from wiederholen.school import (
     Course,
     CueStore,
@@ -68,6 +67,7 @@ from wiederholen.school import (
     StudentIdentityStore,
     StudentRecordBook,
     Tutor,
+    restrict_to_selected_groups,
     shuffle_word_bank,
 )
 

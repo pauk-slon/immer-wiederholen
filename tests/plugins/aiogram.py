@@ -51,7 +51,7 @@ def pytest_addoption(parser):
 def pytest_configure(config) -> None:
     if (db_override := config.getoption("--redis-db-override")) is None:
         return
-    # All four env vars point at the same physical Redis/Valkey in dev/prod
+    # All five env vars point at the same physical Redis/Valkey in dev/prod
     # today (see docs/storage.md) — pin
     # all of them to the same dedicated test DB, so RedisStorage/
     # RedisStudentRecordBook/RedisStudentIdentityStore/WebSessionStore can
@@ -62,6 +62,7 @@ def pytest_configure(config) -> None:
         "STUDENT_RECORD_STORAGE_URL",
         "STUDENT_IDENTITY_STORAGE_URL",
         "WEB_SESSION_STORAGE_URL",
+        "WHATSAPP_CHAT_STORAGE_URL",
     ):
         os.environ[env_var] = urlunsplit(
             urlsplit(os.environ[env_var])._replace(path=f"/{db_override}"),

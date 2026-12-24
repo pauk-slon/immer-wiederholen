@@ -1,6 +1,6 @@
 # Observability
 
-The bot, the reminder and the web app record OpenTelemetry traces. This page describes what they record, what they don't record, and how to add more. The project has no metrics. Logs go to the container's output through Python's `logging`.
+The bot, the reminder, the web app and the WhatsApp bot record OpenTelemetry traces. This page describes what they record, what they don't record, and how to add more. The project has no metrics. Logs go to the container's output through Python's `logging`.
 
 Tracing is off until you set an OTLP endpoint. [Configuration](configuration.md#tracing) describes how to enable it.
 
@@ -21,11 +21,12 @@ Each unit of work has one root span. Redis calls inside it become child spans, a
 | `reminder.tick` | reminder | none (one sweep over all chats) |
 | `reminder.check_chat` | reminder (child of `reminder.tick`) | `telegram.chat_id`, `reminder.kind` (`usual`, `streak`, `comeback` or `snoozed`, when a reminder is due), `reminder.sent` (the reminder went out), `reminder.bot_blocked` (the learner had blocked the bot, or Telegram refused the message for that reason) |
 | an HTTP server span per request | web | the standard HTTP attributes from Litestar's OpenTelemetry plugin, and `client.error.step` and `client.error.status` for `POST /api/client-error` (see [Error reports](web-frontend.md#error-reports)) |
-| a span per Redis command | all three | from `opentelemetry-instrumentation-redis` |
+| `whatsapp.message` | whatsapp | `whatsapp.message.type` (the type of the message in the webhook, such as `text` or `interactive`), `whatsapp.action` (what the bot made of it, such as `answer`, `next`, `group` or `text`), `whatsapp.new_chat` and `whatsapp.language`. The phone number isn't recorded |
+| a span per Redis command | all four | from `opentelemetry-instrumentation-redis` |
 
 `telegram.message`, `telegram.callback_query`, `telegram.widget_query` and `telegram.my_chat_member` also have `telegram.user.language_code` if Telegram sent the `language_code` of the sender (see below).
 
-The traces never contain text that a learner typed. A message span records only the command. Callback data is always a value that the bot made itself. It is a button id, sometimes with a topic group id or a reminder interval after it (`__topic_group__:verbs`, `__remind_after__:8`). The traces can contain text from the course. `ExerciseSelected` records the question text.
+The traces never contain text that a learner typed. A message span records only the command, and a WhatsApp message span only the kind of the action. Callback data is always a value that the bot made itself. It is a button id, sometimes with a topic group id or a reminder interval after it (`__topic_group__:verbs`, `__remind_after__:8`). The traces can contain text from the course. `ExerciseSelected` records the question text.
 
 When code inside a span raises an exception, OpenTelemetry records it on that span. In the reminder, an error in one chat is recorded on that chat's `reminder.check_chat` span. The sweep then logs the error and continues with the next chat.
 
@@ -140,13 +141,13 @@ Group by `telegram.language` to compare the learners of different languages.
 
 ## How tracing is set up
 
-[`wiederholen.tracing`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/tracing.py) holds the setup that all three processes share:
+[`wiederholen.tracing`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/tracing.py) holds the setup that all processes share:
 
 - **`configure_tracing()`** installs a `TracerProvider` that exports over OTLP/HTTP. If neither `OTEL_EXPORTER_OTLP_ENDPOINT` nor `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` is set, it does nothing. The code adds only `service.version`, from the `APP_VERSION` variable that the published image sets. The service name and the other attributes come from `OTEL_SERVICE_NAME` and `OTEL_RESOURCE_ATTRIBUTES`.
 - **`instrument_redis()`** patches the Redis client globally, so every store's commands are traced without changes at the call sites. A second call only logs a warning.
 - **`default_tracer`** is created at import time. Until a provider is installed, it makes no-op spans. After `configure_tracing()` installs a provider, it records spans.
 
-The `main()` functions of the bot, the reminder and the web app call `configure_tracing()` and `instrument_redis()`. Nothing calls them at import time, so an import, for example in tests, never configures export.
+The `main()` functions of the bot, the reminder, the web app and the WhatsApp bot call `configure_tracing()` and `instrument_redis()`. Nothing calls them at import time, so an import, for example in tests, never configures export.
 
 The code has no fallback service name. A process without its `OTEL_*` variables appears as `unknown_service`, which is easy to notice. With a fallback, it would appear under the name of another process.
 
@@ -157,6 +158,7 @@ Each process opens its own root spans:
 - **Bot.** [`TracingMiddleware`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/tracing.py) opens a span per update.
 - **Reminder.** [`reminder.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/reminder.py) opens its spans directly. It opens `reminder.tick` for each sweep and `reminder.check_chat` for each chat.
 - **Web.** `create_app()` registers Litestar's `OpenTelemetryPlugin`, which opens a span per request.
+- **WhatsApp.** `Frontend.handle_message()` opens `whatsapp.message` for each message, in the background task of the message. The webhook request has no span. Litestar's plugin would record the URL of the webhook check, and that URL holds the verify token.
 
 Without these root spans, every Redis call would be a root span of its own.
 

@@ -22,6 +22,7 @@ Start with [CONTRIBUTING.md](https://github.com/pauk-slon/immer-wiederholen/blob
 - [Storage and identity](storage.md) describes where each learner's state is stored
 - [Telegram bot](bot.md) describes the commands, the chat settings and the reminders
 - [Web frontend](web-frontend.md) describes the widget, the web app and the Telegram login
+- [WhatsApp bot](whatsapp.md) describes the WhatsApp frontend and how to set it up in Meta
 - [AI-generated content](authoring.md) describes lesson recalls and illustrations
 - [Observability](tracing.md) describes what the processes record as traces
 

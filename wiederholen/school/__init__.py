@@ -18,7 +18,7 @@ from wiederholen.school.curriculum import (
     fold_case,
     shuffle_word_bank,
 )
-from wiederholen.school.i18n import LANGUAGES, Language
+from wiederholen.school.i18n import LANGUAGE_NAMES, LANGUAGES, Language
 from wiederholen.school.student_identity_store import (
     AuthProvider,
     IdentityAlreadyLinkedError,
@@ -29,6 +29,14 @@ from wiederholen.school.student_record_book import (
     RedisStudentRecordBook,
     StudentID,
     StudentRecordBook,
+)
+from wiederholen.school.topic_selection import (
+    StoredSelection,
+    get_area_groups,
+    get_selected_groups,
+    included_groups,
+    restrict_to_selected_groups,
+    to_stored_selection,
 )
 from wiederholen.school.tutoring import (
     FinishedLesson,
@@ -46,6 +54,7 @@ from wiederholen.school.tutoring import (
 
 __all__ = [
     "LANGUAGES",
+    "LANGUAGE_NAMES",
     "AIGenerationError",
     "AuthProvider",
     "CachedCueStore",
@@ -69,6 +78,7 @@ __all__ = [
     "RedisStudentRecordBook",
     "ReminderKind",
     "SnoozeResult",
+    "StoredSelection",
     "Streak",
     "StudentID",
     "StudentIdentityStore",
@@ -82,5 +92,10 @@ __all__ = [
     "fold_case",
     "generate_exercise_cue",
     "generate_lesson_recall",
+    "get_area_groups",
+    "get_selected_groups",
+    "included_groups",
+    "restrict_to_selected_groups",
     "shuffle_word_bank",
+    "to_stored_selection",
 ]

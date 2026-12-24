@@ -19,6 +19,7 @@ from wiederholen.school import (
     StudentIdentityStore,
     StudentRecordBook,
     Tutor,
+    restrict_to_selected_groups,
 )
 from wiederholen.tracing import configure_tracing, default_tracer, instrument_redis
 
@@ -27,7 +28,6 @@ from .chat_membership import is_bot_blocked, mark_bot_blocked
 from .l10n import LOCALES, Locale, append_streak_line, get_language
 from .pending_buttons import clear_stale_buttons, remember_buttoned_message
 from .reminder_settings import SNOOZE_INTERVAL, SNOOZE_REMINDER, get_remind_after
-from .topic_selection import restrict_to_selected_groups
 
 logger = logging.getLogger(__name__)
 

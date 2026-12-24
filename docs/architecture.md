@@ -14,15 +14,17 @@ This page uses the word *learner*. In the code, a learner is a *student* (`Stude
 flowchart TD
     bot["wiederholen.bot<br>Telegram"] --> school
     web["wiederholen.web<br>web widget"] --> school
+    whatsapp["wiederholen.whatsapp<br>WhatsApp"] --> school
     bot --> tracing
     web --> tracing
+    whatsapp --> tracing
     school["wiederholen.school<br>learning, transport-agnostic"]
     tracing["wiederholen.tracing<br>OpenTelemetry setup"]
 ```
 
 - **`wiederholen.school`** contains the course model, the repetition schedule and the learners' records. It knows nothing about Telegram or HTTP, so all frontends can share it.
-- **`wiederholen.bot`** and **`wiederholen.web`** are the two frontends. They depend on `school`. `school` never depends on them, and they never depend on each other.
-- **`wiederholen.tracing`** is the OpenTelemetry setup that both frontends share. It is a separate package, so `web` doesn't have to import it from `bot`.
+- **`wiederholen.bot`**, **`wiederholen.web`** and **`wiederholen.whatsapp`** are the three frontends. They depend on `school`. `school` never depends on them, and they never depend on each other.
+- **`wiederholen.tracing`** is the OpenTelemetry setup that all frontends share. It is a separate package, so `web` and `whatsapp` don't have to import it from `bot`.
 
 ### wiederholen.school
 
@@ -34,7 +36,8 @@ flowchart TD
 | [`student_record_book`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/school/student_record_book.py) | `StudentRecordBook`, the storage for learners' records, and its Redis implementation |
 | [`student_identity_store`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/school/student_identity_store.py) | `StudentIdentityStore`, which maps logins (a Telegram chat, a browser) to learners |
 | [`cue_store`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/school/cue_store.py) | `CueStore`, which stores and finds illustrations in Cloudflare R2, with an in-process cache |
-| [`i18n`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/school/i18n.py) | the supported languages |
+| [`topic_selection`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/school/topic_selection.py) | the topic groups that a chat chose, how a choice is stored, and the course limited to them. The Telegram bot and the WhatsApp bot share it |
+| [`i18n`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/school/i18n.py) | the supported languages and their names |
 
 `wiederholen.school` re-exports its public API from `__init__.py`, so frontends import from `wiederholen.school` directly.
 
@@ -50,7 +53,6 @@ flowchart TD
 | [`chat_membership`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/chat_membership.py) | noticing that a learner blocked or unblocked the bot |
 | [`flood_wait`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/flood_wait.py) | sending a request to the Bot API again after a flood limit |
 | [`pending_buttons`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/pending_buttons.py) | removing inline buttons from older messages when they no longer apply |
-| [`topic_selection`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/topic_selection.py) | limiting the course to the topic groups that a chat chose |
 | [`feature_flags`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/feature_flags.py) | changing a feature for specific chats |
 | [`lesson_recall_limit`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/lesson_recall_limit.py) | the daily limit of lesson recalls for each chat |
 | [`l10n`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/l10n.py) | the bot's texts in Russian, English, Turkish and Arabic |
@@ -60,11 +62,24 @@ flowchart TD
 
 `wiederholen.web` is a [Litestar](https://litestar.dev/) app with a JSON API and two static frontends. One is the embeddable `<german-exercise-widget>` (`static/widget.js`). The other is a standalone page built on the widget (`static/app/`). [Web frontend](web-frontend.md) describes both.
 
+### wiederholen.whatsapp
+
+| Module | What it holds |
+|---|---|
+| [`app`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/whatsapp/app.py) | the Litestar app with the webhook, and `MessageDispatcher`, which handles each message in a background task |
+| [`chat`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/whatsapp/chat.py) | `Frontend`, which turns a message into the replies and changes the chat state |
+| [`chat_store`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/whatsapp/chat_store.py) | `WhatsAppChatStore`, the state of each chat |
+| [`cloud_api`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/whatsapp/cloud_api.py) | the client of the WhatsApp Cloud API |
+| [`new_chat_language`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/whatsapp/new_chat_language.py) | the language of a new chat, from the country of its phone number |
+| [`texts`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/whatsapp/texts.py) | the texts of the WhatsApp bot in Russian, English, Turkish and Arabic |
+
+[WhatsApp bot](whatsapp.md) describes the frontend.
+
 ## Rules
 
-- **`school` doesn't know about frontends.** No module in it imports `bot` or `web`, handles chat ids or HTTP, or reads environment variables. The frontends give `school` the data that it needs. The one exception is the cue generator's `__main__`. It is a command-line entry point, and no module imports it.
+- **`school` doesn't know about frontends.** No module in it imports a frontend, handles chat ids or HTTP, or reads environment variables. The frontends give `school` the data that it needs. The one exception is the cue generator's `__main__`. It is a command-line entry point, and no module imports it.
 - **`tutoring` does no I/O.** `Tutor` works on a plain `dict` that it gets from the caller. It never uses Redis, the network or the environment, so its tests need no mocks. Besides the standard library, `tutoring` uses only pydantic (to validate records) and the OpenTelemetry API (which does nothing unless tracing is configured).
-- **Frontends don't depend on each other.** Code that both frontends need goes into `school`, or into `wiederholen.tracing` for tracing.
+- **Frontends don't depend on each other.** Code that two frontends need goes into `school`, or into `wiederholen.tracing` for tracing.
 - **AI calls stay in `authoring`.** `authoring` is a sibling of `tutoring`, not a part of it, so the repetition engine never gets a network dependency.
 
 ## Processes and state
@@ -74,6 +89,7 @@ flowchart LR
     tg((Telegram)) <--> bot
     tg <--> reminder
     browser((Browser)) <--> web
+    meta((WhatsApp)) <--> whatsapp
     bot --> records[(student records)]
     bot --> identities[(identities)]
     bot --> fsm[(chat state)]
@@ -83,6 +99,9 @@ flowchart LR
     web --> records
     web --> identities
     web --> sessions[(web sessions)]
+    whatsapp --> records
+    whatsapp --> identities
+    whatsapp --> chats[(WhatsApp chats)]
     bot -. lookups .-> r2[(R2: illustrations)]
     tg -. fetches images .-> r2
     generator[cue generator] -.-> r2
@@ -98,6 +117,7 @@ Dashed lines are optional integrations. The bot only checks whether an illustrat
 | which logins belong to which learner | `StudentIdentityStore` | all frontends |
 | a Telegram chat's settings (language, topics, reminders) and the exercise that the learner is answering | aiogram's FSM storage | bot and reminder |
 | the exercise shown in a web session | `WebSessionStore` | web only |
+| a WhatsApp chat's settings (language, topics), its lesson and the exercise that the learner is answering | `WhatsAppChatStore` | WhatsApp only |
 
 State goes into a shared store only if another frontend would need it. A learner's progress is shared, because a learner who practices in Telegram and then logs in on the web should continue from the same point. A chat's language and the message with pending buttons are not shared, because only the bot uses them.
 
@@ -118,6 +138,8 @@ The web app follows the same steps, with three differences:
 - An HTTP request takes the place of a Telegram update. Litestar's OpenTelemetry plugin traces it.
 - A browser cookie takes the place of a chat id.
 - `WebSessionStore` holds the exercise that the learner saw, in place of aiogram's FSM storage.
+
+The WhatsApp bot follows them too. A webhook takes the place of a Telegram update, the phone number takes the place of a chat id, and `WhatsAppChatStore` takes the place of aiogram's FSM storage. The webhook replies to Meta before the message is handled (see [WhatsApp bot](whatsapp.md#how-a-message-is-handled)).
 
 ## Decisions
 
