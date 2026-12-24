@@ -128,8 +128,6 @@ class Frontend:
     async def handle_message(self, message: dict) -> None:
         if message["type"] in _IGNORED_TYPES:
             return
-        if not await self.chats.claim_message(message["id"]):
-            return
         wa_id = message["from"]
         action = read_action(message)
         with self._tracer.start_as_current_span(
@@ -139,6 +137,9 @@ class Frontend:
                 "whatsapp.action": action.kind,
             },
         ) as span:
+            if not await self.chats.claim_message(message["id"]):
+                span.set_attribute("whatsapp.repeated", True)
+                return
             chat = await self.chats.get(wa_id)
             span.set_attribute("whatsapp.new_chat", chat is None)
             if chat is None:
@@ -270,6 +271,8 @@ class Frontend:
         included = set(included_groups(chat, self.course))
         groups = get_area_groups(self.course, area_id)
         per_page = MAX_LIST_ROWS if len(groups) <= MAX_LIST_ROWS else MAX_LIST_ROWS - 1
+        if page * per_page >= len(groups):
+            page = 0
         shown = groups[page * per_page : (page + 1) * per_page]
         rows = [
             ListRow(
@@ -297,6 +300,9 @@ class Frontend:
         texts = self._texts(chat)
         groups = included_groups(chat, self.course)
         is_added = group_id not in groups
+        more_topics = (f"{_AREA}:{area_id}:0", texts.btn_more_topics)
+        if groups == [group_id]:
+            return ButtonsMessage(texts.last_group, (more_topics,))
         groups = (
             [*groups, group_id] if is_added else [g for g in groups if g != group_id]
         )
@@ -310,10 +316,7 @@ class Frontend:
         text += "\n" + texts.selected_groups.format(
             count=len(included_groups(chat, self.course))
         )
-        return ButtonsMessage(
-            text,
-            ((f"{_AREA}:{area_id}:0", texts.btn_more_topics), (NEXT, texts.btn_next)),
-        )
+        return ButtonsMessage(text, (more_topics, (NEXT, texts.btn_next)))
 
     def _pending_exercise(self, chat: dict) -> Exercise | None:
         # Unless the learner deselected its topic since, which a lesson
@@ -375,13 +378,9 @@ class Frontend:
         options = [(f"{_ANSWER}:{key}:{i}", choice) for i, choice in enumerate(choices)]
         if not choices:
             return TextMessage(f"{text}\n\n{texts.type_answer}")
-        if len(choices) <= MAX_BUTTONS and all(
-            len(choice) <= BUTTON_TITLE_MAX for choice in choices
-        ):
+        if _fits_buttons(choices):
             return ButtonsMessage(_truncate(text, INTERACTIVE_BODY_MAX), tuple(options))
-        if len(choices) <= MAX_LIST_ROWS and all(
-            len(choice) <= LIST_ROW_TITLE_MAX for choice in choices
-        ):
+        if _fits_list(choices):
             return ListMessage(
                 _truncate(text, INTERACTIVE_BODY_MAX),
                 texts.btn_options,
@@ -401,7 +400,13 @@ class Frontend:
 
     def _answer_from_text(self, chat: dict, text: str) -> str | None:
         choices: list[str] = chat.get("choices", [])
-        if choices and text.isdigit() and 1 <= int(text) <= len(choices):
+        if (
+            choices
+            and not _fits_buttons(choices)
+            and not _fits_list(choices)
+            and text.isdigit()
+            and 1 <= int(text) <= len(choices)
+        ):
             return choices[int(text) - 1]
         return text or None
 
@@ -454,3 +459,15 @@ class Frontend:
                 await self.cloud_api.send_buttons(wa_id, text, buttons)
             case ListMessage(text, button, rows):
                 await self.cloud_api.send_list(wa_id, text, button, rows)
+
+
+def _fits_buttons(choices: list[str]) -> bool:
+    return len(choices) <= MAX_BUTTONS and all(
+        len(choice) <= BUTTON_TITLE_MAX for choice in choices
+    )
+
+
+def _fits_list(choices: list[str]) -> bool:
+    return len(choices) <= MAX_LIST_ROWS and all(
+        len(choice) <= LIST_ROW_TITLE_MAX for choice in choices
+    )

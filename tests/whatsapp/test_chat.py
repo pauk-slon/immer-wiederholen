@@ -500,3 +500,54 @@ async def test_a_message_span_records_no_typed_text(
         for span in spans
         for value in (span.attributes or {}).values()
     )
+
+
+async def test_a_typed_number_is_an_option_itself_when_no_numbers_are_shown(
+    open_whatsapp: OpenWhatsApp, sent_messages: list[dict]
+) -> None:
+    exercise = make_exercise(answer="3", distractors=["4", "5"])
+    async with open_whatsapp(Course([exercise])) as wa:
+        await _start(wa)
+        await wa.text("3")
+
+    assert body_of(sent_messages[-1]).startswith(TEXTS["ru"].correct)
+
+
+async def test_the_last_selected_group_cant_be_removed(
+    open_whatsapp: OpenWhatsApp,
+    sent_messages: list[dict],
+    whatsapp_chat_store: WhatsAppChatStore,
+) -> None:
+    async with open_whatsapp(_course_with_two_areas(make_exercise())) as wa:
+        await wa.text("Hallo")
+        await wa.tap("group:grammar:verbs")
+
+    assert body_of(sent_messages[-1]) == TEXTS["ru"].last_group
+    chat = await whatsapp_chat_store.get(WA_ID)
+    assert chat is not None
+    assert "topic_groups" not in chat
+
+
+async def test_a_page_past_the_end_shows_the_first_page(
+    open_whatsapp: OpenWhatsApp, sent_messages: list[dict]
+) -> None:
+    async with open_whatsapp(_course_with_two_areas(make_exercise())) as wa:
+        await wa.text("Hallo")
+        await wa.tap("area:grammar:3")
+
+    assert reply_ids(sent_messages[-1]) == ["group:grammar:verbs"]
+
+
+async def test_a_repeated_message_is_marked_on_its_span(
+    open_whatsapp: OpenWhatsApp, exporter: InMemorySpanExporter
+) -> None:
+    async with open_whatsapp(Course([make_exercise()])) as wa:
+        message = wa.make_message(type="text", text={"body": "Hallo"})
+        await wa.post(message)
+        await wa.post(message)
+
+    spans = [s for s in exporter.get_finished_spans() if s.name == "whatsapp.message"]
+    assert [(s.attributes or {}).get("whatsapp.repeated") for s in spans] == [
+        None,
+        True,
+    ]

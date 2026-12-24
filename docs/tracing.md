@@ -21,7 +21,7 @@ Each unit of work has one root span. Redis calls inside it become child spans, a
 | `reminder.tick` | reminder | none (one sweep over all chats) |
 | `reminder.check_chat` | reminder (child of `reminder.tick`) | `telegram.chat_id`, `reminder.kind` (`usual`, `streak`, `comeback` or `snoozed`, when a reminder is due), `reminder.sent` (the reminder went out), `reminder.bot_blocked` (the learner had blocked the bot, or Telegram refused the message for that reason) |
 | an HTTP server span per request | web | the standard HTTP attributes from Litestar's OpenTelemetry plugin, and `client.error.step` and `client.error.status` for `POST /api/client-error` (see [Error reports](web-frontend.md#error-reports)) |
-| `whatsapp.message` | whatsapp | `whatsapp.message.type` (the type of the message in the webhook, such as `text` or `interactive`), `whatsapp.action` (what the bot made of it, such as `answer`, `next`, `group` or `text`), `whatsapp.new_chat` and `whatsapp.language`. The phone number isn't recorded |
+| `whatsapp.message` | whatsapp | `whatsapp.message.type` (the type of the message in the webhook, such as `text` or `interactive`), `whatsapp.action` (what the bot made of it, such as `answer`, `next`, `group` or `text`), `whatsapp.new_chat` and `whatsapp.language`, or only `whatsapp.repeated` for a message that Meta delivered again. The phone number isn't recorded |
 | a span per Redis command | all four | from `opentelemetry-instrumentation-redis` |
 
 `telegram.message`, `telegram.callback_query`, `telegram.widget_query` and `telegram.my_chat_member` also have `telegram.user.language_code` if Telegram sent the `language_code` of the sender (see below).

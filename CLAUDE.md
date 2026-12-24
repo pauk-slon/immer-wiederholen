@@ -106,7 +106,7 @@ How the web app's "Log in with Telegram" works — the signature check, the shar
 
 - The webhook checks `X-Hub-Signature-256` and replies 200 at once; `MessageDispatcher` handles each message in a background task, the messages of one chat one after another.
 - A message id is claimed in Redis before it's handled (Meta redelivers, and `check_answer()` isn't idempotent); the chat state is saved *before* the replies are sent.
-- "Next" and anything that isn't an answer show the shown exercise again (unless its topic was deselected), as in the Telegram bot. Option ids carry a prefix of `content_key`, so an old button never answers a newer exercise.
+- "Next" and any tap or message that isn't an answer show the shown exercise again (unless its topic was deselected), as in the Telegram bot; typed text is always an answer. Option ids carry a prefix of `content_key`, so an old button never answers a newer exercise.
 - No reminders: outside the 24-hour window WhatsApp allows only paid templates. Spans never record the phone number or typed text, only `whatsapp.action`.
 - A new chat's language comes from the calling code of its number (`new_chat_language.py`), only if the course has it. A new language of the bot needs `TEXTS` in `whatsapp/texts.py` (see `docs/common-changes.md`).
 

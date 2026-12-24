@@ -9,7 +9,7 @@ The WhatsApp bot gives lessons of three exercises, checks the answers and shows 
 1. Meta sends a `POST /webhook` with one or more messages. The webhook checks the `X-Hub-Signature-256` header with the app secret and refuses a request without a valid signature.
 2. The webhook replies 200 at once. `MessageDispatcher` handles each message in a task of its own. Meta delivers a webhook again if it doesn't get a 200 in time, and the calls to Redis and to the Cloud API can take longer than that.
 3. The messages of one chat are handled one after another, in the order they came. Without this, two quick taps could open the student record at the same time, and the last write would win (see [Storage and identity](storage.md#concurrent-requests-last-write-wins)).
-4. `Frontend.handle_message()` claims the message id in Redis for 24 hours. A message that Meta delivers a second time is ignored, because `Tutor.check_answer()` isn't idempotent.
+4. `Frontend.handle_message()` opens the span of the message and then claims the message id in Redis for 24 hours. The span comes first, so the Redis call isn't a trace of its own. A message that Meta delivers a second time is ignored, because `Tutor.check_answer()` isn't idempotent.
 5. The handler resolves the phone number to a learner through `StudentIdentityStore` with the provider `"whatsapp"`.
 6. The handler saves the chat state and then sends the replies. A failed send can't leave an answered exercise open for a second answer.
 
@@ -17,11 +17,11 @@ A reaction to a message of the bot is ignored. It isn't an answer, and showing t
 
 ## The shown exercise
 
-A tap on "next", and any message that isn't an answer, shows the shown exercise again, not the next one. This is the same rule as in the Telegram bot (see [Telegram bot](bot.md)). Otherwise a learner could finish a lesson without answers. The rule doesn't apply when the learner deselected the topic of the exercise since, because a lesson skips it too.
+A tap on "next", a tap on any other button that isn't an answer, and any message that isn't text, shows the shown exercise again, not the next one. Typed text is always an answer, also when the exercise has options, as in the Telegram bot. This is the same rule as in the Telegram bot (see [Telegram bot](bot.md)). Otherwise a learner could finish a lesson without answers. The rule doesn't apply when the learner deselected the topic of the exercise since, because a lesson skips it too.
 
 An option button carries the first 12 characters of the exercise's `content_key`. A tap on an option of an older exercise doesn't match the shown exercise, so the bot shows the shown exercise again and records no answer.
 
-An exercise with options gets reply buttons if it has three options or fewer and each fits on a button. Otherwise it gets a list if it has ten options or fewer and each fits in a row. Otherwise the options are numbered in the text, and the learner can type the number or the answer. An exercise without options asks for a typed answer, as in the Telegram bot.
+An exercise with options gets reply buttons if it has three options or fewer and each fits on a button. Otherwise it gets a list if it has ten options or fewer and each fits in a row. Otherwise the options are numbered in the text, and the learner can type the number or the answer. A typed number is read as the number of an option only when the numbers are shown. Otherwise the option "3" couldn't be typed. An exercise without options asks for a typed answer, as in the Telegram bot.
 
 ## Chat state
 
@@ -44,7 +44,7 @@ The learner changes the language in a menu of the languages of the course. A sto
 
 ## Topics
 
-The topic selection works as in the Telegram bot. Both use `wiederholen.school.topic_selection`. The learner first chooses an area, if the course has more than one, and then taps the topic groups of the area. Each tap adds or removes one group. A list holds ten rows, so an area with more groups gets pages of nine groups and a row for the next page.
+The topic selection works as in the Telegram bot. Both use `wiederholen.school.topic_selection`. The learner first chooses an area, if the course has more than one, and then taps the topic groups of the area. Each tap adds or removes one group. The last selected group can't be removed, because the learner would get the empty selection again. A list holds ten rows, so an area with more groups gets pages of nine groups and a row for the next page.
 
 ## Limits of WhatsApp
 

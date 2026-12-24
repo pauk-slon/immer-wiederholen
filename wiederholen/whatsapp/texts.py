@@ -29,6 +29,7 @@ class Texts:
     group_added: str
     group_removed: str
     selected_groups: str
+    last_group: str
     btn_more_topics: str
 
 
@@ -63,6 +64,7 @@ TEXTS: Final[dict[Language, Texts]] = {
         group_added="✅ Тема «{group}» добавлена",
         group_removed="◻️ Тема «{group}» убрана",
         selected_groups="Выбрано тем: {count}",
+        last_group="Это единственная выбранная тема. Сначала выберите другую.",
         btn_more_topics="Изменить ещё",
     ),
     "en": Texts(
@@ -93,6 +95,7 @@ TEXTS: Final[dict[Language, Texts]] = {
         group_added="✅ Added the topic “{group}”",
         group_removed="◻️ Removed the topic “{group}”",
         selected_groups="Topics selected: {count}",
+        last_group="This is the only selected topic. Choose another one first.",
         btn_more_topics="Change more",
     ),
     "tr": Texts(
@@ -125,6 +128,7 @@ TEXTS: Final[dict[Language, Texts]] = {
         group_added="✅ «{group}» konusu eklendi",
         group_removed="◻️ «{group}» konusu çıkarıldı",
         selected_groups="Seçilen konu sayısı: {count}",
+        last_group="Seçili tek konu bu. Önce başka bir konu seçin.",
         btn_more_topics="Başka değişiklik",
     ),
     "ar": Texts(
@@ -155,6 +159,7 @@ TEXTS: Final[dict[Language, Texts]] = {
         group_added="✅ أُضيف موضوع «{group}»",
         group_removed="◻️ أُزيل موضوع «{group}»",
         selected_groups="عدد المواضيع المختارة: {count}",
+        last_group="هذا هو الموضوع الوحيد المختار. اختر موضوعًا آخر أولًا.",
         btn_more_topics="تغيير آخر",
     ),
 }
