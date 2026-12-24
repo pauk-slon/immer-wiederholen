@@ -50,6 +50,7 @@ The topic selection works as in the Telegram bot. Both use `wiederholen.school.t
 
 - **The 24-hour window.** The bot can send any message for 24 hours after the last message of the learner. After that, it can send only templates that Meta approves, and Meta charges for them. The bot has no reminders for this reason. It only replies.
 - **Buttons and lists.** A message has three reply buttons at most, with titles of 20 characters. A list has ten rows at most, with titles of 24 characters. The text of a message with buttons or a list has 1024 characters at most. The bot shortens a longer text.
+- **Formatting.** WhatsApp formats the text between two `_` as italic, between two `*` as bold and between two `~` as struck through. This also applies to the text of the course. An invisible character next to the sign doesn't stop it, and a similar sign or monospace would change the text. So the bot doesn't escape the text of the course. The course must not have such pairs (see [Formatting signs](course-format.md#formatting-signs)). A gap of `___` isn't formatted.
 - **Without a business verification.** A business can have two phone numbers and one system user. The limit of 250 conversations a day applies only to messages that the business starts, so it doesn't apply to the bot.
 
 ## Setting up Meta

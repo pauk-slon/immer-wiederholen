@@ -175,6 +175,10 @@ The bot and the web widget emphasize the text in parentheses, so the learner fin
 
 Don't use parentheses for other text in a question, such as the note `(z. B. im Sommer)`. The learner would see this text as the task. Put such text into `description` or into the topic's `instruction`.
 
+### Formatting signs
+
+Don't put a word between two `_`, two `*` or two `~` in a text that the learner sees, such as `Er wartet _auf_ den Bus.` WhatsApp shows such a word in italic, bold or struck through, and the signs disappear (see [WhatsApp bot](whatsapp.md#limits-of-whatsapp)). A gap of `___` is safe.
+
 ### Validation
 
 A course fails to load if:
