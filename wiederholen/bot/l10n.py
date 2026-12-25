@@ -329,7 +329,7 @@ RU: Final = Locale(
         "Нажмите кнопку, чтобы продолжить."
     ),
     streak_text="🔥 Серия: {days}",
-    practice_streak_text="✍️ Серия с практикой: {days}",
+    practice_streak_text="💪 Серия с практикой: {days}",
     lesson_recall_offer="💪 Теперь попробуйте применить пройденное на практике",
     lesson_recall_limit_text="⏳ Практика снова будет доступна через {wait}",
     btn_next_lesson="Следующий урок",
@@ -420,7 +420,7 @@ EN: Final = Locale(
         "Tap the button to continue."
     ),
     streak_text="🔥 Streak: {days}",
-    practice_streak_text="✍️ Streak with practice: {days}",
+    practice_streak_text="💪 Streak with practice: {days}",
     lesson_recall_offer="💪 Now try putting what you've learned into practice",
     lesson_recall_limit_text="⏳ Practice will be available again in {wait}",
     btn_next_lesson="Next lesson",
@@ -511,7 +511,7 @@ TR: Final = Locale(
         "kontrol ediyorum. Devam etmek için düğmeye dokunun."
     ),
     streak_text="🔥 Seri: {days}",
-    practice_streak_text="✍️ Pratik serisi: {days}",
+    practice_streak_text="💪 Pratik serisi: {days}",
     lesson_recall_offer="💪 Şimdi öğrendiklerinizi pratikte kullanmayı deneyin",
     lesson_recall_limit_text="⏳ Pratik {wait} sonra yeniden açılacak",
     btn_next_lesson="Sonraki ders",
@@ -602,7 +602,7 @@ AR: Final = Locale(
         "اضغط على الزر للمتابعة."
     ),
     streak_text="🔥 السلسلة: {days}",
-    practice_streak_text="✍️ سلسلة الممارسة: {days}",
+    practice_streak_text="💪 سلسلة الممارسة: {days}",
     lesson_recall_offer="💪 والآن حاول أن تمارس ما تعلمته",
     lesson_recall_limit_text="⏳ ستتاح الممارسة مجددًا بعد {wait}",
     btn_next_lesson="الدرس التالي",
