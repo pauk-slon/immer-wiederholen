@@ -87,6 +87,8 @@ class LessonFinished:
     # Reported by the answer to the lesson's last exercise
     size: int
     correct: int
+    # The answers that were the first ones to their pairs
+    new: int
 
 
 @dataclass(frozen=True)

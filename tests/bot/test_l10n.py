@@ -10,7 +10,6 @@ from wiederholen.bot.l10n import (
     append_streak_line,
     format_count,
     format_duration,
-    format_score,
     format_wait,
     get_language,
 )
@@ -84,28 +83,6 @@ def test_format_count_en_exercises(n: int, expected: str) -> None:
 
 
 @pytest.mark.parametrize(
-    ("size", "expected"),
-    [
-        (1, "1 из 1 задания"),
-        (2, "1 из 2 заданий"),
-        (5, "1 из 5 заданий"),
-        (11, "1 из 11 заданий"),
-        (21, "1 из 21 задания"),
-    ],
-)
-def test_format_score_ru(size: int, expected: str) -> None:
-    assert format_score(1, size, "ru") == expected
-
-
-@pytest.mark.parametrize(
-    ("size", "expected"),
-    [(1, "1 of 1 exercise"), (2, "1 of 2 exercises")],
-)
-def test_format_score_en(size: int, expected: str) -> None:
-    assert format_score(1, size, "en") == expected
-
-
-@pytest.mark.parametrize(
     ("n", "unit", "expected"),
     [
         (1, "words", "1 kelime"),
@@ -118,10 +95,6 @@ def test_format_count_tr_keeps_the_noun_singular(
     n: int, unit: Literal["exercises", "words", "days"], expected: str
 ) -> None:
     assert format_count(n, unit, "tr") == expected
-
-
-def test_format_score_tr() -> None:
-    assert format_score(3, 5, "tr") == "3/5"
 
 
 @pytest.mark.parametrize(
@@ -144,21 +117,6 @@ def test_format_count_ar_takes_the_form_of_the_number(
     n: int, unit: Literal["exercises", "words", "days"], expected: str
 ) -> None:
     assert format_count(n, unit, "ar") == expected
-
-
-def test_format_score_ar() -> None:
-    assert format_score(3, 5, "ar") == "3 من 5"
-
-
-@pytest.mark.parametrize("language", sorted(LOCALES))
-def test_the_summaries_of_a_lesson_and_a_lesson_recall_differ(
-    language: Language,
-) -> None:
-    locale = LOCALES[language]
-    assert (
-        locale.lesson_summary.split("{")[0]
-        != (locale.lesson_recall_summary.split("{")[0])
-    )
 
 
 def test_append_streak_line_leaves_the_text_without_a_streak() -> None:

@@ -32,7 +32,6 @@ from wiederholen.bot.l10n import (
     LOCALES,
     Locale,
     format_practice_streak_line,
-    format_score,
     get_language,
 )
 from wiederholen.bot.lesson_recall_limit import count_lesson_recall
@@ -74,7 +73,6 @@ _ID_KEY: Final = "lesson_recall_id"
 _LESSON_RECALL_KEY: Final = "lesson_recall"
 _POSITION_KEY: Final = "lesson_recall_position"
 _ANSWER_KEY: Final = "lesson_recall_answer"
-_CORRECT_KEY: Final = "lesson_recall_correct"
 _WAITING_SINCE_KEY: Final = "lesson_recall_waiting_since"
 # Set after the first answered sentence, with the streak with practice that
 # it gave, None after a break of the streak
@@ -288,15 +286,9 @@ async def _send_result_and_go_on(
         return
     trace.get_current_span().set_attribute("lesson_recall.finished", True)
     await clear_exercise_state(state, data)
-    summary = locale.lesson_recall_summary.format(
-        score=format_score(data.get(_CORRECT_KEY, 0), size, lesson_recall.language)
+    summary = format_practice_streak_line(
+        data.get(_PRACTICE_DAYS_KEY) or 0, lesson_recall.language
     )
-    if (
-        practice_line := format_practice_streak_line(
-            data.get(_PRACTICE_DAYS_KEY) or 0, lesson_recall.language
-        )
-    ) is not None:
-        summary += "\n" + practice_line
     sent = await send_result(
         message,
         result_html,
@@ -449,7 +441,6 @@ async def handle_start(
     await state.update_data(
         {
             _ID_KEY: lesson_recall_id,
-            _CORRECT_KEY: 0,
             _PRACTICED_KEY: False,
             _PRACTICE_DAYS_KEY: None,
         }
@@ -592,7 +583,6 @@ async def _check(
         return
     paragraphs = []
     if check.is_correct:
-        await state.update_data({_CORRECT_KEY: data.get(_CORRECT_KEY, 0) + 1})
         mark = locale.correct_mark
         paragraphs.append(
             html.escape(check.explanation) if check.explanation else locale.correct

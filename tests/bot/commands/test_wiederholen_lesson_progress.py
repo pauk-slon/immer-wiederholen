@@ -1,3 +1,4 @@
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -7,16 +8,16 @@ from aiogram.types import InlineKeyboardMarkup
 
 from tests.plugins.aiogram import FeedCallbackQuery, FeedMessage, button_styles
 from tests.plugins.curriculum import make_exercise
-from tests.plugins.student_record_book import IntroducePairs
+from tests.plugins.student_record_book import IntroducePairs, SeedStudentRecord
 from wiederholen.bot.commands.wiederholen import (
     NEXT_EXERCISE,
     RECALL,
     STUDY_MORE,
     UserState,
 )
-from wiederholen.bot.l10n import RU, format_score
+from wiederholen.bot.l10n import RU
 from wiederholen.bot.lesson_settings import DEFAULT_LESSON_SIZE
-from wiederholen.school import Course, Exercise
+from wiederholen.school import Course, Exercise, StudentID
 
 
 def _course(*words: str, recalls: bool = False) -> Course:
@@ -88,20 +89,16 @@ async def test_the_last_answer_of_a_lesson_shows_the_summary(
 
     last = await feed_message("an", course=course)
 
-    assert RU.lesson_summary.split("{")[0] not in first[-1].text
+    assert RU.streak_text.split("{")[0] not in first[-1].text
     assert _button_texts(first[-1]) == [RU.cmd_wiederholen]
     result, summary = last[-2:]
     assert result.text.startswith(RU.learn_mark)
     assert result.reply_markup is None
-    assert summary.text == (
-        RU.lesson_summary.format(score=format_score(1, 2, "ru"))
-        + "\n"
-        + RU.streak_text.format(days="1 день")
-    )
+    assert summary.text == RU.streak_text.format(days="1 день")
     assert _button_texts(summary) == [RU.btn_next_lesson]
 
 
-async def test_a_lesson_that_adds_no_streak_day_shows_no_streak_line(
+async def test_a_lesson_that_adds_no_streak_day_gets_no_summary(
     state: FSMContext,
     feed_message: FeedMessage,
     feed_callback_query: FeedCallbackQuery,
@@ -116,9 +113,9 @@ async def test_a_lesson_that_adds_no_streak_day_shows_no_streak_line(
 
     last = await feed_message("auf", course=course)
 
-    assert _last_text(last).endswith(
-        RU.lesson_summary.format(score=format_score(2, 2, "ru"))
-    )
+    result = _sent(last)[-1]
+    assert result.text.startswith(RU.correct_mark)
+    assert _button_texts(result) == [RU.btn_next_lesson]
 
 
 async def test_before_a_required_recall_the_summary_comes_without_buttons(
@@ -140,9 +137,7 @@ async def test_before_a_required_recall_the_summary_comes_without_buttons(
 
     result, summary, prompt = _sent(answer)[-3:]
     assert result.text.startswith(RU.wrong_mark)
-    assert summary.text.startswith(
-        RU.lesson_summary.format(score=format_score(0, 2, "ru"))
-    )
+    assert summary.text == RU.streak_text.format(days="1 день")
     assert summary.reply_markup is None
     assert prompt.text.startswith(RU.recall_prompt.split("{")[0])
     [result] = _sent(recall_result)
@@ -152,6 +147,38 @@ async def test_before_a_required_recall_the_summary_comes_without_buttons(
     assert [
         [button.text for button in row] for row in result.reply_markup.inline_keyboard
     ] == [[RU.btn_recall_retry], [RU.btn_next_lesson]]
+
+
+async def test_a_required_recall_after_a_lesson_without_a_summary_comes_at_once(
+    state: FSMContext,
+    feed_message: FeedMessage,
+    feed_callback_query: FeedCallbackQuery,
+    introduce_pairs: IntroducePairs,
+    seed_student_record: SeedStudentRecord,
+    student_id: StudentID,
+) -> None:
+    course = _course("warten", "hoffen", recalls=True)
+    await introduce_pairs(course.exercises)
+    # A lesson an hour ago added today's day of the streak
+    hour_ago = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
+    await seed_student_record(
+        student_id,
+        {
+            "last_lesson_finished_at": hour_ago,
+            "streak": {"days": 1, "counted_at": hour_ago},
+        },
+    )
+    await feed_message("/wiederholen", course=course)
+    await feed_message("auf", course=course)
+    await feed_callback_query(NEXT_EXERCISE, course=course)
+
+    answer = await feed_message("an", course=course)
+
+    result, prompt = _sent(answer)[-2:]
+    assert result.text.startswith(RU.wrong_mark)
+    assert result.reply_markup is None
+    assert prompt.text.startswith(RU.recall_prompt.split("{")[0])
+    assert await state.get_state() == UserState.recalling
 
 
 async def test_after_an_optional_recall_the_summary_isnt_repeated(
@@ -167,9 +194,7 @@ async def test_after_an_optional_recall_the_summary_isnt_repeated(
     await feed_callback_query(RECALL, course=course)
     recall_result = await feed_message("Ich warte auf den Bus.", course=course)
 
-    assert last[-1].text.startswith(
-        RU.lesson_summary.format(score=format_score(2, 2, "ru"))
-    )
+    assert last[-1].text == RU.streak_text.format(days="1 день")
     assert _button_texts(last[-1]) == [RU.btn_recall, RU.btn_next_lesson]
     assert button_styles(last[-1]) == [None, None]
     [result] = _sent(recall_result)

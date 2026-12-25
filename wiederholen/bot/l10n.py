@@ -98,26 +98,6 @@ def format_count(n: int, unit: _Unit, language: Language) -> str:
     return f"{n} {word}"
 
 
-def format_score(correct: int, size: int, language: Language) -> str:
-    match language:
-        case "ru":
-            # After "из", the noun is in the genitive: "из 1 задания", "из 5 заданий"
-            word = _ru_plural(size, "задания", "заданий", "заданий")
-            return f"{correct} из {size} {word}"
-        case "en":
-            singular, plural = _EN_UNIT_FORMS["exercises"]
-            return f"{correct} of {size} {singular if size == 1 else plural}"
-        case "tr":
-            # "5 alıştırmanın 3'ü" would need suffixes that depend on the number
-            return f"{correct}/{size}"
-        case "ar":
-            # Without a noun, which would change its form after each number.
-            # The texts name the answers before it ("الإجابات الصحيحة: 3 من 5")
-            return f"{correct} من {size}"
-        case _:
-            assert_never(language)
-
-
 def format_duration(n: int, unit: _TimeUnit, language: Language) -> str:
     if language == "ar":
         return _ar_plural(n, _AR_TIME_FORMS[unit])
@@ -232,19 +212,19 @@ class Locale:
     streak_text: str
     # Under the streak line, only for a streak with practice of 1 or more days
     practice_streak_text: str
-    lesson_summary: str
+    # Last in the summary of a lesson with practice, right above its button
+    lesson_recall_offer: str
     # In the summary of a lesson that gets no practice because of the daily limit
     lesson_recall_limit_text: str
     # After a lesson, the text of the "Next exercise" button
     btn_next_lesson: str
-    btn_practice: str
+    btn_lesson_recall_start: str
     btn_next_sentence: str
     grammar_class_hint: str
     language_prompt: str
     language_set: str
     language_offer: str
     btn_language_offer: str
-    lesson_recall_summary: str
     lesson_recall_sentence: str
     btn_lesson_recall_dont_know: str
     btn_lesson_recall_skip: str
@@ -350,17 +330,16 @@ RU: Final = Locale(
     ),
     streak_text="🔥 Серия: {days}",
     practice_streak_text="✍️ Серия с практикой: {days}",
-    lesson_summary="📝 {score} верно",
+    lesson_recall_offer="✍️ Теперь попробуйте применить пройденное на практике",
     lesson_recall_limit_text="⏳ Практика снова будет доступна через {wait}",
     btn_next_lesson="Следующий урок",
-    btn_practice="Практика",
+    btn_lesson_recall_start="Начать",
     btn_next_sentence="Следующее задание",
     grammar_class_hint="Так же, как у {word}",
     language_prompt="🌐 На каком языке заниматься?",
     language_set="🌐 Вы занимаетесь на русском",
     language_offer="🌐 Можно заниматься и на русском",
     btn_language_offer="Заниматься на русском",
-    lesson_recall_summary="🏁 {score} верно",
     lesson_recall_sentence="{position}/{size} ✍️ Переведите:\n{text}",
     btn_lesson_recall_dont_know="Не знаю",
     btn_lesson_recall_skip="Пропустить",
@@ -442,17 +421,16 @@ EN: Final = Locale(
     ),
     streak_text="🔥 Streak: {days}",
     practice_streak_text="✍️ Streak with practice: {days}",
-    lesson_summary="📝 {score} correct",
+    lesson_recall_offer="✍️ Now try putting what you've learned into practice",
     lesson_recall_limit_text="⏳ Practice will be available again in {wait}",
     btn_next_lesson="Next lesson",
-    btn_practice="Practice",
+    btn_lesson_recall_start="Start",
     btn_next_sentence="Next exercise",
     grammar_class_hint="Same as for {word}",
     language_prompt="🌐 Which language do you want to learn in?",
     language_set="🌐 You're learning in English",
     language_offer="🌐 You can also learn in English",
     btn_language_offer="Learn in English",
-    lesson_recall_summary="🏁 {score} correct",
     lesson_recall_sentence="{position}/{size} ✍️ Translate:\n{text}",
     btn_lesson_recall_dont_know="I don't know",
     btn_lesson_recall_skip="Skip",
@@ -534,17 +512,16 @@ TR: Final = Locale(
     ),
     streak_text="🔥 Seri: {days}",
     practice_streak_text="✍️ Pratik serisi: {days}",
-    lesson_summary="📝 {score} doğru",
+    lesson_recall_offer="✍️ Şimdi öğrendiklerinizi pratikte kullanmayı deneyin",
     lesson_recall_limit_text="⏳ Pratik {wait} sonra yeniden açılacak",
     btn_next_lesson="Sonraki ders",
-    btn_practice="Pratik",
+    btn_lesson_recall_start="Başla",
     btn_next_sentence="Sonraki alıştırma",
     grammar_class_hint="{word} gibi",
     language_prompt="🌐 Arayüz hangi dilde olsun?",
     language_set="🌐 Arayüz dili: Türkçe",
     language_offer="🌐 Türkçe arayüzü de kullanabilirsiniz",
     btn_language_offer="Türkçeye geç",
-    lesson_recall_summary="🏁 {score} doğru",
     lesson_recall_sentence="{position}/{size} ✍️ Çevirin:\n{text}",
     btn_lesson_recall_dont_know="Bilmiyorum",
     btn_lesson_recall_skip="Atla",
@@ -626,17 +603,16 @@ AR: Final = Locale(
     ),
     streak_text="🔥 السلسلة: {days}",
     practice_streak_text="✍️ سلسلة الممارسة: {days}",
-    lesson_summary="📝 الإجابات الصحيحة: {score}",
+    lesson_recall_offer="✍️ والآن حاول أن تمارس ما تعلمته",
     lesson_recall_limit_text="⏳ ستتاح الممارسة مجددًا بعد {wait}",
     btn_next_lesson="الدرس التالي",
-    btn_practice="ممارسة",
+    btn_lesson_recall_start="البدء",
     btn_next_sentence="التمرين التالي",
     grammar_class_hint="مثل {word}",
     language_prompt="🌐 بأي لغة تريد أن تكون الواجهة؟",
     language_set="🌐 لغة الواجهة: العربية",
     language_offer="🌐 يمكنك أيضًا استخدام الواجهة بالعربية",
     btn_language_offer="التبديل إلى العربية",
-    lesson_recall_summary="🏁 الإجابات الصحيحة: {score}",
     lesson_recall_sentence="{position}/{size} ✍️ ترجم:\n{text}",
     btn_lesson_recall_dont_know="لا أعرف",
     btn_lesson_recall_skip="تخطي",

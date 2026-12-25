@@ -698,10 +698,16 @@ class Tutor:
             )
         )
         self._schedule_linked_topics(exercise)
-        self._lesson.record_answer(is_correct=is_correct)
+        self._lesson.record_answer(is_correct=is_correct, is_new=is_new)
         if not self._lesson.finish():
             return Mark(is_correct=is_correct, is_new=is_new, recall=recall_mode)
-        emit(LessonFinished(size=self._lesson.size, correct=self._lesson.correct))
+        emit(
+            LessonFinished(
+                size=self._lesson.size,
+                correct=self._lesson.correct,
+                new=self._lesson.new,
+            )
+        )
         self._student_record.last_lesson_finished_at = answered_at
         extends_streak = self._update_streak(previous_practiced_at, answered_at)
         return Mark(

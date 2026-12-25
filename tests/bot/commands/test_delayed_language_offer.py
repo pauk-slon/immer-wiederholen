@@ -74,6 +74,25 @@ async def test_offers_the_app_language_only_once(
     assert _OFFER not in summary
 
 
+async def test_a_lesson_without_a_summary_keeps_the_offer_for_later(
+    state: FSMContext,
+    feed_message: FeedMessage,
+    feed_callback_query: FeedCallbackQuery,
+) -> None:
+    await state.update_data(language="ru", boarded_at=_boarded(4))
+    # The first lesson adds the day of the streak, so the second has no summary
+    await _finish_a_lesson(state, feed_message, feed_callback_query, None)
+    await feed_callback_query(NEXT_EXERCISE, course=_COURSE)
+    await _answer(state, feed_message, "en")
+    await feed_callback_query(NEXT_EXERCISE, course=_COURSE)
+
+    requests = await _answer(state, feed_message, "en")
+
+    sent = [r for r in requests if isinstance(r, SendMessage)]
+    assert all(EN.language_offer not in (r.text or "") for r in sent)
+    assert "language_settled" not in await state.get_data()
+
+
 @pytest.mark.parametrize(
     "data,language_code",
     [

@@ -34,7 +34,7 @@ from wiederholen.bot.commands.lesson_recall import (
     LessonRecallState,
 )
 from wiederholen.bot.commands.wiederholen import LESSON_RECALL, NEXT_EXERCISE, RECALL
-from wiederholen.bot.l10n import RU, format_score
+from wiederholen.bot.l10n import EN, RU
 from wiederholen.bot.lesson_recall_limit import DAILY_LESSON_RECALLS, STARTED_AT_KEY
 from wiederholen.school import (
     AIGenerationError,
@@ -57,7 +57,7 @@ ACHTEN = make_exercise(word="achten", answer="auf")
 COURSE = Course([WARTEN, HOFFEN, DENKEN, ACHTEN], lesson_recall_guide=GUIDE)
 WORDS = ("warten", "hoffen", "denken", "achten")
 NEXT_LESSON = (RU.btn_next_lesson, NEXT_EXERCISE)
-PRACTICE = (RU.btn_practice, LESSON_RECALL)
+PRACTICE = (RU.btn_lesson_recall_start, LESSON_RECALL)
 
 
 def _lesson_recall(*texts: str, language: Any = "ru") -> LessonRecall:
@@ -183,7 +183,7 @@ def _summary(requests: list[Any]) -> SendMessage:
     [summary] = [
         r
         for r in _sent(requests)
-        if (r.text or "").startswith(RU.lesson_summary.split("{")[0])
+        if (r.text or "").startswith(RU.streak_text.split("{")[0])
     ]
     return summary
 
@@ -195,12 +195,24 @@ async def test_the_summary_has_only_the_practice_button(
 
     summary = _sent(requests)[-1]
     assert summary.text is not None
-    assert summary.text.startswith(
-        RU.lesson_summary.format(score=format_score(3, 4, "ru"))
-    )
+    assert summary.text.endswith(RU.lesson_recall_offer)
     assert _buttons(summary) == [PRACTICE]
     assert button_styles(summary) == [None]
     generate.assert_not_called()
+
+
+async def test_the_practice_offer_stays_right_above_its_button(
+    send: Any, state: FSMContext
+) -> None:
+    boarded_at = datetime.now(UTC) - timedelta(days=4)
+    await state.update_data(language="ru", boarded_at=boarded_at.isoformat())
+
+    requests = await _finish_lesson(send, state, language_code="en")
+
+    summary = _sent(requests)[-1]
+    assert summary.text is not None
+    assert f"{EN.language_offer}: /language" in summary.text
+    assert summary.text.endswith(RU.lesson_recall_offer)
 
 
 async def test_without_an_api_key_there_is_no_lesson_recall(
@@ -685,7 +697,7 @@ async def test_dont_know_escapes_the_reference(
     requests = await send.callback(DONT_KNOW)
 
     assert (
-        _sent(requests)[-2].text
+        _sent(requests)[-1].text
         == "💡 Вариант перевода:\n<blockquote>Tom &amp; &lt;Jerry&gt;</blockquote>"
     )
 
@@ -702,11 +714,7 @@ async def test_the_last_result_leads_to_the_next_exercise(
     result, summary = _sent(requests)
     assert result.text == f"{RU.correct_mark} {RU.correct}"
     assert result.reply_markup is None
-    assert summary.text == (
-        RU.lesson_recall_summary.format(score=format_score(2, 2, "ru"))
-        + "\n"
-        + RU.practice_streak_text.format(days="1 день")
-    )
+    assert summary.text == RU.practice_streak_text.format(days="1 день")
     assert _buttons(summary) == [NEXT_LESSON]
     assert await state.get_state() is None
     data = await state.get_data()
@@ -724,12 +732,10 @@ async def test_dont_know_on_the_last_sentence_leads_to_the_next_exercise(
 
     requests = await send.callback(DONT_KNOW)
 
-    reference, summary = _sent(requests)
+    # Without a streak with practice, nothing is left for a summary
+    [reference] = _sent(requests)
     assert reference.text == "💡 Вариант перевода:\n<blockquote>Ref 1</blockquote>"
-    assert summary.text == RU.lesson_recall_summary.format(
-        score=format_score(0, 2, "ru")
-    )
-    assert _buttons(summary) == [NEXT_LESSON]
+    assert _buttons(reference) == [NEXT_LESSON]
 
 
 async def test_a_next_exercise_button_of_another_message_leaves_the_lesson_recall(
@@ -810,7 +816,7 @@ async def test_dont_know_shows_the_explanation_of_the_sentence(
     requests = await send.callback(DONT_KNOW)
 
     check.assert_not_called()
-    assert _sent(requests)[-2].text == (
+    assert _sent(requests)[-1].text == (
         "💡 Вариант перевода:\n<blockquote>Wir warten auf den Bus.</blockquote>"
         "\n\nПосле warten нужен auf &lt;b&gt;."
     )
@@ -1466,11 +1472,7 @@ async def test_the_summary_counts_the_right_translations(
 
     result, summary = _sent(requests)
     assert result.text == f"{RU.correct_mark} Отлично, hoffen auf."
-    assert summary.text == (
-        RU.lesson_recall_summary.format(score=format_score(1, 2, "ru"))
-        + "\n"
-        + RU.practice_streak_text.format(days="1 день")
-    )
+    assert summary.text == RU.practice_streak_text.format(days="1 день")
 
 
 async def test_an_answered_sentence_adds_a_day_to_the_streak_with_practice(
@@ -1582,9 +1584,9 @@ async def test_the_summary_of_a_lesson_recall_without_translations_has_no_streak
 
     requests = await send.callback(DONT_KNOW)
 
-    assert _sent(requests)[-1].text == RU.lesson_recall_summary.format(
-        score=format_score(0, 2, "ru")
-    )
+    [reference] = _sent(requests)
+    assert RU.practice_streak_text.split("{")[0] not in (reference.text or "")
+    assert _buttons(reference) == [NEXT_LESSON]
 
 
 async def test_a_failed_generation_is_marked(
@@ -1668,9 +1670,7 @@ async def test_the_summary_before_a_lesson_recall_hides_the_streak_with_practice
 
     summary = _summary(requests)
     assert summary.text == (
-        RU.lesson_summary.format(score=format_score(3, 4, "ru"))
-        + "\n"
-        + RU.streak_text.format(days="4 дня")
+        RU.streak_text.format(days="4 дня") + "\n\n" + RU.lesson_recall_offer
     )
     assert _buttons(summary) == [PRACTICE]
 
@@ -1687,9 +1687,7 @@ async def test_the_summary_without_a_lesson_recall_shows_the_streak_with_practic
     requests = await _finish_lesson(send, state)
 
     assert _summary(requests).text == (
-        RU.lesson_summary.format(score=format_score(3, 4, "ru"))
-        + "\n"
-        + RU.streak_text.format(days="4 дня")
+        RU.streak_text.format(days="4 дня")
         + "\n"
         + RU.practice_streak_text.format(days="2 дня")
         + "\n"
@@ -1717,7 +1715,7 @@ async def test_an_answer_after_the_streak_broke_shows_no_streak_with_practice(
 
     requests = await send.message("Ich hoffe.")
 
-    assert _sent(requests)[-1].text == RU.lesson_recall_summary.format(
-        score=format_score(2, 2, "ru")
-    )
+    [result] = _sent(requests)
+    assert result.text == f"{RU.correct_mark} {RU.correct}"
+    assert _buttons(result) == [NEXT_LESSON]
     assert (await read_student_record(student_id))["practice_streak"]["days"] == 0
