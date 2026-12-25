@@ -231,7 +231,9 @@ def test_the_answer_to_the_last_exercise_finishes_the_lesson_once(
 
     first_span, last_span, again_span = exporter.get_finished_spans()
     assert _lesson_events(first_span) == [("LessonStarted", {"size": 2})]
-    assert _lesson_events(last_span) == [("LessonFinished", {"size": 2, "correct": 2})]
+    assert _lesson_events(last_span) == [
+        ("LessonFinished", {"size": 2, "correct": 2, "new": 2})
+    ]
     assert _lesson_events(again_span) == []
 
 
@@ -250,7 +252,9 @@ def test_the_answer_to_the_last_exercise_of_an_expired_lesson_finishes_it(
         )
 
     span = exporter.get_finished_spans()[0]
-    assert _lesson_events(span) == [("LessonFinished", {"size": 1, "correct": 1})]
+    assert _lesson_events(span) == [
+        ("LessonFinished", {"size": 1, "correct": 1, "new": 1})
+    ]
 
 
 def test_an_answer_without_a_lesson_finishes_nothing(
@@ -390,7 +394,9 @@ def test_a_skipped_exercise_leaves_the_lesson_size(
         wrong_exercise_keys=(),
     )
     span = exporter.get_finished_spans()[0]
-    assert _lesson_events(span) == [("LessonFinished", {"size": 2, "correct": 2})]
+    assert _lesson_events(span) == [
+        ("LessonFinished", {"size": 2, "correct": 2, "new": 2})
+    ]
 
 
 def test_a_lesson_keeps_the_given_and_wrong_keys_after_taking_them() -> None:
@@ -400,13 +406,14 @@ def test_a_lesson_keeps_the_given_and_wrong_keys_after_taking_them() -> None:
     lesson.start(["a", "b", "c"])
 
     lesson.take_exercise_key()
-    lesson.record_answer(is_correct=False)
+    lesson.record_answer(is_correct=False, is_new=True)
     lesson.take_exercise_key()
-    lesson.record_answer(is_correct=True)
+    lesson.record_answer(is_correct=True, is_new=False)
 
     assert data["exercise_keys"] == ["c"]
     assert lesson.given_exercise_keys == ["a", "b"]
     assert lesson.wrong_exercise_keys == ["a"]
+    assert lesson.new == 1
 
 
 def test_a_malformed_list_of_given_keys_counts_as_empty() -> None:

@@ -60,7 +60,7 @@ After an answer, the bot sends one message with the result. The message starts w
 
 The signs differ in shape, not only in color, because no word says the verdict. A learner who doesn't see colors must still tell them apart.
 
-A wrong first answer to a pair gets the learn sign, not the sign of a wrong answer. The answer is the first answer to the pair in the course. The learner can know the pair from elsewhere, but the course hasn't taught it yet. So the mistake isn't a failure, and the repetition schedule doesn't treat it as one (see [ADR 0034](adr/0034-no-required-recall-on-a-new-pair.md)). The lesson summary still counts the answer as not right. "I don't know" in a lesson recall gets the learn sign too, because there the bot also shows the answer as something to learn (see [Lesson recall](#lesson-recall)). A pair that a link scheduled also stays new until its first answer. `Mark.is_new` tells the bot that the answer was the first one to its pair.
+A wrong first answer to a pair gets the learn sign, not the sign of a wrong answer. The answer is the first answer to the pair in the course. The learner can know the pair from elsewhere, but the course hasn't taught it yet. So the mistake isn't a failure, and the repetition schedule doesn't treat it as one (see [ADR 0034](adr/0034-no-required-recall-on-a-new-pair.md)). "I don't know" in a lesson recall gets the learn sign too, because there the bot also shows the answer as something to learn (see [Lesson recall](#lesson-recall)). A pair that a link scheduled also stays new until its first answer. `Mark.is_new` tells the bot that the answer was the first one to its pair.
 
 The next step depends on the exercise's recalls (see [Recalls](course-format.md#recalls)). A required recall starts at once. An optional recall starts with "Drill". [Repetition schedule](repetition-schedule.md#recalls) says when a recall is required. A wrong recall answer gets the mistake marked in the same way, and the learner can try again.
 
@@ -116,12 +116,14 @@ The bot gives lessons of 3, 5 or 7 exercises, as the learner chooses (see [The /
 In a lesson of several exercises, the learner sees these things:
 
 - **A counter.** The question starts with the position of the exercise in the lesson, for example "3/5".
-- **A summary.** The summary shows how many exercises of the lesson the learner answered right. If the lesson added a day, it also shows the streak and the streak with practice (see below).
-- **A next lesson button.** On the summary of a lesson without a lesson recall, the "next" button names the next lesson. It doesn't show the size of the next lesson. The next lesson can be shorter if less material is left, and if nothing is left, the button leads to the end of the day. A count would promise more than the bot then gives. If nothing is left for today, the reply says that the day is done, as after any other exercise.
+- **A summary.** If the lesson added a day, the summary shows the streak and the streak with practice. Before a lesson recall, it says what the lesson recall asks (see below). The summary doesn't count the right answers.
+- **A next lesson button.** After a lesson without a lesson recall, the "next" button names the next lesson. It doesn't show the size of the next lesson. The next lesson can be shorter if less material is left, and if nothing is left, the button leads to the end of the day. A count would promise more than the bot then gives. If nothing is left for today, the reply says that the day is done, as after any other exercise.
 
-The summary is a message of its own, right after the result of the last answer, so it isn't lost at the end of a long explanation. The buttons of the result move to the summary. If a recall follows the last answer, the summary has no buttons, and the recall result doesn't repeat it. So the learner sees the summary once. The summary doesn't say that the lesson is finished, because a lesson recall can still follow it. A summary that says so makes the lesson recall look optional.
+The summary is a message of its own, right after the result of the last answer, so it isn't lost at the end of a long explanation. The buttons of the result move to the summary. A lesson without a lesson recall that adds no day has nothing for a summary. Then the bot sends no summary, the buttons stay on the result, and the next lesson button shows that the lesson ended. If a recall follows the last answer, the summary has no buttons, and the recall result doesn't repeat it. So the learner sees the summary once. The summary doesn't say that the lesson is finished, because a lesson recall can still follow it. A summary that says so makes the lesson recall look optional.
 
-The streak with practice shows only when it is 1 or more days, in the summary and in every other message of the bot. A streak with practice of 0 would read as a reproach, for example on the first day of a new streak. A summary with the "Practice" button doesn't show the streak with practice, because the lesson recall after it can still extend it. The summary of the lesson recall then shows the new number. Two different numbers in two messages in a row would look like an error.
+The summary has no number of right answers. The learner got the result of each answer at once, with the correct answer and the explanation, and a sum adds nothing to this. A low number also punishes a learner who meets new pairs, although a wrong first answer gets the [learn sign](glossary.md#the-frontends) and not the sign of a wrong answer (see [Answering](#answering)). The streak and `/progress` show the progress.
+
+The streak with practice shows only when it is 1 or more days, in the summary and in every other message of the bot. A streak with practice of 0 would read as a reproach, for example on the first day of a new streak. A summary before a lesson recall doesn't show the streak with practice, because the lesson recall after it can still extend it. The summary of the lesson recall then shows the new number. Two different numbers in two messages in a row would look like an error.
 
 A lesson is shorter when fewer exercises are available, for example at the end of the day or with few topics in `/topics`. The counter then shows the real size, for example "1/3". A lesson of one exercise gets no counter and no summary.
 
@@ -141,11 +143,11 @@ A lesson recall is a short translation task after a lesson (see [ADR 0031](adr/0
 
 A lesson recall goes through these steps:
 
-1. The last answer of a lesson of 3 or more exercises finishes the lesson. Its summary has the "Practice" button (see [The start](#the-start)).
+1. The last answer of a lesson of 3 or more exercises finishes the lesson. Its summary has the button that starts the lesson recall (see [The start](#the-start)).
 2. A tap on the button makes the model write one to three sentences from the exercises of the lesson (see [Writing the task](authoring.md#writing-the-task)).
 3. The learner translates each sentence, and the model checks each translation (see [Checking a translation](authoring.md#checking-a-translation)). Each result waits for a tap (see [The states](#the-states)).
 4. A mistake in a pair that the learner hasn't answered yet introduces the pair (see [Mistakes in a lesson recall](repetition-schedule.md#mistakes-in-a-lesson-recall)).
-5. After the last sentence, a summary shows the number of right translations and the [streak with practice](repetition-schedule.md#streak-with-practice).
+5. After the last sentence, a summary shows the [streak with practice](repetition-schedule.md#streak-with-practice), if the lesson recall counted for it.
 
 Other pages describe the rest of the feature:
 
@@ -161,7 +163,7 @@ The bot takes the size from the counter of the shown exercise ("2/5"). So it dec
 
 The lesson recall is required, because a learner who declined it lost the practice of the lesson's mistakes, and few learners chose it. The interface calls it "practice" (see the list of words in `l10n.py`). Such a lesson gets no recall after an answer, neither optional nor required. The lesson recall practices the mistakes of the lesson, and a wrong answer makes the pair due again today anyway. The bot ignores the `RecallMode` that `Tutor` returns and shows the "next" button. A setting for this in `bot.yaml` can come with a second course that wants another method.
 
-The summary of such a lesson has one button, "Practice", with the `LESSON_RECALL` callback. The button tells the learner what comes after the summary, so the task isn't a surprise. It is the only one, so it has no style (see [Button styles](#button-styles)). A tap starts the generation. The bot sends no message before the first sentence, and the "typing" status shows the wait. The sentences are in the interface language at the start. The learner can still get out: the task is one to three sentences, "I don't know" needs no model call, and `/wiederholen` leaves the lesson recall at once.
+The summary of such a lesson ends with a line that says what the lesson recall asks. The learner translates sentences with the rules and words of the exercises that came just before. So the task isn't a surprise, and the learner knows what will help. The line is the last one of the summary, right above the button that it explains. The button has the `LESSON_RECALL` callback, and its label only says to start, because the line already says what starts. The line describes the task instead of naming it, because the name doesn't say what the learner does. It is the only one, so it has no style (see [Button styles](#button-styles)). A tap starts the generation. The bot sends no message before the first sentence, and the "typing" status shows the wait. The sentences are in the interface language at the start. The learner can still get out: the task is one to three sentences, "I don't know" needs no model call, and `/wiederholen` leaves the lesson recall at once.
 
 `finished_lesson` has the keys of the exercises of the lesson and of the wrong answers. The bot takes the exercises from the course by these keys. It skips keys that the course no longer has. If no key is left, the bot shows the message of a failed generation. If the bot can't start a lesson recall, for example from an old button or after the daily limit, a tap leads to the next exercise, because the learner wants to go on.
 
@@ -205,7 +207,7 @@ The bot marks the changes in the correction in the same way as a mistake in an e
 
 "I don't know" shows the reference and the [explanation of the sentence](glossary.md#practice-after-an-answer). The model writes this explanation together with the sentence (see [AI-generated content](authoring.md#writing-the-task)). A learner who doesn't know the translation then still learns how the sentence uses the exercises of the lesson. The result has the learn sign, as after a wrong first answer to a pair (see [Answering](#answering)). It isn't the sign of a wrong answer, because the learner gave no translation, and a sign of a wrong answer would punish an honest answer. It isn't the sign of a correction either, because the reference isn't the learner's sentence. "I don't know" works only in `translating`, and after the reference the state is `reading`. So a second fast tap on "I don't know" doesn't skip the next sentence too. A sentence has no button that leaves the lesson recall, because such a button would look like "I don't know". "I don't know" needs no model call, so the learner gets the result at once, and gets to the end quickly. A sentence without an explanation of the sentence gets a result with only the reference. "I don't know" changes nothing in the repetition schedule. It isn't an answer, so it doesn't count for the streak with practice.
 
-After the last sentence, the bot sends a summary with the number of right translations and the streak with practice, if an answered sentence of this lesson recall counted for a streak. A sentence's result doesn't show it. The interface calls a sentence of a lesson recall an exercise too, so this summary has the same words as the summary of a lesson. Only the sign at the start is different. It shows that the lesson ends here, and it tells the two summaries apart. A sentence with "I don't know" counts as not right. Then the bot clears the exercise state, so the button on the summary starts a new lesson. The button has the same text as the button that starts a new lesson after the summary of a lesson, because it does the same thing.
+After the last sentence, the bot sends a summary with the streak with practice, if an answered sentence of this lesson recall counted for a streak. A sentence's result doesn't show it. Without the streak with practice, the summary has nothing to show. Then the bot sends no summary, and the button of the next lesson goes on the result of the last sentence. The summary doesn't count the right translations, for the same reasons as the summary of a lesson (see [Lessons](#lessons)). Such a count would also punish "I don't know", and it would add up the verdicts of the model, which can be wrong. Then the bot clears the exercise state, so the button after the last sentence starts a new lesson. The button has the same text as the button that starts a new lesson after the summary of a lesson, because it does the same thing.
 
 To leave a lesson recall early, the learner sends `/wiederholen`. Every button that shows an exercise, for example the button of a reminder, also ends the lesson recall, because it changes the FSM state. Other commands, such as `/progress`, leave the lesson recall as it is.
 
@@ -221,7 +223,6 @@ All keys except `lesson_recall_started_at` are exercise state (see [Chat state](
 | `lesson_recall` | the sentences, the exercises and the language, from `LessonRecall.to_dict()` |
 | `lesson_recall_position` | the number of the current sentence |
 | `lesson_recall_answer` | the last translation, for "Check again" |
-| `lesson_recall_correct` | the number of right translations, for the summary |
 | `lesson_recall_waiting_since` | the start of the current model call |
 | `lesson_recall_practiced` | the learner answered a sentence of this lesson recall, and the bot marked the answer in the student record |
 | `lesson_recall_practice_days` | the [streak with practice](repetition-schedule.md#streak-with-practice) after that answer, for the summary. `None` if the streak had broken |
@@ -237,13 +238,13 @@ None of these changes what the learner sees. So if a step raises an error, the b
 
 The first answer of a lesson recall marks the day of the streak in which it comes. If the web app starts a new day of the streak during a lesson recall in the bot, a later answer of this lesson recall doesn't mark the new day. This case is rare, and marking every answer would cost a write each.
 
-One more mark comes with the answer that finishes a lesson, in the `check_out()` of that answer. If the summary gets the "Practice" button, `Tutor.record_lesson_recall_offered()` marks the day. One call of `offers_lesson_recall()` decides both the button and the mark, so they can't disagree.
+One more mark comes with the answer that finishes a lesson, in the `check_out()` of that answer. If the summary gets the button of the lesson recall, `Tutor.record_lesson_recall_offered()` marks the day. One call of `offers_lesson_recall()` decides both the button and the mark, so they can't disagree.
 
 ### Late results
 
 After a model call, the handler reads the FSM data again. It continues only if the same `lesson_recall_id` is there, the state is the one that it set before the call, and after a check the sentence is the same. Otherwise a command, a button or a second message moved the chat on during the call, and the bot drops the result. A button tap during a check gets a busy notice.
 
-### Two taps on Practice
+### Two taps on the start of a lesson recall
 
 A second fast tap on the button of the summary (`LESSON_RECALL`) can come before the first tap has removed the button. Without a check, the bot would generate the lesson recall twice, and both generations would count toward the daily limit. So the bot sets `generating` before its first call to Telegram, and a tap in this state gets a busy notice. A tap in a later state of the lesson recall gets no reply, so the current lesson recall goes on. A tap more than 60 seconds after the start of the generation starts the lesson recall again, because the bot treats the call as lost (see [Failed model calls](#failed-model-calls)).
 
@@ -327,9 +328,9 @@ A learner can miss the offer in `/start` and keep practicing in another language
 
 One day after `/start` is too early, because the learner possibly skipped the first offer on purpose. A week is too late, because new learners usually leave in the first days.
 
-The offer has no button. A button doesn't fit into the summary, because the summary of a lesson with a lesson recall has only the "Practice" button. A message of its own with a button doesn't work either, because the bot tracks only one message with buttons (see [Pending inline buttons](#pending-inline-buttons)) and can't remove that button later. So the offer is a line in the app language with the `/language` command.
+The offer has no button. A button doesn't fit into the summary, because the summary of a lesson with a lesson recall has only the button of the lesson recall. In such a summary, the offer comes before the line about the lesson recall, so that line stays right above its button. A message of its own with a button doesn't work either, because the bot tracks only one message with buttons (see [Pending inline buttons](#pending-inline-buttons)) and can't remove that button later. So the offer is a line in the app language with the `/language` command.
 
-After Telegram accepted the summary with the offer, the bot sets `language_settled`, so the offer comes once. If Telegram doesn't accept the summary, the offer comes again after the next lesson.
+After Telegram accepted the summary with the offer, the bot sets `language_settled`, so the offer comes once. If Telegram doesn't accept the summary, the offer comes again after the next lesson. A lesson without a summary doesn't use up the offer, so it comes with a later summary.
 
 A chat without `boarded_at` gets no delayed offer. It started before the bot stored `boarded_at` for new chats, so its learner has used the bot in its language for a long time. Such a learner most likely reads this language, even with Telegram in another language.
 

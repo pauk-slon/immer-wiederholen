@@ -36,7 +36,6 @@ from wiederholen.bot.l10n import (
     append_streak_line,
     format_count,
     format_practice_streak_line,
-    format_score,
     format_wait,
     get_language,
 )
@@ -259,7 +258,6 @@ def _get_finished_lesson(tutor: Tutor, mark: Mark) -> dict | None:
     streak = tutor.streak() if finished_lesson.extends_streak else None
     return {
         "size": finished_lesson.size,
-        "correct": finished_lesson.correct,
         "streak_days": streak.days if streak is not None else None,
         "practice_days": streak.practice_days if streak is not None else None,
         "exercise_keys": list(finished_lesson.given_exercise_keys),
@@ -283,7 +281,7 @@ def _make_practice_button(locale: Locale) -> InlineKeyboardMarkup:
         inline_keyboard=[
             [
                 InlineKeyboardButton(
-                    text=locale.btn_practice, callback_data=LESSON_RECALL
+                    text=locale.btn_lesson_recall_start, callback_data=LESSON_RECALL
                 )
             ]
         ]
@@ -305,24 +303,20 @@ def offers_lesson_recall(
     )
 
 
-def _format_lesson_summary(
+def _lesson_summary_lines(
     finished_lesson: dict | None,
     language: Language,
     seconds_until_practice: float | None,
     *,
     gets_lesson_recall: bool,
-) -> str | None:
+) -> list[str]:
     if finished_lesson is None:
-        return None
+        return []
     locale = LOCALES[language]
-    summary = locale.lesson_summary.format(
-        score=format_score(
-            finished_lesson["correct"], finished_lesson["size"], language
-        )
-    )
+    lines = []
     if finished_lesson["streak_days"] is not None:
         days = format_count(finished_lesson["streak_days"], "days", language)
-        summary += "\n" + locale.streak_text.format(days=days)
+        lines.append(locale.streak_text.format(days=days))
         # Before its lesson recall the streak with practice isn't final yet
         practice_line = (
             None
@@ -330,11 +324,11 @@ def _format_lesson_summary(
             else format_practice_streak_line(finished_lesson["practice_days"], language)
         )
         if practice_line is not None:
-            summary += "\n" + practice_line
+            lines.append(practice_line)
     if seconds_until_practice is not None:
         wait = format_wait(seconds_until_practice, language)
-        summary += "\n" + locale.lesson_recall_limit_text.format(wait=wait)
-    return summary
+        lines.append(locale.lesson_recall_limit_text.format(wait=wait))
+    return lines
 
 
 async def send_result(
@@ -831,7 +825,7 @@ async def _check_answer(
         tutor = Tutor(course, student_record, lesson=lesson)
         mark = tutor.check_answer(shown_exercise, answer_text)
         finished_lesson = _get_finished_lesson(tutor, mark)
-        # One decision for the "Practice" button and for the streak with
+        # One decision for the button of the lesson recall and for the streak with
         # practice, in the same write as the answer
         gets_lesson_recall = offers_lesson_recall(
             anthropic_client, feature_flags, chat_id, finished_lesson, state_data
@@ -869,22 +863,28 @@ async def _check_answer(
                 is_new=mark.is_new,
             )
             result_html = f"{wrong_line}\n\n{explanation}"
-        summary = _format_lesson_summary(
+        blocks = []
+        if lines := _lesson_summary_lines(
             finished_lesson,
             language,
             seconds_until_practice if limit_reached else None,
             gets_lesson_recall=gets_lesson_recall,
-        )
+        ):
+            blocks.append("\n".join(lines))
         offered = None
-        if summary is not None:
+        if blocks or gets_lesson_recall:
             offered = get_delayed_language_offer(
                 state_data, sender, datetime.now(UTC), course
             )
             if offered is not None:
-                summary += f"\n\n{LOCALES[offered].language_offer}: /language"
+                blocks.append(f"{LOCALES[offered].language_offer}: /language")
+        if gets_lesson_recall:
+            # Right above the button that it explains
+            blocks.append(locale.lesson_recall_offer)
+        summary = "\n\n".join(blocks) or None
         if recall_mode == RecallMode.required:
-            # The summary counts the answers of the lesson, so it comes before
-            # the recall, without buttons. The recall result doesn't repeat it
+            # The summary comes before the recall, without buttons. The recall
+            # result doesn't repeat it
             await deliver(
                 _AnswerReply(mark.is_correct, mark.is_new, result_html, summary, None)
             )

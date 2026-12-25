@@ -21,6 +21,7 @@ class Lesson:
     _WRONG_EXERCISE_KEYS_KEY: Final = "wrong_exercise_keys"
     _FINISHED_KEY: Final = "finished"
     _CORRECT_KEY: Final = "correct"
+    _NEW_KEY: Final = "new"
     # A lesson that nobody used for this long is dropped, not continued: its
     # pairs come back as due reviews anyway. A time since the last activity,
     # not a calendar day, which the bot can't know without a time zone (see
@@ -88,6 +89,12 @@ class Lesson:
         correct = self._data.get(self._CORRECT_KEY)
         return correct if isinstance(correct, int) else 0
 
+    @property
+    def new(self) -> int:
+        # The answers that were the first ones to their pairs
+        new = self._data.get(self._NEW_KEY)
+        return new if isinstance(new, int) else 0
+
     def retain_exercise_keys(self, known_keys: Container[str]) -> None:
         # Drops the keys that the caller can't give, all at once, so the size
         # counts only the exercises that the lesson gives, and "3/5" and the
@@ -102,12 +109,14 @@ class Lesson:
             self.size - (len(exercise_keys) - len(retained)), 0
         )
 
-    def record_answer(self, *, is_correct: bool) -> None:
+    def record_answer(self, *, is_correct: bool, is_new: bool) -> None:
         # An answer is activity too, so an answer to an exercise that waited
         # longer than EXPIRES_AFTER lets the lesson continue
         if not self._is_started() or self._data.get(self._FINISHED_KEY):
             return
         self._touch()
+        if is_new:
+            self._data[self._NEW_KEY] = self.new + 1
         if is_correct:
             self._data[self._CORRECT_KEY] = self.correct + 1
         elif given_exercise_keys := self.given_exercise_keys:
