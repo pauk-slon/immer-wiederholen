@@ -80,9 +80,9 @@ This page defines the terms that the other pages use. Each term has one meaning.
 
 **Bot.** The Telegram bot (`wiederholen.bot`).
 
-**Result sign** (`correct_mark`, `wrong_mark`, `learn_mark`). The sign at the start of the bot's message with the result of an answer. It shows how the bot takes the answer. The answer is right, wrong, or new to the learner. The marks of a mistake are something else. They show the changed words in the answer (see [Marking a mistake](bot.md#marking-a-mistake)).
+**Result sign** (`correct_mark`, `wrong_mark`, `learn_mark`). The sign at the start of the bot's message with the result of an answer. It shows how the bot takes the answer. The bot takes it as right, as wrong, or as material to learn. The marks of a mistake are something else. They show the changed words in the answer (see [Marking a mistake](bot.md#marking-a-mistake)).
 
-**Learn sign** (`learn_mark`). The result sign of an answer that the learner couldn't know yet. The bot shows it after a wrong first answer to a pair and after "I don't know" in a lesson recall. The web app shows it after a wrong first answer to a pair.
+**Learn sign** (`learn_mark`). The result sign that shows the correct answer as material to learn, not as a failure. The bot shows it after a wrong first answer to a pair and after "I don't know" in a lesson recall. The web app shows it after a wrong first answer to a pair.
 
 **Reminder.** A message that the bot sends to a learner who stopped practicing. The reminder worker is the separate process that sends reminders.
 
