@@ -237,6 +237,31 @@ def test_the_answer_to_the_last_exercise_finishes_the_lesson_once(
     assert _lesson_events(again_span) == []
 
 
+def test_a_finished_lesson_counts_only_the_first_answers_to_pairs_as_new(
+    tracer: Tracer,
+    exporter: InMemorySpanExporter,
+) -> None:
+    course = Course([make_exercise(word="warten"), make_exercise(word="hoffen")])
+    student_record: dict = {}
+    lesson: dict = {}
+
+    def answer_a_lesson() -> None:
+        for _ in range(2):
+            tutor = Tutor(course, student_record, lesson=lesson, lesson_size=2)
+            exercise = _next(tutor)
+            tutor.check_answer(exercise, exercise.answer[0])
+
+    answer_a_lesson()
+    with tracer.start_as_current_span("second-lesson"):
+        answer_a_lesson()
+
+    [span] = exporter.get_finished_spans()
+    assert _lesson_events(span)[-1] == (
+        "LessonFinished",
+        {"size": 2, "correct": 2, "new": 0},
+    )
+
+
 def test_the_answer_to_the_last_exercise_of_an_expired_lesson_finishes_it(
     tracer: Tracer,
     exporter: InMemorySpanExporter,
