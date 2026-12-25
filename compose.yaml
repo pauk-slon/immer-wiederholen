@@ -11,10 +11,12 @@ services:
       BOT_FSM_STORAGE_URL: redis://valkey:6379/3
       STUDENT_RECORD_STORAGE_URL: redis://valkey:6379/0
       STUDENT_IDENTITY_STORAGE_URL: redis://valkey:6379/1
-      # Only tests run in this service exercise wiederholen.web too (see
+      # Only tests run in this service exercise wiederholen.web and
+      # wiederholen.whatsapp too (see
       # `docker compose run --rm bot pytest`) — the web service itself runs
       # as its own separate service below.
       WEB_SESSION_STORAGE_URL: redis://valkey:6379/2
+      WHATSAPP_CHAT_STORAGE_URL: redis://valkey:6379/4
       WEB_ALLOWED_ORIGINS: ${WEB_ALLOWED_ORIGINS:-http://localhost:3000}
       WEB_COOKIE_DOMAIN: ${WEB_COOKIE_DOMAIN:-localhost}
     volumes:
@@ -56,6 +58,35 @@ services:
       - .:/app
     depends_on:
       - valkey
+
+  # Started only with `--profile whatsapp`, see docs/whatsapp.md
+  whatsapp:
+    image: ghcr.io/pauk-slon/immer-wiederholen:dev
+    profiles: [whatsapp]
+    restart: unless-stopped
+    command: python -m wiederholen.whatsapp
+    environment:
+      COURSE_PATH: ${COURSE_PATH:-demo}
+      STUDENT_RECORD_STORAGE_URL: redis://valkey:6379/0
+      STUDENT_IDENTITY_STORAGE_URL: redis://valkey:6379/1
+      WHATSAPP_CHAT_STORAGE_URL: redis://valkey:6379/4
+      WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-}
+      WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+      WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
+      WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
+    volumes:
+      - .:/app
+    depends_on:
+      - valkey
+
+  # Its public URL is in the log: docker compose logs whatsapp-tunnel
+  whatsapp-tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: [whatsapp]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://whatsapp:8000
+    depends_on:
+      - whatsapp
 
   valkey:
     image: valkey/valkey:8-alpine

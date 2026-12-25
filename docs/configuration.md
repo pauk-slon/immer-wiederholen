@@ -15,6 +15,7 @@ The registry keeps the images of the 30 newest published versions. After each pu
 | bot | `python -m wiederholen.bot` (the image's default) | the Telegram bot. It uses long polling, so it needs no open port |
 | reminder | `python -m wiederholen.bot.reminder` | sends a reminder when a learner hasn't answered for the time set in `/reminders`, or for 7 days. It checks every 15 minutes |
 | web | `python -m wiederholen.web` | the web widget, the web app and their API on port 8000 (see [Web frontend](web-frontend.md)) |
+| whatsapp | `python -m wiederholen.whatsapp` | the WhatsApp bot, a webhook on port 8000 that Meta must reach at a public HTTPS URL (see [WhatsApp bot](whatsapp.md)) |
 | cue generator | `python -m wiederholen.school.authoring.cues` | a one-off run that generates missing illustrations (see [Illustrations](#illustrations)) |
 
 The image contains no course. Mount a course into the container, for example at `/app/data` (the default `COURSE_PATH`). [Course format](course-format.md) describes the files of a course.
@@ -23,21 +24,26 @@ Only one `bot` process can poll Telegram for each bot token. A second process ge
 
 ## Environment variables
 
-| Variable | bot | reminder | web | Meaning |
-|---|---|---|---|---|
-| `BOT_TOKEN` | ✓ | ✓ | ✓ | the bot's token from [@BotFather](https://t.me/BotFather). The web app uses it only to verify Telegram logins |
-| `STUDENT_RECORD_STORAGE_URL` | ✓ | ✓ | ✓ | each learner's repetition schedule |
-| `STUDENT_IDENTITY_STORAGE_URL` | ✓ | ✓ | ✓ | which Telegram chats and browser logins belong to which learner |
-| `BOT_FSM_STORAGE_URL` | ✓ | ✓ | | Telegram chat state, such as the language, the settings and the exercise that the learner is answering |
-| `WEB_SESSION_STORAGE_URL` | | | ✓ | the exercise shown in each web session |
-| `WEB_ALLOWED_ORIGINS` | | | ✓ | comma-separated origins of the pages that embed the widget. After a Telegram login, the web app redirects only to these origins |
-| `WEB_COOKIE_DOMAIN` | | | ✓ | the domain of the session cookie. It must cover the web app's own host |
+| Variable | bot | reminder | web | whatsapp | Meaning |
+|---|---|---|---|---|---|
+| `BOT_TOKEN` | ✓ | ✓ | ✓ | | the bot's token from [@BotFather](https://t.me/BotFather). The web app uses it only to verify Telegram logins |
+| `STUDENT_RECORD_STORAGE_URL` | ✓ | ✓ | ✓ | ✓ | each learner's repetition schedule |
+| `STUDENT_IDENTITY_STORAGE_URL` | ✓ | ✓ | ✓ | ✓ | which Telegram chats, browser logins and WhatsApp numbers belong to which learner |
+| `BOT_FSM_STORAGE_URL` | ✓ | ✓ | | | Telegram chat state, such as the language, the settings and the exercise that the learner is answering |
+| `WEB_SESSION_STORAGE_URL` | | | ✓ | | the exercise shown in each web session |
+| `WEB_ALLOWED_ORIGINS` | | | ✓ | | comma-separated origins of the pages that embed the widget. After a Telegram login, the web app redirects only to these origins |
+| `WEB_COOKIE_DOMAIN` | | | ✓ | | the domain of the session cookie. It must cover the web app's own host |
+| `WHATSAPP_CHAT_STORAGE_URL` | | | | ✓ | WhatsApp chat state, such as the language, the topics and the exercise that the learner is answering |
+| `WHATSAPP_TOKEN` | | | | ✓ | the token of the system user in the business settings of Meta (see [Setting up Meta](whatsapp.md#setting-up-meta)) |
+| `WHATSAPP_PHONE_NUMBER_ID` | | | | ✓ | the id of the phone number of the bot, not of its WhatsApp Business Account |
+| `WHATSAPP_VERIFY_TOKEN` | | | | ✓ | any string. Meta sends it back when you set the webhook |
+| `WHATSAPP_APP_SECRET` | | | | ✓ | the app secret from the app settings. The webhook checks the signature of each request with it |
 
 A process with a ✓ requires the variable. Every process also reads `COURSE_PATH`, the course directory. It defaults to `data`, and `compose.yaml` sets it to `demo`.
 
 ### Redis
 
-The four `*_STORAGE_URL` variables are Redis URLs, such as `redis://valkey:6379/0`. Valkey works as well as Redis. Each store adds a prefix to its keys, so all stores can share one database. But a separate database for each store is better. Then you can inspect or clear each store separately. `compose.yaml` uses these databases:
+The five `*_STORAGE_URL` variables are Redis URLs, such as `redis://valkey:6379/0`. Valkey works as well as Redis. Each store adds a prefix to its keys, so all stores can share one database. But a separate database for each store is better. Then you can inspect or clear each store separately. `compose.yaml` uses these databases:
 
 | Variable | Database |
 |---|---|
@@ -45,6 +51,7 @@ The four `*_STORAGE_URL` variables are Redis URLs, such as `redis://valkey:6379/
 | `STUDENT_IDENTITY_STORAGE_URL` | 1 |
 | `WEB_SESSION_STORAGE_URL` | 2 |
 | `BOT_FSM_STORAGE_URL` | 3 |
+| `WHATSAPP_CHAT_STORAGE_URL` | 4 |
 
 Each store has its own variable, so you can move any store to another server separately (see [ADR 0009](adr/0009-one-environment-variable-per-store.md)).
 
@@ -116,7 +123,7 @@ The bot caches each lookup for 12 hours, including "no illustration yet", so a n
 
 ### Tracing
 
-The bot, the reminder and the web app can send OpenTelemetry traces. They send one span per Telegram update, web request and reminder check, and one span per Redis call. The cue generator sends no traces.
+The bot, the reminder, the web app and the WhatsApp bot can send OpenTelemetry traces. They send one span per Telegram update, web request, WhatsApp message and reminder check, and one span per Redis call. The cue generator sends no traces.
 
 Tracing is off until you set an OTLP endpoint. Without an endpoint, the exporter would use `localhost:4318` by default. It would keep retrying a collector that isn't there and fill the logs. Any backend that accepts OTLP over HTTP works. You configure tracing with the [standard OpenTelemetry variables](https://opentelemetry.io/docs/languages/sdk-configuration/). This example sends the traces to Honeycomb:
 
@@ -124,7 +131,7 @@ Tracing is off until you set an OTLP endpoint. Without an endpoint, the exporter
 |---|---|
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | `https://api.honeycomb.io` |
 | `OTEL_EXPORTER_OTLP_HEADERS` | `x-honeycomb-team=<api key>` |
-| `OTEL_SERVICE_NAME` | `bot`, `reminder` or `web`. Set a different name for each process. Without it, all processes report as `unknown_service` |
+| `OTEL_SERVICE_NAME` | `bot`, `reminder`, `web` or `whatsapp`. Set a different name for each process. Without it, all processes report as `unknown_service` |
 | `OTEL_RESOURCE_ATTRIBUTES` | `deployment.environment=prod` |
 
 The published image sets `APP_VERSION` to the version of its commit, and the processes send it as the `service.version` resource attribute. Don't set `APP_VERSION` yourself, because the traces would then show a version that isn't the one that runs. A locally built image doesn't set it, so its spans have no `service.version`.
@@ -135,9 +142,9 @@ Only the OTLP/HTTP exporter is installed, so `OTEL_EXPORTER_OTLP_PROTOCOL=grpc` 
 
 ### Deploying a version
 
-Run the bot, the reminder and the web app from the image of the same version, with the same course and the same Redis. Use a version tag, such as `2026.10.3`, not `main`. Then you know which commit runs, and you can deploy the previous version again (see [Processes](#processes)).
+Run the bot, the reminder, the web app and the WhatsApp bot from the image of the same version, with the same course and the same Redis. Use a version tag, such as `2026.10.3`, not `main`. Then you know which commit runs, and you can deploy the previous version again (see [Processes](#processes)).
 
-The processes load the course once at startup. After you change the course, restart all three processes, so they all use the same course.
+The processes load the course once at startup. After you change the course, restart all these processes, so they all use the same course.
 
 ### Checking a course before a restart
 
@@ -165,7 +172,7 @@ A process stops at startup with an error when its configuration is incomplete. I
 
 ### Backups
 
-Back up the Redis data. The student records and the identities hold the progress of all learners, and nothing else can restore them. Back up the chat state too, because it holds the settings of each chat. The web sessions live for one hour, so they don't need a backup.
+Back up the Redis data. The student records and the identities hold the progress of all learners, and nothing else can restore them. Back up the chat state of Telegram and of WhatsApp too, because it holds the settings of each chat. The web sessions live for one hour, so they don't need a backup.
 
 Valkey and Redis write a snapshot of all databases to one file, `dump.rdb`, at intervals. Copy this file to another place regularly. To restore the data, stop the server, put the file in its data directory and start the server again.
 

@@ -12,14 +12,14 @@ from aiogram.types import (
 )
 
 from wiederholen.bot.commands.wiederholen import make_next_button
-from wiederholen.bot.l10n import LANGUAGE_NAMES, LOCALES, get_language, radio_option
+from wiederholen.bot.l10n import LOCALES, get_language, radio_option
 from wiederholen.bot.language_settings import choose_language
 from wiederholen.bot.pending_buttons import (
     clear_stale_buttons,
     edit_buttoned_message,
     remember_buttoned_message,
 )
-from wiederholen.school import Course, Language
+from wiederholen.school import LANGUAGE_NAMES, Course, Language
 
 router = Router()
 

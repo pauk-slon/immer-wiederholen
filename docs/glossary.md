@@ -76,7 +76,7 @@ This page defines the terms that the other pages use. Each term has one meaning.
 
 ## The frontends
 
-**Frontend.** A program that shows the exercises to learners. The project has two frontends, the bot and the web app.
+**Frontend.** A program that shows the exercises to learners. The project has three frontends, the bot, the web app and the WhatsApp bot.
 
 **Bot.** The Telegram bot (`wiederholen.bot`).
 
@@ -85,6 +85,8 @@ This page defines the terms that the other pages use. Each term has one meaning.
 **Learn sign** (`learn_mark`). The result sign that shows the correct answer as something to learn, not as a failure. The bot shows it after a wrong first answer to a pair and after "I don't know" in a lesson recall. The web app shows it after a wrong first answer to a pair.
 
 **Reminder.** A message that the bot sends to a learner who stopped practicing. The reminder worker is the separate process that sends reminders.
+
+**WhatsApp bot.** The WhatsApp frontend (`wiederholen.whatsapp`). "The bot" alone always means the Telegram bot.
 
 **Web app.** The web process (`wiederholen.web`). It serves the API, the widget and the standalone app.
 

@@ -1,6 +1,6 @@
 # immer-wiederholen
 
-Telegram bot for practicing German with multiple choice questions (aiogram, Python). Exercises and topic relations are loaded at startup from the directory set by `COURSE_PATH` env var (default: `data`) — `{COURSE_PATH}/exercises.yaml`, `{COURSE_PATH}/topics.yaml` (areas, topic groups and topic settings) and `{COURSE_PATH}/course.yaml` (the languages of the course), all required. Bot commands: `/start`, `/wiederholen` (show a exercise with answer options), `/progress` (an estimate of the learner's level in each topic group, today's answers, the streak and the streak with practice), `/language` (a menu of the course's languages, see `docs/bot.md`), `/lesson` (3, 5 or 7 exercises per lesson, see `docs/bot.md`), `/reminders` (how long after the last answer to send a reminder, or turn reminders off — see `docs/bot.md`), `/topics` (choose which topic groups exercises come from, see `docs/bot.md`), `/reset` (after an inline confirm/cancel prompt, wipe the repetition schedule and today's answer stats and end the current lesson).
+Telegram bot for practicing German with multiple choice questions (aiogram, Python), with a web app and a WhatsApp bot as two more frontends. Exercises and topic relations are loaded at startup from the directory set by `COURSE_PATH` env var (default: `data`) — `{COURSE_PATH}/exercises.yaml`, `{COURSE_PATH}/topics.yaml` (areas, topic groups and topic settings) and `{COURSE_PATH}/course.yaml` (the languages of the course), all required. Bot commands: `/start`, `/wiederholen` (show a exercise with answer options), `/progress` (an estimate of the learner's level in each topic group, today's answers, the streak and the streak with practice), `/language` (a menu of the course's languages, see `docs/bot.md`), `/lesson` (3, 5 or 7 exercises per lesson, see `docs/bot.md`), `/reminders` (how long after the last answer to send a reminder, or turn reminders off — see `docs/bot.md`), `/topics` (choose which topic groups exercises come from, see `docs/bot.md`), `/reset` (after an inline confirm/cancel prompt, wipe the repetition schedule and today's answer stats and end the current lesson).
 
 The course format (`exercises.yaml`, `topics.yaml`, `course.yaml`, `bot.yaml`, `lesson_recall.md`, every exercise field, area setting, topic group setting and topic setting) is documented for course authors in `docs/course-format.md` — read it before changing `wiederholen.school.curriculum`'s fields or loading, and update it (plus `demo/`, which `tests/school/test_demo_course.py` checks still uses every field and setting) along with any format change. `demo/` is the default local course (`compose.yaml` sets `COURSE_PATH: ${COURSE_PATH:-demo}`); the real content lives in a separate private repo, bind-mounted to the gitignored `data/` with `COURSE_PATH: data` in `compose.override.yaml`. The code's own default stays `data`, which is what production relies on.
 
@@ -14,7 +14,7 @@ Why significant decisions were made is in `docs/adr/` (index: `docs/adr/README.m
 
 ## Key modules
 
-The package map, the dependency rules between `wiederholen.school`, `wiederholen.bot`, `wiederholen.web` and `wiederholen.tracing`, the processes, and where each piece of state lives are in `docs/architecture.md` — read it before adding a module or making one package import another. The rules that matter most: `school` never imports a frontend or reads env vars (the cue generator's `__main__` excepted); `tutoring` does no I/O; `bot` and `web` never import each other. Every `wiederholen.bot` handler resolves the `StudentID` it addresses `StudentRecordBook` with via `StudentIdentityStore` (see `docs/storage.md`), never from the chat directly.
+The package map, the dependency rules between `wiederholen.school`, `wiederholen.bot`, `wiederholen.web`, `wiederholen.whatsapp` and `wiederholen.tracing`, the processes, and where each piece of state lives are in `docs/architecture.md` — read it before adding a module or making one package import another. The rules that matter most: `school` never imports a frontend or reads env vars (the cue generator's `__main__` excepted); `tutoring` does no I/O; the frontends (`bot`, `web`, `whatsapp`) never import each other, and code two of them need goes into `school` (e.g. `school.topic_selection`). Every `wiederholen.bot` handler resolves the `StudentID` it addresses `StudentRecordBook` with via `StudentIdentityStore` (see `docs/storage.md`), never from the chat directly.
 
 ## Repetition schedule
 
@@ -46,8 +46,8 @@ What's traced (span names and attributes per process, `Tutor`'s span events), ho
 - `TracingMiddleware` is registered on `dispatcher.update` *before* `dispatcher.fsm` (the dispatcher is built with `disable_fsm=True` for this); swapping them makes the FSM's Redis read an orphan root span.
 - Never record free text a learner typed — only commands and the bot's own callback-data constants.
 - `Tutor` reports events by calling `wiederholen.school.tutoring.events.emit()` with a frozen dataclass at the point they happen; they're not returned to callers. `tutoring` may use the OpenTelemetry *API* only, never the SDK.
-- New spans come from `wiederholen.tracing.default_tracer`, named `area.action`, with namespaced attributes (`telegram.*`, `reminder.*`, `client.error.*`); outgoing HTTP calls (Telegram, R2, Workers AI) aren't instrumented. Calls to Anthropic are traced by the SDK itself, and `load_anthropic_client()` keeps their content out of spans in code (see `docs/tracing.md`).
-- `configure_tracing()`/`instrument_redis()` are called only from the three `main()`s, never at import time. Tests must not use the global provider: use the `tracer`/`exporter` fixtures from `tests/plugins/tracing.py`.
+- New spans come from `wiederholen.tracing.default_tracer`, named `area.action`, with namespaced attributes (`telegram.*`, `reminder.*`, `client.error.*`, `whatsapp.*`); outgoing HTTP calls (Telegram, R2, Workers AI) aren't instrumented. Calls to Anthropic are traced by the SDK itself, and `load_anthropic_client()` keeps their content out of spans in code (see `docs/tracing.md`).
+- `configure_tracing()`/`instrument_redis()` are called only from the processes' `main()`s, never at import time. Tests must not use the global provider: use the `tracer`/`exporter` fixtures from `tests/plugins/tracing.py`.
 
 ## Telegram bot
 
@@ -99,5 +99,15 @@ How the web app's "Log in with Telegram" works — the signature check, the shar
 - The cookie never holds a `StudentID`: a logged-in browser holds a `"browser"` login token resolved through `StudentIdentityStore.resolve_student_id()`; a miss falls back to a fresh anonymous id, never to creating a learner.
 - Every login mints a new token and `link_identity()`s it; never reuse the token the request already carries.
 - `return_to` isn't signed by Telegram: pop it before `validate_telegram_login()`, and only follow it through `_safe_redirect_target()`.
+
+## WhatsApp bot
+
+`wiederholen.whatsapp` (Litestar webhook for the WhatsApp Cloud API) — message handling, chat state, language, topics, the limits of WhatsApp and the setup in Meta — is documented in `docs/whatsapp.md`. Read it before touching `wiederholen/whatsapp/`. The rules that matter most:
+
+- The webhook checks `X-Hub-Signature-256` and replies 200 at once; `MessageDispatcher` handles each message in a background task, the messages of one chat one after another.
+- A message id is claimed in Redis before it's handled (Meta redelivers, and `check_answer()` isn't idempotent); the chat state is saved *before* the replies are sent.
+- "Next" and any tap or message that isn't an answer show the shown exercise again (unless its topic was deselected), as in the Telegram bot; typed text is always an answer. Option ids carry a prefix of `content_key`, so an old button never answers a newer exercise.
+- No reminders: outside the 24-hour window WhatsApp allows only paid templates. Spans never record the phone number or typed text, only `whatsapp.action`.
+- A new chat's language comes from the calling code of its number (`new_chat_language.py`), only if the course has it. A new language of the bot needs `TEXTS` in `whatsapp/texts.py` (see `docs/common-changes.md`).
 
 All commands run inside the Docker container — `docker compose run --rm bot <command>` (`pytest`, `ruff format .`, `ruff check . --fix`, `ty check .`, `uv add <package>`). Testing and pull request conventions are in `CONTRIBUTING.md`.

@@ -11,7 +11,6 @@ from wiederholen.bot.pending_buttons import (
     clear_stale_buttons,
     remember_buttoned_message,
 )
-from wiederholen.bot.topic_selection import get_selected_groups
 from wiederholen.school import (
     Course,
     GroupLevel,
@@ -19,6 +18,7 @@ from wiederholen.school import (
     StudentIdentityStore,
     StudentRecordBook,
     Tutor,
+    get_selected_groups,
 )
 
 router = Router()

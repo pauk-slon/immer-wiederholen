@@ -15,6 +15,7 @@ pytest_plugins = [
     "tests.plugins.student_identity_store",
     "tests.plugins.curriculum",
     "tests.plugins.web",
+    "tests.plugins.whatsapp",
 ]
 
 

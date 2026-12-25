@@ -30,8 +30,7 @@ from wiederholen.bot.pending_buttons import (
     edit_buttoned_message,
     remember_buttoned_message,
 )
-from wiederholen.bot.topic_selection import included_groups, to_stored_selection
-from wiederholen.school import Course, Language
+from wiederholen.school import Course, Language, included_groups, to_stored_selection
 
 router = Router()
 
