@@ -346,9 +346,7 @@ async def test_a_chosen_language_applies_to_texts_and_explanations(
         await wa.tap(NEXT)
         await wa.text("auf")
 
-    assert body_of(sent_messages[1]) == TEXTS["en"].language_set.format(
-        language="English"
-    )
+    assert body_of(sent_messages[1]) == TEXTS["en"].language_set
     assert body_of(sent_messages[2]).endswith(TEXTS["en"].type_answer)
     assert body_of(sent_messages[3]).startswith(TEXTS["en"].correct)
     assert "warten + Acc" in body_of(sent_messages[3])

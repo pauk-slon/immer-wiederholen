@@ -231,7 +231,7 @@ class Frontend:
         chat["language"] = value
         texts = self._texts(chat)
         return ButtonsMessage(
-            texts.language_set.format(language=LANGUAGE_NAMES[self._language(chat)]),
+            texts.language_set,
             ((NEXT, texts.btn_next),),
         )
 
