@@ -16,10 +16,10 @@ def test_main_runs_uvicorn_with_the_created_app(
     monkeypatch.setenv("WEB_COOKIE_DOMAIN", "example.com")
     exercise_data = make_exercise_data(word="warten")
     with (
-        tmp_yaml_file([exercise_data], filename="exercises.yaml") as path,
+        tmp_yaml_file([exercise_data], filename="exercises/government.yaml") as path,
         patch("wiederholen.web.__main__.uvicorn.run") as mock_run,
     ):
-        monkeypatch.setenv("COURSE_PATH", str(Path(path).parent))
+        monkeypatch.setenv("COURSE_PATH", str(Path(path).parents[1]))
         main()
 
     mock_run.assert_called_once()

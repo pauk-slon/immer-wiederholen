@@ -874,8 +874,8 @@ async def test_create_app_builds_a_working_app(
     monkeypatch.setenv("WEB_ALLOWED_ORIGINS", "https://example.com")
     monkeypatch.setenv("WEB_COOKIE_DOMAIN", "example.com")
     monkeypatch.setenv("BOT_TOKEN", telegram_bot_token)
-    with tmp_yaml_file([exercise_data], filename="exercises.yaml") as path:
-        monkeypatch.setenv("COURSE_PATH", str(path.parent))
+    with tmp_yaml_file([exercise_data], filename="exercises/government.yaml") as path:
+        monkeypatch.setenv("COURSE_PATH", str(path.parents[1]))
         app = create_app()
 
     assert isinstance(app, Litestar)
@@ -899,8 +899,8 @@ async def test_widget_js_is_served_as_a_static_file(
     monkeypatch.setenv("WEB_ALLOWED_ORIGINS", "https://example.com")
     monkeypatch.setenv("WEB_COOKIE_DOMAIN", "example.com")
     monkeypatch.setenv("BOT_TOKEN", telegram_bot_token)
-    with tmp_yaml_file([], filename="exercises.yaml") as path:
-        monkeypatch.setenv("COURSE_PATH", str(path.parent))
+    with tmp_yaml_file([], filename="exercises/government.yaml") as path:
+        monkeypatch.setenv("COURSE_PATH", str(path.parents[1]))
         app = create_app()
 
     async with AsyncTestClient(app=app, base_url="https://testserver.local") as client:
@@ -920,8 +920,8 @@ async def test_standalone_app_is_served_at_the_root_path(
     monkeypatch.setenv("WEB_ALLOWED_ORIGINS", "https://example.com")
     monkeypatch.setenv("WEB_COOKIE_DOMAIN", "example.com")
     monkeypatch.setenv("BOT_TOKEN", telegram_bot_token)
-    with tmp_yaml_file([], filename="exercises.yaml") as path:
-        monkeypatch.setenv("COURSE_PATH", str(path.parent))
+    with tmp_yaml_file([], filename="exercises/government.yaml") as path:
+        monkeypatch.setenv("COURSE_PATH", str(path.parents[1]))
         app = create_app()
 
     async with AsyncTestClient(app=app, base_url="https://testserver.local") as client:

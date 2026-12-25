@@ -1,0 +1,45 @@
+# Format reference: docs/course-format.md
+
+# Multiple choice: the answer is shown together with the distractors.
+- word: warten
+  topic: verb_preposition
+  level: [A2]
+  question: Wir warten schon zehn Minuten ___ den Zug.
+  answer: auf
+  distractors: [für, an, um]
+  explanation:
+    ru: warten auf + Akkusativ — ждать кого-то/что-то
+    en: warten auf + Accusative — to wait for someone/something
+  recalls:
+    - question: Wir warten ___ (der Zug).
+      answer: [Wir warten auf den Zug.]
+
+# word is auf here, not warten: verb_preposition chains to this topic by its
+# answer (chains_by_answer in topics.yaml).
+- word: auf
+  topic: preposition_meaning
+  level: [A1]
+  question: Die Katze schläft ___ dem Sofa.
+  answer: auf
+  distractors: []
+  description:
+    ru: Кошка спит на диване.
+    en: The cat is sleeping on the sofa.
+  explanation:
+    ru: auf + Dativ — на (где? на поверхности)
+    en: auf + Dative — on (where? on a surface)
+
+- word: seit
+  topic: preposition_meaning
+  level: [A2]
+  question: Ich lerne ___ zwei Jahren Deutsch.
+  answer: seit
+  distractors: []
+  description:
+    ru: Я учу немецкий два года.
+    en: I've been learning German for two years.
+  # A duration has no picture that shows it
+  cue: false
+  explanation:
+    ru: seit + Dativ — уже (сколько-то времени), с (какого-то времени)
+    en: seit + Dative — for (a time that still goes on), since

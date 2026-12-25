@@ -33,7 +33,7 @@ Each text for the learner, such as `explanation`, then needs a key for each lang
 
 ## 3. Write an exercise
 
-Add an exercise to `data/exercises.yaml`. This example asks for the Partizip II of `lesen` and gives four options:
+Add an exercise to `data/exercises/verbs.yaml`, the file of the topic group `verbs`. This example asks for the Partizip II of `lesen` and gives four options:
 
 ```yaml
 - word: lesen
@@ -46,7 +46,7 @@ Add an exercise to `data/exercises.yaml`. This example asks for the Partizip II 
     en: "lesen — to read; Partizip II: gelesen (haben)"
 ```
 
-The pair `lesen` in `partizip_ii` gets its own schedule. `partizip_ii` is already in a topic group of `data/topics.yaml`, so you don't have to add the topic there.
+The pair `lesen` in `partizip_ii` gets its own schedule. `partizip_ii` is already in the topic group `verbs` of `data/topics.yaml`, so you don't have to add the topic there.
 
 ## 4. Check the course
 
@@ -70,7 +70,7 @@ In your bot, send `/reset`. It deletes your schedule, so the bot shows the cours
 
 ## Next steps
 
-- Put the topics into groups and link them in `topics.yaml` (see [topics.yaml](course-format.md#topicsyaml)).
+- Put the topics into groups and link them in `topics.yaml` (see [topics.yaml](course-format.md#topicsyaml)). The exercises of a new topic group go into a new file in `exercises/` (see [exercises/](course-format.md#exercises)).
 - Add recalls, so the learner types a whole sentence after an answer (see [Recalls](course-format.md#recalls)).
 - Give every exercise a `level`. `/progress` estimates the learner's score only from exercises with a level.
 - Write a `bot.yaml` with the name of your bot and a greeting (see [bot.yaml](course-format.md#botyaml)).

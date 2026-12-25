@@ -92,7 +92,7 @@ Two other ways weren't chosen. Own spans with `gen_ai.*` attributes would repeat
 A word or a topic of a `LessonRecallMistake` that the course doesn't have can come from the learner's translation, so the event leaves it out. Here the course is restricted to the topic groups that the learner selected in `/topics`. An event with `in_course` false has one of these sets of attributes:
 
 - `word` and `topic`. The course has the word and the topic, but not as a pair.
-- Only `word`. The course has no such topic, or the learner deselected its group. Otherwise the guide probably names the topic differently from `exercises.yaml`.
+- Only `word`. The course has no such topic, or the learner deselected its group. Otherwise the guide probably names the topic differently from the `topic` field of the exercises.
 - Only `topic`. The model wrote the word in a form other than that of the exercises, for example a Partizip instead of the infinitive. Or the course doesn't have the word, for example a verb that the learner used on their own. The traces can't tell these two causes apart, so check them by hand before you change the guide.
 - Neither. The course has neither the word nor the topic.
 

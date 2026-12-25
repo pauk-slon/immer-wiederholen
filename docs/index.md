@@ -8,7 +8,7 @@ The [README](https://github.com/pauk-slon/immer-wiederholen#readme) describes th
 
 ## Course authors
 
-[Your first course](first-course.md) shows how to make a course from the demo course and try it. [Course format](course-format.md) describes every field and setting in the files of a course (`exercises.yaml`, `course.yaml`, `topics.yaml`, `bot.yaml` and `lesson_recall.md`).
+[Your first course](first-course.md) shows how to make a course from the demo course and try it. [Course format](course-format.md) describes every field and setting in the files of a course (`exercises/`, `course.yaml`, `topics.yaml`, `bot.yaml` and `lesson_recall.md`).
 
 ## Operators
 

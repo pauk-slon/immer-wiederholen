@@ -77,8 +77,8 @@ def _env(
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.delenv("BOT_FEATURE_FLAGS", raising=False)
     monkeypatch.delenv("R2_ACCOUNT_ID", raising=False)
-    with tmp_yaml_file([exercise_data], filename="exercises.yaml") as path:
-        monkeypatch.setenv("COURSE_PATH", str(path.parent))
+    with tmp_yaml_file([exercise_data], filename="exercises/government.yaml") as path:
+        monkeypatch.setenv("COURSE_PATH", str(path.parents[1]))
         yield None
 
 

@@ -470,15 +470,6 @@ class Course:
         for area_id in self.areas:
             if not any(group.area == area_id for group in self.topic_groups.values()):
                 raise ValueError(f"area {area_id!r} has no topic group")
-        # The empty selection has only topic groups, and a learner can't
-        # choose such a topic, so nobody would get it
-        grouped = frozenset().union(
-            *(group.topics for group in self.topic_groups.values())
-        )
-        if ungrouped := sorted(
-            {exercise.topic for exercise in self.exercises} - grouped
-        ):
-            raise ValueError(f"topics {ungrouped} must be in a topic group")
         if all(area.opt_in for area in self.areas.values()):
             raise ValueError("at least one area must not be opt_in")
 
@@ -503,10 +494,45 @@ class Course:
         )
 
     @staticmethod
-    def _load_exercises(path: Path) -> list[Exercise]:
-        with open(path) as f:
-            items = yaml.safe_load(f)
-        return [Exercise.from_dict(item) for item in items]
+    def _load_exercises(
+        path: Path, topic_groups: Mapping[str, TopicGroup]
+    ) -> list[Exercise]:
+        if not path.is_dir():
+            raise ValueError(
+                f"{path.name}/ must be a directory with a file for each topic "
+                "group (see docs/course-format.md)"
+            )
+        # Otherwise the exercises of a misnamed file never reach a learner
+        group_files = {f"{group_id}.yaml" for group_id in topic_groups}
+        if unknown := sorted(
+            entry.name
+            for entry in path.iterdir()
+            if not entry.name.startswith(".") and entry.name not in group_files
+        ):
+            raise ValueError(
+                f"{path.name}/ has {unknown}, but each file must be named after "
+                "a topic group of topics.yaml, such as verb_forms.yaml"
+            )
+        exercises: list[Exercise] = []
+        for group_id, group in topic_groups.items():
+            group_file = path / f"{group_id}.yaml"
+            if not group_file.exists():
+                continue
+            name = f"{path.name}/{group_file.name}"
+            with open(group_file) as f:
+                items = yaml.safe_load(f) or []
+            if not isinstance(items, list):
+                raise TypeError(f"{name} must be a list of exercises")
+            for item in items:
+                exercise = Exercise.from_dict(item)
+                if exercise.topic not in group.topics:
+                    raise ValueError(
+                        f"exercise {exercise.question!r} in {name} has topic "
+                        f"{exercise.topic!r}, which isn't in topic group "
+                        f"{group_id!r}"
+                    )
+                exercises.append(exercise)
+        return exercises
 
     @staticmethod
     def _load_areas_and_groups(
@@ -675,8 +701,10 @@ class Course:
 
     @classmethod
     def load(cls, path: Path) -> Self:
-        exercises = cls._load_exercises(path / "exercises.yaml")
         topics_config = cls._load_topics(path / "topics.yaml")
+        exercises = cls._load_exercises(
+            path / "exercises", topics_config["topic_groups"]
+        )
         for exercise in exercises:
             # The generator never looks at such an exercise, so the author
             # would wait for an illustration that never comes

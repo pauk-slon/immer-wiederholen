@@ -565,8 +565,8 @@ async def test_main_calls_run_with_constructed_dependencies(
     monkeypatch.setenv("BOT_FSM_STORAGE_URL", "redis://localhost:6379/0")
     monkeypatch.setenv("STUDENT_RECORD_STORAGE_URL", "redis://localhost:6379/0")
     monkeypatch.setenv("STUDENT_IDENTITY_STORAGE_URL", "redis://localhost:6379/0")
-    with tmp_yaml_file([exercise_data], filename="exercises.yaml") as path:
-        monkeypatch.setenv("COURSE_PATH", str(path.parent))
+    with tmp_yaml_file([exercise_data], filename="exercises/government.yaml") as path:
+        monkeypatch.setenv("COURSE_PATH", str(path.parents[1]))
         mock_run = AsyncMock()
         with patch("wiederholen.bot.reminder.run", mock_run):
             await main()
