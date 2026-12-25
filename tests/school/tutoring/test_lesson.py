@@ -331,6 +331,41 @@ def test_a_lesson_size_below_one_is_rejected() -> None:
         Tutor(Course([make_exercise()]), {}, lesson_size=0)
 
 
+def test_a_first_lesson_size_below_one_is_rejected() -> None:
+    with pytest.raises(ValueError, match="first_lesson_size"):
+        Tutor(Course([make_exercise()]), {}, lesson_size=5, first_lesson_size=0)
+
+
+def _three_words() -> Course:
+    return Course([make_exercise(word=word) for word in ("warten", "hoffen", "denken")])
+
+
+def test_a_lesson_before_the_first_finished_lesson_has_the_first_lesson_size() -> None:
+    lesson: dict = {}
+
+    _next(Tutor(_three_words(), {}, lesson=lesson, lesson_size=3, first_lesson_size=2))
+
+    assert lesson["size"] == 2
+
+
+def test_a_lesson_after_a_finished_lesson_has_the_lesson_size() -> None:
+    finished_at = datetime.now(UTC) - timedelta(days=1)
+    student_record = {"last_lesson_finished_at": finished_at.isoformat()}
+    lesson: dict = {}
+
+    _next(
+        Tutor(
+            _three_words(),
+            student_record,
+            lesson=lesson,
+            lesson_size=3,
+            first_lesson_size=2,
+        )
+    )
+
+    assert lesson["size"] == 3
+
+
 def test_a_finished_lesson_reports_its_correct_answers_and_the_streak_day() -> None:
     course = Course(
         [

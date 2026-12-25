@@ -48,7 +48,7 @@ from wiederholen.bot.lesson_recall_limit import (
     has_lesson_recall_left,
     seconds_until_lesson_recall,
 )
-from wiederholen.bot.lesson_settings import get_lesson_size
+from wiederholen.bot.lesson_settings import get_first_lesson_size, get_lesson_size
 from wiederholen.bot.onboarding import BOARDED_AT
 from wiederholen.bot.pending_buttons import (
     clear_stale_buttons,
@@ -743,6 +743,7 @@ async def command_wiederholen(
             student_record,
             lesson=lesson,
             lesson_size=get_lesson_size(data),
+            first_lesson_size=get_first_lesson_size(data),
         )
         exercise = tutor.next_exercise()
         if exercise is None:
@@ -1272,6 +1273,7 @@ async def handle_next_exercise(
             student_record,
             lesson=lesson,
             lesson_size=get_lesson_size(state_data),
+            first_lesson_size=get_first_lesson_size(state_data),
         )
         await _respond_with_next_exercise(
             callback,
@@ -1315,6 +1317,7 @@ async def handle_study_more(
             student_record,
             lesson=lesson,
             lesson_size=get_lesson_size(state_data),
+            first_lesson_size=get_first_lesson_size(state_data),
         )
         tutor.grant_new_word_budget()
         await _respond_with_next_exercise(
