@@ -16,7 +16,7 @@ from wiederholen.bot.commands.wiederholen import (
     UserState,
 )
 from wiederholen.bot.l10n import RU
-from wiederholen.bot.lesson_settings import DEFAULT_LESSON_SIZE
+from wiederholen.bot.lesson_settings import DEFAULT_LESSON_SIZE, FIRST_LESSON_SIZE
 from wiederholen.school import Course, Exercise, StudentID
 
 
@@ -47,23 +47,63 @@ async def _shown_exercise(state: FSMContext) -> Exercise:
     return Exercise.from_dict((await state.get_data())["shown_exercise"])
 
 
-async def test_a_lesson_has_the_default_size_with_a_counter(
-    state: FSMContext,
+async def _lesson_counters(
     feed_message: FeedMessage,
     feed_callback_query: FeedCallbackQuery,
-) -> None:
-    course = _course_longer_than_a_lesson()
-    questions = []
-    for position in range(1, DEFAULT_LESSON_SIZE + 1):
+    state: FSMContext,
+    course: Course,
+    size: int,
+) -> list[str]:
+    counters = []
+    for position in range(1, size + 1):
         if position == 1:
             requests = await feed_message("/wiederholen", course=course)
         else:
             requests = await feed_callback_query(NEXT_EXERCISE, course=course)
-        questions.append(_last_text(requests))
+        counters.append(_last_text(requests).split(" ")[0])
         exercise = await _shown_exercise(state)
         await feed_message(exercise.answer[0], course=course)
+    return counters
 
-    assert [question.split(" ")[0] for question in questions] == [
+
+async def test_the_first_lesson_has_the_first_lesson_size(
+    state: FSMContext,
+    feed_message: FeedMessage,
+    feed_callback_query: FeedCallbackQuery,
+) -> None:
+    counters = await _lesson_counters(
+        feed_message,
+        feed_callback_query,
+        state,
+        _course_longer_than_a_lesson(),
+        FIRST_LESSON_SIZE,
+    )
+
+    assert counters == [
+        f"{position}/{FIRST_LESSON_SIZE}"
+        for position in range(1, FIRST_LESSON_SIZE + 1)
+    ]
+
+
+async def test_a_lesson_after_a_finished_lesson_has_the_default_size(
+    state: FSMContext,
+    feed_message: FeedMessage,
+    feed_callback_query: FeedCallbackQuery,
+    seed_student_record: SeedStudentRecord,
+    student_id: StudentID,
+) -> None:
+    day_ago = (datetime.now(UTC) - timedelta(days=1)).isoformat()
+    await seed_student_record(student_id, {"last_lesson_finished_at": day_ago})
+
+    counters = await _lesson_counters(
+        feed_message,
+        feed_callback_query,
+        state,
+        _course_longer_than_a_lesson(),
+        DEFAULT_LESSON_SIZE,
+    )
+
+    assert counters == [
         f"{position}/{DEFAULT_LESSON_SIZE}"
         for position in range(1, DEFAULT_LESSON_SIZE + 1)
     ]
@@ -216,7 +256,7 @@ async def test_a_next_button_shows_the_exercise_that_waits_for_an_answer(
     again = await feed_callback_query(button, course=course)
 
     assert again[-2].text == first[-1].text
-    assert first[-1].text.startswith(f"1/{DEFAULT_LESSON_SIZE}")
+    assert first[-1].text.startswith(f"1/{FIRST_LESSON_SIZE}")
     assert await state.get_data() == data | {"last_buttoned_message_id": None}
 
 

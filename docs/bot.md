@@ -129,12 +129,15 @@ A lesson is shorter when fewer exercises are available, for example at the end o
 
 ### The /lesson setting
 
-`/lesson` offers lessons of 3, 5 or 7 exercises. The default is 3. The bot stores the choice in the FSM key `lesson_size`. If the stored value is no longer offered, [`lesson_settings.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/lesson_settings.py) uses the default. The bot gives the size to `Tutor` as the parameter `lesson_size`. `Tutor` uses the parameter only when it starts a lesson, because the lesson stores its own size. So a new size applies from the next lesson, and the counter of the current lesson stays correct.
+`/lesson` offers lessons of 3, 5 or 7 exercises. The default is 5. The bot stores the choice in the FSM key `lesson_size`. If the stored value is no longer offered, [`lesson_settings.py`](https://github.com/pauk-slon/immer-wiederholen/blob/main/wiederholen/bot/lesson_settings.py) uses the default. The bot gives the size to `Tutor` as the parameter `lesson_size`. `Tutor` uses the parameter only when it starts a lesson, because the lesson stores its own size. So a new size applies from the next lesson, and the counter of the current lesson stays correct.
+
+A chat without a stored choice gets lessons of the smallest option, 3, until the learner finishes the first lesson. The first lesson shows a new learner how the bot works. A short lesson is easy to finish, and a finished lesson starts the streak. The bot gives this size to `Tutor` as the parameter `first_lesson_size`. `Tutor` uses it while the student record has no `last_lesson_finished_at`. A lesson that expires before the learner finishes it doesn't set this time, so the next lesson is short too. A learner who chose a size in `/lesson` gets this size in the first lesson too. `/reset` keeps `last_lesson_finished_at`, so after a reset the learner gets the size of the chat.
 
 The options have these reasons:
 
-- **3 is the default.** A short lesson gives a little new material, and the [lesson recall](#lesson-recall) practices it in translation right after 3 answers. A day of the [streak](repetition-schedule.md#streak) needs a finished lesson, so a short lesson also keeps this bar low for a learner who has only a few minutes. The [daily limit](#the-daily-limit) of lesson recalls ends after 9 exercises, and the lessons after it work without a lesson recall.
-- **5 and 7 are for a learner who wants more practice in one lesson.** The learner chooses one and accepts the higher bar for a streak day.
+- **5 is the default.** It gives more practice in one lesson than 3. The [lesson recall](#lesson-recall) after it still practices a good part of the lesson in translation.
+- **3 is for a learner who has only a few minutes.** A day of the [streak](repetition-schedule.md#streak) needs a finished lesson, so a short lesson keeps this bar low.
+- **7 is for a learner who wants more practice in one lesson.** The learner chooses it and accepts the higher bar for a streak day.
 - **There is no larger option, such as 10.** A guide usually asks for one to three sentences in a lesson recall. After a lesson of 10, the lesson recall practices a small part of the lesson.
 
 ## Lesson recall

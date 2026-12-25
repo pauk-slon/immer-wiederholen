@@ -109,7 +109,7 @@ The level affects only the sample of fresh words. Reviews, queued words, `select
 
 ### Lessons
 
-`Tutor` gives exercises in lessons. A lesson is a short group of exercises that `Tutor` chooses together from the schedule. The learner answers them one after another. A new lesson starts only when the current lesson has no exercises left. The default size is `LESSON_SIZE`, which is 1. A frontend can give another size as `lesson_size`. The web app uses the default, and the bot gives lessons of 3, 5 or 7 exercises, as the learner chooses (see [Telegram bot](bot.md#lessons) and [#325](https://github.com/pauk-slon/immer-wiederholen/issues/325)).
+`Tutor` gives exercises in lessons. A lesson is a short group of exercises that `Tutor` chooses together from the schedule. The learner answers them one after another. A new lesson starts only when the current lesson has no exercises left. The default size is `LESSON_SIZE`, which is 1. A frontend can give another size as `lesson_size`. The web app uses the default, and the bot gives lessons of 3, 5 or 7 exercises, as the learner chooses (see [Telegram bot](bot.md#lessons) and [#325](https://github.com/pauk-slon/immer-wiederholen/issues/325)). A frontend can also give `first_lesson_size`. `Tutor` then uses it instead of `lesson_size` while the student record has no finished lesson (`last_lesson_finished_at`). The bot uses it to make the first lesson short (see [The /lesson setting](bot.md#the-lesson-setting)).
 
 `next_exercise()` takes the next exercise from the lesson. If the lesson has no exercises left, or if it expired, `next_exercise()` starts a new lesson first:
 

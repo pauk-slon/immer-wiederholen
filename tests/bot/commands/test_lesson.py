@@ -9,7 +9,7 @@ from tests.plugins.curriculum import make_exercise
 from wiederholen.bot.commands.lesson import SET_LESSON_SIZE_PREFIX
 from wiederholen.bot.commands.wiederholen import NEXT_EXERCISE, UserState
 from wiederholen.bot.l10n import EN, RU, format_count
-from wiederholen.bot.lesson_settings import DEFAULT_LESSON_SIZE
+from wiederholen.bot.lesson_settings import DEFAULT_LESSON_SIZE, FIRST_LESSON_SIZE
 from wiederholen.school import Course, Exercise
 
 _WORDS = ("warten", "hoffen", "denken", "achten", "zählen", "glauben", "bitten")
@@ -121,7 +121,7 @@ async def test_a_new_size_applies_from_the_next_lesson(
     await feed_message("/wiederholen", course=course)
     await feed_callback_query(f"{SET_LESSON_SIZE_PREFIX}7", course=course)
     counters = []
-    for _ in range(DEFAULT_LESSON_SIZE + 1):
+    for _ in range(FIRST_LESSON_SIZE + 1):
         shown = Exercise.from_dict((await state.get_data())["shown_exercise"])
         await feed_message(shown.answer[0], course=course)
         requests = await feed_callback_query(NEXT_EXERCISE, course=course)
@@ -129,9 +129,20 @@ async def test_a_new_size_applies_from_the_next_lesson(
 
     assert counters == [
         *(
-            f"{position}/{DEFAULT_LESSON_SIZE}"
-            for position in range(2, DEFAULT_LESSON_SIZE + 1)
+            f"{position}/{FIRST_LESSON_SIZE}"
+            for position in range(2, FIRST_LESSON_SIZE + 1)
         ),
         "1/7",
         "2/7",
     ]
+
+
+async def test_the_chosen_size_applies_to_the_first_lesson(
+    state: FSMContext, feed_message: FeedMessage
+) -> None:
+    course = Course([make_exercise(word=word, recalls=False) for word in _WORDS])
+    await state.update_data(lesson_size=DEFAULT_LESSON_SIZE)
+
+    requests = await feed_message("/wiederholen", course=course)
+
+    assert _question(requests).startswith(f"1/{DEFAULT_LESSON_SIZE}")

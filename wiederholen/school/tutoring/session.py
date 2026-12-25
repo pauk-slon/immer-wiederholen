@@ -167,12 +167,17 @@ class Tutor:
         *,
         lesson: dict | None = None,
         lesson_size: int = LESSON_SIZE,
+        first_lesson_size: int | None = None,
     ) -> None:
         # lesson is the frontend's own dict, changed in place like
         # student_record. Without one, a lesson lasts only as long as this
         # Tutor, which is enough for callers that never show exercises
         if lesson_size < 1:
             raise ValueError(f"lesson_size must be at least 1, got {lesson_size}")
+        if first_lesson_size is not None and first_lesson_size < 1:
+            raise ValueError(
+                f"first_lesson_size must be at least 1, got {first_lesson_size}"
+            )
         self._course = course
         self._today = datetime.now(UTC).date()
         self._student_record = StudentRecord(student_record, today=self._today)
@@ -180,6 +185,7 @@ class Tutor:
             lesson if lesson is not None else {}, now=datetime.now(UTC)
         )
         self._lesson_size = lesson_size
+        self._first_lesson_size = first_lesson_size
 
     @cached_property
     def _exercises_by_word_topic(self) -> dict[str, dict[str, list[Exercise]]]:
@@ -395,6 +401,14 @@ class Tutor:
             return None
         return in_course.level_key
 
+    def _get_lesson_size(self) -> int:
+        if (
+            self._first_lesson_size is not None
+            and self._student_record.last_lesson_finished_at is None
+        ):
+            return self._first_lesson_size
+        return self._lesson_size
+
     def _select_lesson_exercises(self) -> list[Exercise]:
         # The single-exercise pick, repeated: each exercise counts as the
         # last answer for the next pick, a pair is taken at most once, and
@@ -414,7 +428,8 @@ class Tutor:
         last_exercise = self._student_record.get_last_exercise()
         last_question = last_exercise["question"] if last_exercise is not None else None
         selected: list[Exercise] = []
-        while len(selected) < self._lesson_size:
+        lesson_size = self._get_lesson_size()
+        while len(selected) < lesson_size:
             taken_pairs = {(exercise.word, exercise.topic) for exercise in selected}
             selectable_pairs = SelectablePairs(
                 due_introduced=due_introduced - taken_pairs,
