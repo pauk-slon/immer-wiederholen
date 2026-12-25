@@ -151,6 +151,9 @@ class Locale:
     # in shape, not only in color, for learners who don't see colors
     correct_mark: str
     wrong_mark: str
+    # Something the learner couldn't know yet: a wrong first answer to a
+    # pair, or "I don't know" in a lesson recall
+    learn_mark: str
     correct: str
     wrong: str
     # Above the correct order on a word-order card
@@ -245,7 +248,6 @@ class Locale:
     lesson_recall_sentence: str
     btn_lesson_recall_dont_know: str
     btn_lesson_recall_skip: str
-    lesson_recall_dont_know_mark: str
     lesson_recall_reference: str
     lesson_recall_correction_mark: str
     lesson_recall_correction: str
@@ -284,6 +286,7 @@ RU: Final = Locale(
     start="Привет! Я буду давать вам короткие задания и возвращаться к ним, пока вы их не запомните.",
     correct_mark="✅",
     wrong_mark="❌",
+    learn_mark="💡",
     correct="Правильно!",
     wrong="Правильный ответ: {answer}",
     wrong_order="Правильный порядок:",
@@ -361,7 +364,6 @@ RU: Final = Locale(
     lesson_recall_sentence="{position}/{size} ✍️ Переведите:\n{text}",
     btn_lesson_recall_dont_know="Не знаю",
     btn_lesson_recall_skip="Пропустить",
-    lesson_recall_dont_know_mark="💡",
     lesson_recall_reference="Вариант перевода:\n{reference}",
     lesson_recall_correction_mark="✏️",
     lesson_recall_correction="Ваш вариант с исправлениями:\n{correction}",
@@ -376,6 +378,7 @@ EN: Final = Locale(
     start="Hi! I'll give you short exercises and bring them back until you remember them.",
     correct_mark="✅",
     wrong_mark="❌",
+    learn_mark="💡",
     correct="Correct!",
     wrong="The correct answer is: {answer}",
     wrong_order="The correct order is:",
@@ -453,7 +456,6 @@ EN: Final = Locale(
     lesson_recall_sentence="{position}/{size} ✍️ Translate:\n{text}",
     btn_lesson_recall_dont_know="I don't know",
     btn_lesson_recall_skip="Skip",
-    lesson_recall_dont_know_mark="💡",
     lesson_recall_reference="A possible translation:\n{reference}",
     lesson_recall_correction_mark="✏️",
     lesson_recall_correction="Your translation, corrected:\n{correction}",
@@ -468,6 +470,7 @@ TR: Final = Locale(
     start="Merhaba! Size kısa alıştırmalar vereceğim ve aklınızda kalana kadar tekrar soracağım.",
     correct_mark="✅",
     wrong_mark="❌",
+    learn_mark="💡",
     correct="Doğru!",
     wrong="Doğru cevap: {answer}",
     wrong_order="Doğru sıra:",
@@ -545,7 +548,6 @@ TR: Final = Locale(
     lesson_recall_sentence="{position}/{size} ✍️ Çevirin:\n{text}",
     btn_lesson_recall_dont_know="Bilmiyorum",
     btn_lesson_recall_skip="Atla",
-    lesson_recall_dont_know_mark="💡",
     lesson_recall_reference="Olası bir çeviri:\n{reference}",
     lesson_recall_correction_mark="✏️",
     lesson_recall_correction="Düzeltilmiş çeviriniz:\n{correction}",
@@ -560,6 +562,7 @@ AR: Final = Locale(
     start="مرحبًا! سأقدم لك تمارين قصيرة، وسأعيدها عليك حتى ترسخ في ذاكرتك.",
     correct_mark="✅",
     wrong_mark="❌",
+    learn_mark="💡",
     correct="صحيح!",
     wrong="الإجابة الصحيحة: {answer}",
     wrong_order="الترتيب الصحيح:",
@@ -637,7 +640,6 @@ AR: Final = Locale(
     lesson_recall_sentence="{position}/{size} ✍️ ترجم:\n{text}",
     btn_lesson_recall_dont_know="لا أعرف",
     btn_lesson_recall_skip="تخطي",
-    lesson_recall_dont_know_mark="💡",
     lesson_recall_reference="إحدى الترجمات الممكنة:\n{reference}",
     lesson_recall_correction_mark="✏️",
     lesson_recall_correction="ترجمتك بعد التصحيح:\n{correction}",

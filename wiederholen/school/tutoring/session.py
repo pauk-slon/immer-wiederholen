@@ -58,6 +58,8 @@ class FinishedLesson:
 @dataclass(frozen=True)
 class Mark:
     is_correct: bool
+    # The first answer to the pair
+    is_new: bool
     recall: RecallMode
     # Set when this answer finished a lesson
     finished_lesson: FinishedLesson | None = None
@@ -698,12 +700,13 @@ class Tutor:
         self._schedule_linked_topics(exercise)
         self._lesson.record_answer(is_correct=is_correct)
         if not self._lesson.finish():
-            return Mark(is_correct=is_correct, recall=recall_mode)
+            return Mark(is_correct=is_correct, is_new=is_new, recall=recall_mode)
         emit(LessonFinished(size=self._lesson.size, correct=self._lesson.correct))
         self._student_record.last_lesson_finished_at = answered_at
         extends_streak = self._update_streak(previous_practiced_at, answered_at)
         return Mark(
             is_correct=is_correct,
+            is_new=is_new,
             recall=recall_mode,
             finished_lesson=FinishedLesson(
                 size=self._lesson.size,

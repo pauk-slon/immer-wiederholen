@@ -703,7 +703,7 @@ async def handle_dont_know(callback: CallbackQuery, state: FSMContext) -> None:
         message,
         state,
         locale,
-        f"{locale.lesson_recall_dont_know_mark} " + "\n\n".join(paragraphs),
+        f"{locale.learn_mark} " + "\n\n".join(paragraphs),
     )
 
 

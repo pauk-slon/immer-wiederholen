@@ -91,7 +91,7 @@ async def test_the_last_answer_of_a_lesson_shows_the_summary(
     assert RU.lesson_summary.split("{")[0] not in first[-1].text
     assert _button_texts(first[-1]) == [RU.cmd_wiederholen]
     result, summary = last[-2:]
-    assert result.text.startswith(RU.wrong_mark)
+    assert result.text.startswith(RU.learn_mark)
     assert result.reply_markup is None
     assert summary.text == (
         RU.lesson_summary.format(score=format_score(1, 2, "ru"))

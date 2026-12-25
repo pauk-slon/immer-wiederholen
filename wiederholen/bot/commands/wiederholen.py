@@ -472,12 +472,19 @@ def _format_question(
     return text
 
 
+def _wrong_mark(locale: Locale, *, is_new: bool) -> str:
+    if is_new:
+        return locale.learn_mark
+    return locale.wrong_mark
+
+
 def _format_wrong(
     locale: Locale,
     template: str,
     user_text: str,
     answers: list[str],
     *,
+    is_new: bool,
     ignore_punctuation: bool = False,
 ) -> str:
     correction = answer_diff.correct(
@@ -489,7 +496,7 @@ def _format_wrong(
         )
     else:
         text = template.format(answer=correction.answer)
-    return f"{locale.wrong_mark} {text}"
+    return f"{_wrong_mark(locale, is_new=is_new)} {text}"
 
 
 def _show_exercise_kwargs(exercise: Exercise, course: Course) -> dict:
@@ -540,10 +547,10 @@ def _uses_cards(feature_flags: dict[str, frozenset[int]] | None, chat_id: int) -
     return has_feature(feature_flags or {}, WORD_ORDER_CARDS_FLAG, chat_id)
 
 
-def _card_verdict(locale: Locale, *, is_correct: bool) -> str:
+def _card_verdict(locale: Locale, *, is_correct: bool, is_new: bool) -> str:
     if is_correct:
         return f"{locale.correct_mark} {locale.correct}"
-    return f"{locale.wrong_mark} {locale.wrong_order}"
+    return f"{_wrong_mark(locale, is_new=is_new)} {locale.wrong_order}"
 
 
 async def _send_word_order_card(
@@ -558,8 +565,11 @@ async def _send_word_order_card(
     assert exercise.word_bank is not None and target.bot is not None
     tiles = shuffle_word_bank(exercise.word_bank, exercise.answer)
     longest_verdict = max(
-        _card_verdict(locale, is_correct=True),
-        _card_verdict(locale, is_correct=False),
+        (
+            _card_verdict(locale, is_correct=is_correct, is_new=is_new)
+            for is_correct in (True, False)
+            for is_new in (True, False)
+        ),
         key=lambda verdict: len(verdict.encode()),
     )
     if len(caption) > _PHOTO_CAPTION_LIMIT or not word_order_card.fits(
@@ -781,6 +791,7 @@ async def _settle_language_offer(state: FSMContext, offered: Language | None) ->
 @dataclass(frozen=True)
 class _AnswerReply:
     is_correct: bool
+    is_new: bool
     result_html: str
     summary: str | None
     # None before a required recall, which comes right after the result
@@ -855,6 +866,7 @@ async def _check_answer(
                 locale.wrong,
                 answer_text,
                 course.shown_answers(shown_exercise),
+                is_new=mark.is_new,
             )
             result_html = f"{wrong_line}\n\n{explanation}"
         summary = _format_lesson_summary(
@@ -873,7 +885,9 @@ async def _check_answer(
         if recall_mode == RecallMode.required:
             # The summary counts the answers of the lesson, so it comes before
             # the recall, without buttons. The recall result doesn't repeat it
-            await deliver(_AnswerReply(mark.is_correct, result_html, summary, None))
+            await deliver(
+                _AnswerReply(mark.is_correct, mark.is_new, result_html, summary, None)
+            )
             await _settle_language_offer(state, offered)
             await _start_recall(
                 state,
@@ -894,7 +908,9 @@ async def _check_answer(
         else:
             reply_markup = make_next_button(next_label)
         sent = await deliver(
-            _AnswerReply(mark.is_correct, result_html, summary, reply_markup)
+            _AnswerReply(
+                mark.is_correct, mark.is_new, result_html, summary, reply_markup
+            )
         )
         await _settle_language_offer(state, offered)
         await state.update_data(shown_exercise=state_data["shown_exercise"])
@@ -992,7 +1008,9 @@ async def handle_word_order_card(
     answer_text = " ".join(answer_tiles)
 
     async def deliver(reply: _AnswerReply) -> Message | int | None:
-        verdict = _card_verdict(locale, is_correct=reply.is_correct)
+        verdict = _card_verdict(
+            locale, is_correct=reply.is_correct, is_new=reply.is_new
+        )
         if reply.is_correct:
             correct_tiles = None
         else:
@@ -1104,6 +1122,7 @@ async def handle_recall(
                 locale.recall_wrong,
                 message.text,
                 [shown_recall.answer[0]],
+                is_new=False,
                 ignore_punctuation=True,
             )
             reply_markup = _make_recall_buttons(locale.btn_recall_retry, next_label)

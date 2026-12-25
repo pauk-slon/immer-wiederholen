@@ -320,6 +320,8 @@ const STYLES = `
      shrunken-down status tag. See .explanation's own comment. */
   .correct { color: var(--gew-correct); font-weight: 600; font-size: 1.1em; }
   .wrong { color: var(--gew-wrong); font-weight: 600; font-size: 1.1em; }
+  /* A wrong first answer to a pair is a first meeting, not a failure */
+  .learn { font-weight: 600; font-size: 1.1em; }
   /* .explanation plays .description's role in its own .centered-pair
      with the ✅/❌ label (above) on the result card — the supporting
      grammar note under the answer that actually matters, styled exactly
@@ -472,9 +474,10 @@ function questionHtml(question) {
 // be inline, so a topic/language combination the API doesn't recognize
 // still degrades to a real language rather than a KeyError.
 //
-// nothingAvailable, correct and wrong repeat the bot's nothing_due_text,
-// correct and wrong in l10n.py, so the same state reads the same in both
-// frontends. Change them together.
+// nothingAvailable and correct repeat the bot's nothing_due_text and
+// correct in l10n.py, and correctAnswer repeats its wrong, so the same
+// state reads the same in both frontends. wrong adds the verdict words
+// to it. Change them together.
 const STRINGS = {
   ru: {
     nothingAvailable:"🎉 На сегодня всё! Загляните завтра.",
@@ -483,6 +486,7 @@ const STRINGS = {
     next: "Дальше",
     correct: "Правильно!",
     wrong: (answer) => `Неправильно. Правильный ответ: ${answer}`,
+    correctAnswer: (answer) => `Правильный ответ: ${answer}`,
     // Mirrors the bot's own l10n.py wording (btn_recall, btn_recall_retry,
     // btn_recall_skip, recall_prompt). The bot shows a mark instead of the
     // verdict words, the widget keeps them —
@@ -507,6 +511,7 @@ const STRINGS = {
     next: "Next",
     correct: "Correct!",
     wrong: (answer) => `Wrong. The correct answer is: ${answer}`,
+    correctAnswer: (answer) => `The correct answer is: ${answer}`,
     recallDrill: "Drill",
     recallRetry: "Try again",
     recallSkip: "Skip",
@@ -521,6 +526,7 @@ const STRINGS = {
     next: "İleri",
     correct: "Doğru!",
     wrong: (answer) => `Yanlış. Doğru cevap: ${answer}`,
+    correctAnswer: (answer) => `Doğru cevap: ${answer}`,
     recallDrill: "Pekiştir",
     recallRetry: "Tekrar dene",
     recallSkip: "Atla",
@@ -535,6 +541,7 @@ const STRINGS = {
     next: "التالي",
     correct: "صحيح!",
     wrong: (answer) => `خطأ. الإجابة الصحيحة: ${answer}`,
+    correctAnswer: (answer) => `الإجابة الصحيحة: ${answer}`,
     recallDrill: "تدريب إضافي",
     recallRetry: "إعادة المحاولة",
     recallSkip: "تخطي",
@@ -957,7 +964,9 @@ class GermanExerciseWidget extends HTMLElement {
   _renderResult(result) {
     const label = result.correct
       ? `<p class="correct">✅ ${escapeHtml(this._strings.correct)}</p>`
-      : `<p class="wrong">❌ ${escapeHtml(this._strings.wrong(isolate(result.answer)))}</p>`;
+      : result.new
+        ? `<p class="learn">💡 ${escapeHtml(this._strings.correctAnswer(isolate(result.answer)))}</p>`
+        : `<p class="wrong">❌ ${escapeHtml(this._strings.wrong(isolate(result.answer)))}</p>`;
     this._render(
       // label + explanation share one .centered-pair, the same treatment
       // question + description get on the question card: the verdict

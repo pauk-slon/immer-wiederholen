@@ -159,9 +159,12 @@ async def test_a_right_order_answers_the_card(
 
 
 async def test_a_wrong_order_shows_the_correct_one(
-    state: FSMContext, feed_widget_query: FeedWidgetQuery
+    state: FSMContext,
+    feed_widget_query: FeedWidgetQuery,
+    introduce_pairs: IntroducePairs,
 ) -> None:
     tiles = ["wir", "gesungen", "haben"]
+    await introduce_pairs([_EXERCISE])
     await _show_card(state, tiles)
 
     requests = await feed_widget_query(
@@ -174,6 +177,22 @@ async def test_a_wrong_order_shows_the_correct_one(
     assert result["c"] == ["haben", "wir", "gesungen"]
     assert result["w"] == [1]
     assert result["v"] == f"{RU.wrong_mark} {RU.wrong_order}"
+
+
+async def test_a_wrong_first_order_is_a_first_meeting(
+    state: FSMContext, feed_widget_query: FeedWidgetQuery
+) -> None:
+    tiles = ["wir", "gesungen", "haben"]
+    await _show_card(state, tiles)
+
+    requests = await feed_widget_query(
+        _order(tiles, ["wir", "haben", "gesungen"]),
+        message_id=500,
+        course=Course([_EXERCISE]),
+    )
+
+    result = json.loads(requests[0].data)
+    assert result["v"] == f"{RU.learn_mark} {RU.wrong_order}"
 
 
 async def test_a_query_from_an_old_card_changes_nothing(
