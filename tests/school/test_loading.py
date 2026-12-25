@@ -19,7 +19,7 @@ class TestExerciseValidation:
         exercise_data["distractors"][0] = "auf"
         with (
             pytest.raises(ValueError, match="must not be in distractors"),
-            tmp_yaml_file([exercise_data], filename="exercises.yaml"),
+            tmp_yaml_file([exercise_data], filename="exercises/government.yaml"),
         ):
             Course.load(tmp_path)
 
@@ -32,7 +32,7 @@ class TestExerciseValidation:
             pytest.raises(ValueError, match="explanation keys must be a subset"),
             tmp_yaml_file(
                 [make_exercise_data() | {"explanation": {"de": "falsch"}}],
-                filename="exercises.yaml",
+                filename="exercises/government.yaml",
             ),
         ):
             Course.load(tmp_path)
@@ -46,7 +46,7 @@ class TestExerciseValidation:
             pytest.raises(ValueError, match="description keys must be a subset"),
             tmp_yaml_file(
                 [make_exercise_data() | {"description": {"de": "falsch"}}],
-                filename="exercises.yaml",
+                filename="exercises/government.yaml",
             ),
         ):
             Course.load(tmp_path)
@@ -60,7 +60,7 @@ class TestExerciseValidation:
             pytest.raises(ValueError, match="must join into answer"),
             tmp_yaml_file(
                 [make_exercise_data() | {"word_bank": ["nicht", "auf"]}],
-                filename="exercises.yaml",
+                filename="exercises/government.yaml",
             ),
         ):
             Course.load(tmp_path)
@@ -74,7 +74,7 @@ class TestExerciseValidation:
             pytest.raises(ValueError, match="has no cue_generation"),
             tmp_yaml_file(
                 [make_exercise_data(cue="a man waiting at a bus stop")],
-                filename="exercises.yaml",
+                filename="exercises/government.yaml",
             ),
         ):
             Course.load(tmp_path)
@@ -87,7 +87,7 @@ class TestExerciseValidation:
         exercise_data = make_exercise_data(
             answer="sie wohnt in Hamburg", distractors=[]
         ) | {"word_bank": ["sie", "wohnt", "in Hamburg"]}
-        with tmp_yaml_file([exercise_data], filename="exercises.yaml"):
+        with tmp_yaml_file([exercise_data], filename="exercises/government.yaml"):
             course = Course.load(tmp_path)
         assert course.exercises[0].word_bank == ["sie", "wohnt", "in Hamburg"]
 
@@ -97,7 +97,7 @@ class TestExerciseValidation:
         tmp_yaml_file: TmpYamlFile,
     ) -> None:
         with tmp_yaml_file(
-            [make_exercise_data(answer="auf")], filename="exercises.yaml"
+            [make_exercise_data(answer="auf")], filename="exercises/government.yaml"
         ):
             course = Course.load(tmp_path)
         assert course.exercises[0].answer == ["auf"]
@@ -108,7 +108,7 @@ class TestExerciseValidation:
         tmp_yaml_file: TmpYamlFile,
     ) -> None:
         exercise_data = make_exercise_data(answer=["Komm", "Komme"], distractors=[])
-        with tmp_yaml_file([exercise_data], filename="exercises.yaml"):
+        with tmp_yaml_file([exercise_data], filename="exercises/government.yaml"):
             course = Course.load(tmp_path)
         assert course.exercises[0].answer == ["Komm", "Komme"]
 
@@ -119,7 +119,9 @@ class TestExerciseValidation:
     ) -> None:
         with (
             pytest.raises(ValueError, match="answer must not be empty"),
-            tmp_yaml_file([make_exercise_data(answer=[])], filename="exercises.yaml"),
+            tmp_yaml_file(
+                [make_exercise_data(answer=[])], filename="exercises/government.yaml"
+            ),
         ):
             Course.load(tmp_path)
 
@@ -132,7 +134,7 @@ class TestExerciseValidation:
             pytest.raises(ValueError, match="must not repeat an answer"),
             tmp_yaml_file(
                 [make_exercise_data(answer=["auf", "auf"])],
-                filename="exercises.yaml",
+                filename="exercises/government.yaml",
             ),
         ):
             Course.load(tmp_path)
@@ -146,7 +148,7 @@ class TestExerciseValidation:
             pytest.raises(ValueError, match="must not repeat an answer"),
             tmp_yaml_file(
                 [make_exercise_data(answer=["Komm", "komm "], distractors=[])],
-                filename="exercises.yaml",
+                filename="exercises/government.yaml",
             ),
         ):
             Course.load(tmp_path)
@@ -160,7 +162,7 @@ class TestExerciseValidation:
             pytest.raises(ValueError, match="must not be in distractors"),
             tmp_yaml_file(
                 [make_exercise_data(answer=["auf", "für"], distractors=["für", "an"])],
-                filename="exercises.yaml",
+                filename="exercises/government.yaml",
             ),
         ):
             Course.load(tmp_path)
@@ -174,7 +176,7 @@ class TestExerciseValidation:
             pytest.raises(ValueError, match="must not be in distractors"),
             tmp_yaml_file(
                 [make_exercise_data(answer="auf", distractors=["auf ", "an"])],
-                filename="exercises.yaml",
+                filename="exercises/government.yaml",
             ),
         ):
             Course.load(tmp_path)
@@ -187,7 +189,7 @@ class TestExerciseValidation:
         exercise_data = make_exercise_data(
             answer=["heute kommt er", "er kommt heute"], distractors=[]
         ) | {"word_bank": ["heute", "kommt", "er"]}
-        with tmp_yaml_file([exercise_data], filename="exercises.yaml"):
+        with tmp_yaml_file([exercise_data], filename="exercises/government.yaml"):
             course = Course.load(tmp_path)
         assert course.exercises[0].answer == ["heute kommt er", "er kommt heute"]
 
@@ -199,7 +201,7 @@ class TestExerciseValidation:
         exercise_data = make_exercise_data(
             answer=["Am Montag gehe ich", "Ich gehe am Montag"], distractors=[]
         ) | {"word_bank": ["Am Montag", "gehe", "ich"]}
-        with tmp_yaml_file([exercise_data], filename="exercises.yaml"):
+        with tmp_yaml_file([exercise_data], filename="exercises/government.yaml"):
             course = Course.load(tmp_path)
         assert course.exercises[0].answer[1] == "Ich gehe am Montag"
 
@@ -212,7 +214,7 @@ class TestExerciseValidation:
         del exercise_data["answer"]
         with (
             pytest.raises(ValueError, match="must be a string or a list of strings"),
-            tmp_yaml_file([exercise_data], filename="exercises.yaml"),
+            tmp_yaml_file([exercise_data], filename="exercises/government.yaml"),
         ):
             Course.load(tmp_path)
 
@@ -226,7 +228,7 @@ class TestExerciseValidation:
         exercise_data = make_exercise_data(distractors=[]) | {"answer": answer}
         with (
             pytest.raises(ValueError, match="must be a string or a list of strings"),
-            tmp_yaml_file([exercise_data], filename="exercises.yaml"),
+            tmp_yaml_file([exercise_data], filename="exercises/government.yaml"),
         ):
             Course.load(tmp_path)
 
@@ -238,7 +240,7 @@ class TestExerciseValidation:
         exercise_data = make_exercise_data(
             answer=["sehr sehr gut", "gut sehr sehr"], distractors=[]
         ) | {"word_bank": ["sehr", "sehr", "gut"]}
-        with tmp_yaml_file([exercise_data], filename="exercises.yaml"):
+        with tmp_yaml_file([exercise_data], filename="exercises/government.yaml"):
             course = Course.load(tmp_path)
         assert course.exercises[0].answer[1] == "gut sehr sehr"
 
@@ -252,7 +254,7 @@ class TestExerciseValidation:
         ) | {"word_bank": ["sie", "wohnt", "in Hamburg"]}
         with (
             pytest.raises(ValueError, match="must be an order of word_bank"),
-            tmp_yaml_file([exercise_data], filename="exercises.yaml"),
+            tmp_yaml_file([exercise_data], filename="exercises/government.yaml"),
         ):
             Course.load(tmp_path)
 
@@ -264,7 +266,7 @@ class TestExerciseValidation:
         exercise_data = make_exercise_data(
             answer="ich krank bin", distractors=["ich bin krank", "bin ich krank"]
         ) | {"word_bank": ["ich", "krank", "bin"]}
-        with tmp_yaml_file([exercise_data], filename="exercises.yaml"):
+        with tmp_yaml_file([exercise_data], filename="exercises/government.yaml"):
             course = Course.load(tmp_path)
         assert course.exercises[0].distractors == ["ich bin krank", "bin ich krank"]
 
@@ -280,7 +282,7 @@ class TestExerciseValidation:
             pytest.raises(
                 ValueError, match="distractor 'ich krank war' must be an order"
             ),
-            tmp_yaml_file([exercise_data], filename="exercises.yaml"),
+            tmp_yaml_file([exercise_data], filename="exercises/government.yaml"),
         ):
             Course.load(tmp_path)
 
@@ -295,7 +297,7 @@ class TestExerciseValidation:
         ) | {"word_bank": ["Am Montag", "gehe", "ich"]}
         with (
             pytest.raises(ValueError, match="must not be an answer in another case"),
-            tmp_yaml_file([exercise_data], filename="exercises.yaml"),
+            tmp_yaml_file([exercise_data], filename="exercises/government.yaml"),
         ):
             Course.load(tmp_path)
 
@@ -309,7 +311,7 @@ class TestExerciseValidation:
         ) | {"word_bank": ["ich", "krank", "bin"]}
         with (
             pytest.raises(ValueError, match="must not repeat an order"),
-            tmp_yaml_file([exercise_data], filename="exercises.yaml"),
+            tmp_yaml_file([exercise_data], filename="exercises/government.yaml"),
         ):
             Course.load(tmp_path)
 
@@ -336,7 +338,7 @@ class TestLevelValidation:
         level: list[str],
     ) -> None:
         with tmp_yaml_file(
-            [make_exercise_data(level=level)], filename="exercises.yaml"
+            [make_exercise_data(level=level)], filename="exercises/government.yaml"
         ):
             course = Course.load(tmp_path)
         assert course.exercises[0].level == level
@@ -351,7 +353,8 @@ class TestLevelValidation:
         with (
             pytest.raises(ValueError, match="level must be a list"),
             tmp_yaml_file(
-                [make_exercise_data() | {"level": level}], filename="exercises.yaml"
+                [make_exercise_data() | {"level": level}],
+                filename="exercises/government.yaml",
             ),
         ):
             Course.load(tmp_path)
@@ -365,7 +368,9 @@ class TestLevelValidation:
     ) -> None:
         with (
             pytest.raises(ValueError, match="must be two adjacent levels"),
-            tmp_yaml_file([make_exercise_data(level=level)], filename="exercises.yaml"),
+            tmp_yaml_file(
+                [make_exercise_data(level=level)], filename="exercises/government.yaml"
+            ),
         ):
             Course.load(tmp_path)
 
@@ -387,6 +392,121 @@ def _grouped(topics: dict) -> dict:
     )
 
 
+_TWO_GROUPS = _in_area(
+    {
+        "verbs": {"title": {"ru": "Глаголы", "en": "Verbs"}, "topics": {"a": None}},
+        "nouns": {"title": {"ru": "Имена", "en": "Nouns"}, "topics": {"b": None}},
+    }
+)
+
+
+class TestExercisesDirectory:
+    def test_loads_the_files_of_the_topic_groups_in_their_order(
+        self, tmp_path: Path, tmp_yaml_file: TmpYamlFile
+    ) -> None:
+        with (
+            tmp_yaml_file(_TWO_GROUPS, filename="topics.yaml"),
+            tmp_yaml_file(
+                [make_exercise_data(word="Haus", topic="b")],
+                filename="exercises/nouns.yaml",
+            ),
+            tmp_yaml_file(
+                [make_exercise_data(word="gehen", topic="a")],
+                filename="exercises/verbs.yaml",
+            ),
+        ):
+            course = Course.load(tmp_path)
+
+        assert [exercise.word for exercise in course.exercises] == ["gehen", "Haus"]
+
+    def test_a_topic_group_without_a_file_has_no_exercises(
+        self, tmp_path: Path, tmp_yaml_file: TmpYamlFile
+    ) -> None:
+        with (
+            tmp_yaml_file(_TWO_GROUPS, filename="topics.yaml"),
+            tmp_yaml_file(
+                [make_exercise_data(topic="a")], filename="exercises/verbs.yaml"
+            ),
+        ):
+            course = Course.load(tmp_path)
+
+        assert [exercise.topic for exercise in course.exercises] == ["a"]
+
+    def test_an_empty_file_has_no_exercises(
+        self, tmp_path: Path, tmp_yaml_file: TmpYamlFile
+    ) -> None:
+        (tmp_path / "exercises" / "government.yaml").write_text("")
+
+        assert Course.load(tmp_path).exercises == []
+
+    def test_a_hidden_file_is_ignored(
+        self, tmp_path: Path, tmp_yaml_file: TmpYamlFile
+    ) -> None:
+        (tmp_path / "exercises" / ".DS_Store").write_bytes(b"\0")
+
+        assert Course.load(tmp_path).exercises == []
+
+    def test_a_course_without_the_directory_raises(
+        self, tmp_path: Path, tmp_yaml_file: TmpYamlFile
+    ) -> None:
+        (tmp_path / "exercises").rmdir()
+        with (
+            pytest.raises(ValueError, match="exercises/ must be a directory"),
+            tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
+        ):
+            Course.load(tmp_path)
+
+    @pytest.mark.parametrize("filename", ["nouns.yaml", "government.yml", "old/x.yaml"])
+    def test_a_file_not_named_after_a_topic_group_raises(
+        self, tmp_path: Path, tmp_yaml_file: TmpYamlFile, filename: str
+    ) -> None:
+        first_part = filename.split("/")[0]
+        with (
+            pytest.raises(ValueError, match=rf"exercises/ has \['{first_part}'\]"),
+            tmp_yaml_file([], filename=f"exercises/{filename}"),
+        ):
+            Course.load(tmp_path)
+
+    def test_a_topic_of_another_group_raises(
+        self, tmp_path: Path, tmp_yaml_file: TmpYamlFile
+    ) -> None:
+        with (
+            pytest.raises(
+                ValueError,
+                match=(
+                    r"in exercises/verbs.yaml has topic 'b', "
+                    r"which isn't in topic group 'verbs'"
+                ),
+            ),
+            tmp_yaml_file(_TWO_GROUPS, filename="topics.yaml"),
+            tmp_yaml_file(
+                [make_exercise_data(topic="b")], filename="exercises/verbs.yaml"
+            ),
+        ):
+            Course.load(tmp_path)
+
+    def test_a_topic_of_no_group_raises(
+        self, tmp_path: Path, tmp_yaml_file: TmpYamlFile
+    ) -> None:
+        with (
+            pytest.raises(ValueError, match="has topic 'c', which isn't in"),
+            tmp_yaml_file(_TWO_GROUPS, filename="topics.yaml"),
+            tmp_yaml_file(
+                [make_exercise_data(topic="c")], filename="exercises/verbs.yaml"
+            ),
+        ):
+            Course.load(tmp_path)
+
+    def test_a_file_that_is_not_a_list_raises(
+        self, tmp_path: Path, tmp_yaml_file: TmpYamlFile
+    ) -> None:
+        with (
+            pytest.raises(TypeError, match="exercises/government.yaml must be a list"),
+            tmp_yaml_file(make_exercise_data(), filename="exercises/government.yaml"),
+        ):
+            Course.load(tmp_path)
+
+
 class TestTopicsConfigLoading:
     def test_a_course_without_topics_yaml_raises(
         self,
@@ -396,7 +516,6 @@ class TestTopicsConfigLoading:
         (tmp_path / "topics.yaml").unlink()
         with (
             pytest.raises(FileNotFoundError),
-            tmp_yaml_file([], filename="exercises.yaml"),
         ):
             Course.load(tmp_path)
 
@@ -413,7 +532,6 @@ class TestTopicsConfigLoading:
             "partizip_ii_meaning": None,
         }
         with (
-            tmp_yaml_file([], filename="exercises.yaml"),
             tmp_yaml_file(_grouped(data), filename="topics.yaml"),
         ):
             course = Course.load(tmp_path)
@@ -434,7 +552,6 @@ class TestTopicsConfigLoading:
             }
         }
         with (
-            tmp_yaml_file([], filename="exercises.yaml"),
             tmp_yaml_file(_grouped(data), filename="topics.yaml"),
         ):
             course = Course.load(tmp_path)
@@ -450,7 +567,6 @@ class TestTopicsConfigLoading:
     ) -> None:
         with (
             pytest.raises(ValueError, match="must have only the key areas"),
-            tmp_yaml_file([], filename="exercises.yaml"),
             tmp_yaml_file(data, filename="topics.yaml"),
         ):
             Course.load(tmp_path)
@@ -469,7 +585,6 @@ class TestTopicsConfigLoading:
             }
         }
         with (
-            tmp_yaml_file([], filename="exercises.yaml"),
             tmp_yaml_file(_grouped(data), filename="topics.yaml"),
         ):
             course = Course.load(tmp_path)
@@ -487,7 +602,6 @@ class TestTopicsConfigLoading:
     ) -> None:
         data = {"partizip_ii": {"chains": ["preteritum"]}}
         with (
-            tmp_yaml_file([], filename="exercises.yaml"),
             tmp_yaml_file(_grouped(data), filename="topics.yaml"),
         ):
             course = Course.load(tmp_path)
@@ -504,7 +618,6 @@ class TestTopicsConfigLoading:
             "partizip_ii": None,
         }
         with (
-            tmp_yaml_file([], filename="exercises.yaml"),
             tmp_yaml_file(_grouped(data), filename="topics.yaml"),
         ):
             course = Course.load(tmp_path)
@@ -529,7 +642,6 @@ class TestTopicsConfigLoading:
             },
         }
         with (
-            tmp_yaml_file([], filename="exercises.yaml"),
             tmp_yaml_file(_in_area(data), filename="topics.yaml"),
         ):
             course = Course.load(tmp_path)
@@ -553,7 +665,6 @@ class TestTopicsConfigLoading:
             "nouns": {"title": title, "hide_score": True, "topics": {"genus": None}},
         }
         with (
-            tmp_yaml_file([], filename="exercises.yaml"),
             tmp_yaml_file(_in_area(data), filename="topics.yaml"),
         ):
             course = Course.load(tmp_path)
@@ -572,7 +683,6 @@ class TestTopicsConfigLoading:
                 ValueError,
                 match=r"topic group 'nouns' has unknown keys \['hide_scores'\]",
             ),
-            tmp_yaml_file([], filename="exercises.yaml"),
             tmp_yaml_file(_in_area(data), filename="topics.yaml"),
         ):
             Course.load(tmp_path)
@@ -588,7 +698,6 @@ class TestTopicsConfigLoading:
                 ValueError,
                 match=r"topic 'partizip_ii' has unknown settings \['cue_generaton'\]",
             ),
-            tmp_yaml_file([], filename="exercises.yaml"),
             tmp_yaml_file(_grouped(data), filename="topics.yaml"),
         ):
             Course.load(tmp_path)
@@ -604,7 +713,6 @@ class TestTopicsConfigLoading:
         }
         with (
             pytest.raises(TypeError, match="hide_score of topic group 'nouns'"),
-            tmp_yaml_file([], filename="exercises.yaml"),
             tmp_yaml_file(_in_area(data), filename="topics.yaml"),
         ):
             Course.load(tmp_path)
@@ -617,7 +725,6 @@ class TestTopicsConfigLoading:
         data = {"group": {"title": {"de": "Gruppe"}, "topics": {"verb_case": None}}}
         with (
             pytest.raises(ValueError, match="title keys must be a subset"),
-            tmp_yaml_file([], filename="exercises.yaml"),
             tmp_yaml_file(_in_area(data), filename="topics.yaml"),
         ):
             Course.load(tmp_path)
@@ -634,7 +741,6 @@ class TestTopicsConfigLoading:
         }
         with (
             pytest.raises(ValueError, match="is in both 'first' and 'second'"),
-            tmp_yaml_file([], filename="exercises.yaml"),
             tmp_yaml_file(_in_area(data), filename="topics.yaml"),
         ):
             Course.load(tmp_path)
@@ -654,7 +760,6 @@ class TestTopicsConfigLoading:
         }
         with (
             pytest.raises(ValueError, match="must be in the same topic group"),
-            tmp_yaml_file([], filename="exercises.yaml"),
             tmp_yaml_file(_in_area(data), filename="topics.yaml"),
         ):
             Course.load(tmp_path)
@@ -675,7 +780,6 @@ class TestTopicsConfigLoading:
             "prepositions": {"title": title, "topics": {"preposition_case": None}},
         }
         with (
-            tmp_yaml_file([], filename="exercises.yaml"),
             tmp_yaml_file(_in_area(data), filename="topics.yaml"),
         ):
             course = Course.load(tmp_path)
@@ -692,7 +796,7 @@ class TestRecallValidation:
     ) -> None:
         data = make_exercise_data(recalls=True)
         data["recalls"][0] |= {"answer": "Ich warte auf den Bus."}
-        with tmp_yaml_file([data], filename="exercises.yaml"):
+        with tmp_yaml_file([data], filename="exercises/government.yaml"):
             course = Course.load(tmp_path)
         assert course.exercises[0].recalls[0].answer == ["Ich warte auf den Bus."]
 
@@ -705,7 +809,7 @@ class TestRecallValidation:
         data["recalls"][0]["answer"] = []
         with (
             pytest.raises(ValueError, match="recall.answer must not be empty"),
-            tmp_yaml_file([data], filename="exercises.yaml"),
+            tmp_yaml_file([data], filename="exercises/government.yaml"),
         ):
             Course.load(tmp_path)
 
@@ -719,7 +823,8 @@ class TestRecallValidation:
         with (
             pytest.raises(ValueError, match="must be a string or a list of strings"),
             tmp_yaml_file(
-                [dict(data) | {"recalls": [recall]}], filename="exercises.yaml"
+                [dict(data) | {"recalls": [recall]}],
+                filename="exercises/government.yaml",
             ),
         ):
             Course.load(tmp_path)
@@ -735,7 +840,7 @@ class TestRecallValidation:
             pytest.raises(ValueError, match="recall.hint keys must be a subset"),
             tmp_yaml_file(
                 [data | {"recalls": [invalid_hint_recall_data]}],
-                filename="exercises.yaml",
+                filename="exercises/government.yaml",
             ),
         ):
             Course.load(tmp_path)
@@ -780,7 +885,7 @@ class TestLessonRecallGuideLoading:
         tmp_path: Path,
         tmp_yaml_file: TmpYamlFile,
     ) -> None:
-        with tmp_yaml_file([], filename="exercises.yaml"):
+        with tmp_yaml_file([], filename="exercises/government.yaml"):
             course = Course.load(tmp_path)
         assert course.lesson_recall_guide is None
 
@@ -792,7 +897,7 @@ class TestLessonRecallGuideLoading:
         (tmp_path / "lesson_recall.md").write_text(
             "\n# Guide\n\nWrite two sentences.\n\n", encoding="utf-8"
         )
-        with tmp_yaml_file([], filename="exercises.yaml"):
+        with tmp_yaml_file([], filename="exercises/government.yaml"):
             course = Course.load(tmp_path)
         assert course.lesson_recall_guide == "# Guide\n\nWrite two sentences."
 
@@ -804,7 +909,6 @@ class TestLessonRecallGuideLoading:
         (tmp_path / "lesson_recall.md").write_text(" \n", encoding="utf-8")
         with (
             pytest.raises(ValueError, match="lesson_recall.md is empty"),
-            tmp_yaml_file([], filename="exercises.yaml"),
         ):
             Course.load(tmp_path)
 
@@ -820,7 +924,7 @@ class TestCourseLanguages:
         (tmp_path / "course.yaml").unlink()
         with (
             pytest.raises(FileNotFoundError),
-            tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
+            tmp_yaml_file([make_exercise_data()], filename="exercises/government.yaml"),
         ):
             Course.load(tmp_path)
 
@@ -832,7 +936,7 @@ class TestCourseLanguages:
         del config[key]
         with (
             pytest.raises(ValueError, match=f"course.yaml must set {key}"),
-            tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
+            tmp_yaml_file([make_exercise_data()], filename="exercises/government.yaml"),
             tmp_yaml_file(config, filename="course.yaml"),
         ):
             Course.load(tmp_path)
@@ -842,7 +946,7 @@ class TestCourseLanguages:
     ) -> None:
         config = {"languages": ["en", "ru"], "default_language": "ru"}
         with (
-            tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
+            tmp_yaml_file([make_exercise_data()], filename="exercises/government.yaml"),
             tmp_yaml_file(config, filename="course.yaml"),
         ):
             course = Course.load(tmp_path)
@@ -855,7 +959,7 @@ class TestCourseLanguages:
         config = {"languages": ["ru"], "default_language": "en"}
         with (
             pytest.raises(ValueError, match="default_language 'en' must be one of"),
-            tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
+            tmp_yaml_file([make_exercise_data()], filename="exercises/government.yaml"),
             tmp_yaml_file(config, filename="course.yaml"),
         ):
             Course.load(tmp_path)
@@ -876,7 +980,7 @@ class TestCourseLanguages:
         )
         config = {"languages": ["ru"], "default_language": "ru"}
         with (
-            tmp_yaml_file([exercise_data], filename="exercises.yaml"),
+            tmp_yaml_file([exercise_data], filename="exercises/group.yaml"),
             tmp_yaml_file(topics, filename="topics.yaml"),
             tmp_yaml_file(config, filename="course.yaml"),
         ):
@@ -889,7 +993,7 @@ class TestCourseLanguages:
     ) -> None:
         config = {"languages": ["ru"], "default_language": "ru"}
         with (
-            tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
+            tmp_yaml_file([make_exercise_data()], filename="exercises/government.yaml"),
             tmp_yaml_file(config, filename="course.yaml"),
         ):
             course = Course.load(tmp_path)
@@ -916,7 +1020,7 @@ class TestCourseLanguages:
         config = {"languages": languages, "default_language": "ru"}
         with (
             pytest.raises(ValueError, match=message),
-            tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
+            tmp_yaml_file([make_exercise_data()], filename="exercises/government.yaml"),
             tmp_yaml_file(config, filename="course.yaml"),
         ):
             Course.load(tmp_path)
@@ -932,7 +1036,7 @@ class TestCourseLanguages:
                 ValueError,
                 match=r"explanation has no text for the course languages \['en'\]",
             ),
-            tmp_yaml_file([exercise_data], filename="exercises.yaml"),
+            tmp_yaml_file([exercise_data], filename="exercises/government.yaml"),
         ):
             Course.load(tmp_path)
 
@@ -942,7 +1046,7 @@ class TestCourseLanguages:
         exercise_data = make_exercise_data(description={"ru": "ждать"})
         with (
             pytest.raises(ValueError, match="description has no text"),
-            tmp_yaml_file([exercise_data], filename="exercises.yaml"),
+            tmp_yaml_file([exercise_data], filename="exercises/government.yaml"),
         ):
             Course.load(tmp_path)
 
@@ -954,7 +1058,7 @@ class TestCourseLanguages:
         )
         with (
             pytest.raises(ValueError, match="'group' title has no text"),
-            tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
+            tmp_yaml_file([make_exercise_data()], filename="exercises/group.yaml"),
             tmp_yaml_file(topics, filename="topics.yaml"),
         ):
             Course.load(tmp_path)
@@ -965,7 +1069,7 @@ class TestCourseLanguages:
         topics = _grouped({"government": {"instruction": {"ru": "Вставьте"}}})
         with (
             pytest.raises(ValueError, match="'government' instruction has no text"),
-            tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
+            tmp_yaml_file([make_exercise_data()], filename="exercises/group.yaml"),
             tmp_yaml_file(topics, filename="topics.yaml"),
         ):
             Course.load(tmp_path)
@@ -986,7 +1090,7 @@ class TestCourseLanguages:
         topics = _grouped({"government": {"instruction": instruction}})
         with (
             pytest.raises(ValueError, match="instruction keys must be a subset"),
-            tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
+            tmp_yaml_file([make_exercise_data()], filename="exercises/group.yaml"),
             tmp_yaml_file(topics, filename="topics.yaml"),
         ):
             Course.load(tmp_path)
@@ -1017,7 +1121,7 @@ class TestAreas:
             | {"work": {"title": _TITLE, "topics": {"work_meaning": None}}}
         )
         with (
-            tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
+            tmp_yaml_file([make_exercise_data()], filename="exercises/verbs.yaml"),
             tmp_yaml_file(topics, filename="topics.yaml"),
         ):
             course = Course.load(tmp_path)
@@ -1046,7 +1150,7 @@ class TestAreas:
                 match=r"must have only the key areas at the top level, "
                 r"got \['nouns', 'verbs'\]",
             ),
-            tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
+            tmp_yaml_file([make_exercise_data()], filename="exercises/verbs.yaml"),
             tmp_yaml_file(topics, filename="topics.yaml"),
         ):
             Course.load(tmp_path)
@@ -1055,7 +1159,7 @@ class TestAreas:
         self, tmp_path: Path, tmp_yaml_file: TmpYamlFile
     ) -> None:
         with (
-            tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
+            tmp_yaml_file([make_exercise_data()], filename="exercises/verbs.yaml"),
             tmp_yaml_file(_TOPICS_IN_AREAS, filename="topics.yaml"),
         ):
             course = Course.load(tmp_path)
@@ -1084,7 +1188,7 @@ class TestAreas:
         self, tmp_path: Path, tmp_yaml_file: TmpYamlFile
     ) -> None:
         with (
-            tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
+            tmp_yaml_file([make_exercise_data()], filename="exercises/verbs.yaml"),
             tmp_yaml_file(_with_vocabulary(opt_in=True), filename="topics.yaml"),
         ):
             course = Course.load(tmp_path)
@@ -1183,11 +1287,6 @@ class TestAreas:
                 TypeError,
                 "areas must be a mapping of area ids",
             ),
-            (
-                {"areas": {"vocabulary": _VOCABULARY}},
-                ValueError,
-                r"topics \['government'\] must be in a topic group",
-            ),
         ],
     )
     def test_a_wrong_area_raises(
@@ -1200,7 +1299,6 @@ class TestAreas:
     ) -> None:
         with (
             pytest.raises(error, match=message),
-            tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
             tmp_yaml_file(topics, filename="topics.yaml"),
         ):
             Course.load(tmp_path)
@@ -1218,7 +1316,7 @@ class TestAreas:
         topics = {"areas": {area_id: _GRAMMAR}}
         with (
             pytest.raises(ValueError, match=f"area id '{area_id}' {message}"),
-            tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
+            tmp_yaml_file([make_exercise_data()], filename="exercises/verbs.yaml"),
             tmp_yaml_file(topics, filename="topics.yaml"),
         ):
             Course.load(tmp_path)
@@ -1241,7 +1339,7 @@ class TestAreas:
         topics = {"areas": {"grammar": _GRAMMAR | {"groups": groups}}}
         with (
             pytest.raises(ValueError, match=f"topic group id '{group_id}' {message}"),
-            tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
+            tmp_yaml_file([make_exercise_data()], filename="exercises/verbs.yaml"),
             tmp_yaml_file(topics, filename="topics.yaml"),
         ):
             Course.load(tmp_path)
@@ -1251,7 +1349,7 @@ class TestAreas:
     ) -> None:
         with (
             pytest.raises(ValueError, match="at least one area must not be opt_in"),
-            tmp_yaml_file([make_exercise_data()], filename="exercises.yaml"),
+            tmp_yaml_file([make_exercise_data()], filename="exercises/verbs.yaml"),
             tmp_yaml_file(
                 {"areas": {"grammar": _GRAMMAR | {"opt_in": True}}},
                 filename="topics.yaml",

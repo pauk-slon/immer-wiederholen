@@ -50,11 +50,13 @@ def tmp_yaml_file(tmp_path: Path) -> TmpYamlFile:
         yaml.safe_dump({"languages": ["ru", "en"], "default_language": "ru"})
     )
     (tmp_path / "topics.yaml").write_text(yaml.safe_dump(DEFAULT_TOPICS))
+    (tmp_path / "exercises").mkdir()
 
     @contextmanager
     def factory(data: Any, *, filename: str = "data.yaml") -> Generator[Path]:
         text = yaml.safe_dump(data, sort_keys=False)
         yaml_file = tmp_path / filename
+        yaml_file.parent.mkdir(parents=True, exist_ok=True)
         yaml_file.write_text(text)
         yield yaml_file
         yaml_file.unlink(missing_ok=True)

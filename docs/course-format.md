@@ -2,9 +2,9 @@
 
 A course is a directory of YAML files and one optional Markdown file. The bot and the web app load it once at startup from the directory in the `COURSE_PATH` environment variable, which defaults to `data`.
 
-| File | Required | What it holds |
+| File or directory | Required | What it holds |
 |---|---|---|
-| `exercises.yaml` | yes | the exercises |
+| `exercises/` | yes | the exercises, in a file for each topic group |
 | `course.yaml` | yes | the languages of the course |
 | `topics.yaml` | yes | areas, topic groups, links between topics, per-topic settings |
 | `bot.yaml` | no | the bot's Telegram name and descriptions |
@@ -37,9 +37,13 @@ The project schedules repetitions for each **pair** of word and topic separately
 
 Several exercises can belong to the same pair. Each time the pair is due, the bot and the web widget pick one of them at random. They avoid the exercise that the learner saw last.
 
-## exercises.yaml
+## exercises/
 
-A list of exercises:
+The directory has one file for each topic group of [`topics.yaml`](#topicsyaml) with exercises. The name of a file is the id of its group, so the exercises of the group `verbs` are in `exercises/verbs.yaml`. A file has only the exercises of the topics of its group. A topic group without a file has no exercises. Hidden files, such as `.DS_Store`, don't count.
+
+So a change to one topic group, such as a new verb in each topic of `verbs`, changes one file. Two changes to different groups don't conflict in Git.
+
+Each file is a list of exercises:
 
 ```yaml
 - word: warten
@@ -179,6 +183,9 @@ Don't use parentheses for other text in a question, such as the note `(z. B. im 
 
 A course fails to load if:
 
+- `exercises/` isn't a directory, or it has a file or a directory that isn't named after a topic group, such as `verbs.yml` or `old/`
+- a file in `exercises/` isn't a list of exercises
+- an exercise has a topic that isn't in the topic group of its file. The empty selection has only topic groups, and a learner can't select a topic that isn't in a group, so no learner would get it
 - a `question` or a recall's `question` has nested, unpaired or empty parentheses
 - `answer` is an empty list, has the same answer twice, or has an answer that is one of `distractors`
 - `explanation` or `description` doesn't have a key for each language of the course, or has a key that isn't a language of the bot
@@ -204,7 +211,7 @@ areas:
           ru: Глаголы
           en: Verbs
         topics:
-          partizip_ii:        # topic name, as in exercises.yaml
+          partizip_ii:        # a topic, as in the topic field of an exercise
             chains: [perfekt_wortstellung]
             gates: [partizip_ii_meaning]
             instruction:
@@ -291,7 +298,6 @@ The course fails to load if:
 - an area's `groups` isn't a mapping, or an area has no topic group, because `/topics` would show an empty heading
 - two areas have a topic group with the same id
 - a topic is in two topic groups
-- a topic of `exercises.yaml` isn't in a topic group. The empty selection has only topic groups, and a learner can't select such a topic, so no learner would get it
 - every area is `opt_in`, because the empty selection would have no exercises
 
 ### Linking topics
@@ -323,7 +329,7 @@ Chains can cross groups, but gates can't. A gated topic must be in the same grou
 
 **Bot only.** You enable `cue_generation` for each topic separately. It has no effect until the deployment is configured for it (see [Configuration](configuration.md#illustrations)). [AI-generated content](authoring.md#cues) describes how it works.
 
-The bot shows each question of the topic with an illustration of the sentence (a **cue** in the code). The illustration helps the learner remember the sentence. The generator makes each illustration from the scene in the exercise's [`cue`](#exercisesyaml), or else from `description.en`, so an exercise without either gets no illustration. In a course without English, give an exercise a scene in `cue` if it needs an illustration. `cue: false` turns the illustration off for one exercise. The generator runs ahead of time and stores each illustration by the hash of `question`, and of the scene if `cue` has one. If you edit the text of a question or its scene, run the generator again to get a new illustration. Illustrations suit sentence topics with a concrete scene. They don't help with pure grammar forms. A `description` alone doesn't turn illustrations on, because some descriptions exist only to make a sentence unambiguous (see [ADR 0014](adr/0014-cues-generated-ahead.md)).
+The bot shows each question of the topic with an illustration of the sentence (a **cue** in the code). The illustration helps the learner remember the sentence. The generator makes each illustration from the scene in the exercise's [`cue`](#exercises), or else from `description.en`, so an exercise without either gets no illustration. In a course without English, give an exercise a scene in `cue` if it needs an illustration. `cue: false` turns the illustration off for one exercise. The generator runs ahead of time and stores each illustration by the hash of `question`, and of the scene if `cue` has one. If you edit the text of a question or its scene, run the generator again to get a new illustration. Illustrations suit sentence topics with a concrete scene. They don't help with pure grammar forms. A `description` alone doesn't turn illustrations on, because some descriptions exist only to make a sentence unambiguous (see [ADR 0014](adr/0014-cues-generated-ahead.md)).
 
 ## course.yaml
 
@@ -387,7 +393,7 @@ The model gets the whole file as text, so write it for the model, in English. Th
 - how to correct a wrong translation, for example with the smallest changes to the learner's answer
 - the topics whose mistakes the check lists, in a separate section
 
-The check lists each mistake as a pair of a word and a topic of the course. The model doesn't get the list of the course's topics. So the section names each topic as `exercises.yaml` writes it and says which mistakes belong to it. It also says how to write the word, for example as the infinitive of a verb. The engine tells the model to list only the mistakes of these topics, and that the list doesn't narrow the explanation or the correction. A guide without such a section gets no mistakes. A mistake in a pair that the learner hasn't answered introduces the pair, due today (see [Repetition schedule](repetition-schedule.md#mistakes-in-a-lesson-recall)). Call the section "The list of mistakes", because the engine's rules use this term for it.
+The check lists each mistake as a pair of a word and a topic of the course. The model doesn't get the list of the course's topics. So the section names each topic as the `topic` field of the exercises names it and says which mistakes belong to it. It also says how to write the word, for example as the infinitive of a verb. The engine tells the model to list only the mistakes of these topics, and that the list doesn't narrow the explanation or the correction. A guide without such a section gets no mistakes. A mistake in a pair that the learner hasn't answered introduces the pair, due today (see [Repetition schedule](repetition-schedule.md#mistakes-in-a-lesson-recall)). Call the section "The list of mistakes", because the engine's rules use this term for it.
 
 The engine adds the rest. It gives the model the exercises of the lesson, which of them the learner answered wrong, and the learner's language. It also sets the structure of the reply, and it checks only this structure. So the guide doesn't describe the reply or say which language the learner speaks. The engine has no rule about the content of a sentence. So a guide without a rule against copies can get sentences that copy the exercises.
 

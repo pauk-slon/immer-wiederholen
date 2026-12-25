@@ -36,10 +36,12 @@ def course_path(tmp_yaml_file: TmpYamlFile, exercises: list[ExerciseData]):
         }
     }
     with (
-        tmp_yaml_file(exercises, filename="exercises.yaml") as exercises_path,
+        tmp_yaml_file(
+            exercises, filename="exercises/prepositions.yaml"
+        ) as exercises_path,
         tmp_yaml_file(_in_area(topics_data), filename="topics.yaml"),
     ):
-        yield exercises_path.parent
+        yield exercises_path.parents[1]
 
 
 @pytest.fixture
@@ -105,8 +107,8 @@ async def test_skips_an_exercise_whose_topic_is_not_eligible(
     monkeypatch, tmp_yaml_file: TmpYamlFile
 ) -> None:
     exercise = make_exercise_data(word="warten", topic="government")
-    with tmp_yaml_file([exercise], filename="exercises.yaml") as path:
-        monkeypatch.setenv("COURSE_PATH", str(path.parent))
+    with tmp_yaml_file([exercise], filename="exercises/government.yaml") as path:
+        monkeypatch.setenv("COURSE_PATH", str(path.parents[1]))
         store = _mock_store()
         with patch(
             "wiederholen.school.authoring.cues.__main__.R2CueStore", return_value=store
@@ -132,10 +134,10 @@ async def test_skips_an_exercise_whose_cue_is_turned_off(
         }
     }
     with (
-        tmp_yaml_file([exercise], filename="exercises.yaml") as path,
+        tmp_yaml_file([exercise], filename="exercises/prepositions.yaml") as path,
         tmp_yaml_file(_in_area(topics_data), filename="topics.yaml"),
     ):
-        monkeypatch.setenv("COURSE_PATH", str(path.parent))
+        monkeypatch.setenv("COURSE_PATH", str(path.parents[1]))
         store = _mock_store()
         with patch(
             "wiederholen.school.authoring.cues.__main__.R2CueStore", return_value=store
@@ -185,10 +187,10 @@ async def test_a_failed_generation_does_not_stop_the_run(
         }
     }
     with (
-        tmp_yaml_file(exercises, filename="exercises.yaml") as path,
+        tmp_yaml_file(exercises, filename="exercises/prepositions.yaml") as path,
         tmp_yaml_file(_in_area(topics_data), filename="topics.yaml"),
     ):
-        monkeypatch.setenv("COURSE_PATH", str(path.parent))
+        monkeypatch.setenv("COURSE_PATH", str(path.parents[1]))
         store = _mock_store(existing_url=None)
         generate = AsyncMock(side_effect=[httpx.HTTPError("boom"), b"jpeg-bytes"])
         with (
