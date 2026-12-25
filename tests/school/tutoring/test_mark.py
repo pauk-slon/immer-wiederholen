@@ -8,7 +8,7 @@ from wiederholen.school.tutoring import Mark, RecallMode, Tutor
 def test_check_returns_none_recall_without_recall_field() -> None:
     exercise = make_exercise(answer="auf", recalls=False)
     mark = Tutor(Course([exercise]), {}).check_answer(exercise, "auf")
-    assert mark == Mark(is_correct=True, recall=RecallMode.none)
+    assert mark == Mark(is_correct=True, is_new=True, recall=RecallMode.none)
 
 
 def test_check_returns_required_recall_on_wrong_answer_to_a_known_pair() -> None:
@@ -18,13 +18,13 @@ def test_check_returns_required_recall_on_wrong_answer_to_a_known_pair() -> None
 
     mark = tutor.check_answer(exercise, "für")
 
-    assert mark == Mark(is_correct=False, recall=RecallMode.required)
+    assert mark == Mark(is_correct=False, is_new=False, recall=RecallMode.required)
 
 
 def test_check_returns_optional_recall_on_wrong_first_answer_to_a_pair() -> None:
     exercise = make_exercise(answer="auf", recalls=True)
     mark = Tutor(Course([exercise]), {}).check_answer(exercise, "für")
-    assert mark == Mark(is_correct=False, recall=RecallMode.optional)
+    assert mark == Mark(is_correct=False, is_new=True, recall=RecallMode.optional)
 
 
 def test_a_pair_scheduled_by_a_link_is_still_new() -> None:
@@ -42,12 +42,13 @@ def test_a_pair_scheduled_by_a_link_is_still_new() -> None:
     mark = Tutor(Course([exercise]), student_record).check_answer(exercise, "für")
 
     assert mark.recall == RecallMode.optional
+    assert mark.is_new is True
 
 
 def test_check_returns_optional_recall_on_correct_answer_with_recall() -> None:
     exercise = make_exercise(answer="auf", recalls=True)
     mark = Tutor(Course([exercise]), {}).check_answer(exercise, "auf")
-    assert mark == Mark(is_correct=True, recall=RecallMode.optional)
+    assert mark == Mark(is_correct=True, is_new=True, recall=RecallMode.optional)
 
 
 def test_check_requires_the_exact_option_in_a_multiple_choice_exercise() -> None:

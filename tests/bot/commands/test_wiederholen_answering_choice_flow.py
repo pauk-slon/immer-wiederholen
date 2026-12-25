@@ -16,7 +16,11 @@ from opentelemetry import trace as otel_trace
 
 from tests.plugins.aiogram import FeedCallbackQuery, FeedMessage
 from tests.plugins.curriculum import make_exercise
-from tests.plugins.student_record_book import ReadStudentRecord, SeedStudentRecord
+from tests.plugins.student_record_book import (
+    IntroducePairs,
+    ReadStudentRecord,
+    SeedStudentRecord,
+)
 from wiederholen.bot.commands.wiederholen import (
     NEXT_EXERCISE,
     RECALL,
@@ -111,10 +115,12 @@ class TestHandleAnswer:
         self,
         state: FSMContext,
         feed_message: FeedMessage,
+        introduce_pairs: IntroducePairs,
     ) -> None:
         exercise = make_exercise(
             answer="an den", distractors=["an dem", "auf den", "auf dem"]
         )
+        await introduce_pairs([exercise])
         await state.set_state(UserState.answering)
         await state.update_data(shown_exercise=exercise.to_dict())
 

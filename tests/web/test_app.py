@@ -352,6 +352,27 @@ async def test_check_answer_reports_wrong_answers_too(
         )
 
     assert response.json()["correct"] is False
+    assert response.json()["new"] is True
+
+
+async def test_check_answer_reports_a_known_pair_as_not_new(
+    web_app_factory: WebAppFactory,
+) -> None:
+    exercise = make_exercise(word="warten", answer="auf")
+    app = web_app_factory(Course([exercise]))
+
+    async with AsyncTestClient(app=app, base_url="https://testserver.local") as client:
+        await client.post("/api/exercise/next", json={"topics": ["government"]})
+        await client.post(
+            "/api/exercise/check", json={"answer": "auf", "topics": ["government"]}
+        )
+        await client.post("/api/exercise/next", json={"topics": ["government"]})
+        response = await client.post(
+            "/api/exercise/check", json={"answer": "für", "topics": ["government"]}
+        )
+
+    assert response.json()["correct"] is False
+    assert response.json()["new"] is False
 
 
 async def test_check_answer_reports_every_correct_answer(

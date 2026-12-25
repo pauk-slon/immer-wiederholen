@@ -14,7 +14,7 @@ All exercise endpoints take a JSON body and identify the learner by the session 
 | Endpoint | Body | Returns |
 |---|---|---|
 | `POST /api/exercise/next` | `topics`, `language` | the next exercise, or `null` if nothing is left today |
-| `POST /api/exercise/check` | `answer`, `topics`, `language` | `correct`, `answer` (the correct answers that the topic shows, separated by ` / `), `explanation`, `recall` (`none`, `optional`, `required`) |
+| `POST /api/exercise/check` | `answer`, `topics`, `language` | `correct`, `new` (the first answer to the pair), `answer` (the correct answers that the topic shows, separated by ` / `), `explanation`, `recall` (`none`, `optional`, `required`) |
 | `POST /api/exercise/recall` | `topics`, `language` | a recall with `question` and `hint` |
 | `POST /api/exercise/recall/check` | `answer`, `topics`, but no `language`, because the expected sentence is in the taught language | `correct`, `answer` |
 | `POST /api/client-error` | `step`, `status` | nothing (204, see [Error reports](#error-reports)) |
@@ -154,7 +154,7 @@ When the widget adds a card, it removes the buttons of the previous card. This i
 
 ### Answering and recalls
 
-After an answer, the result card shows the verdict and the explanation. Its buttons depend on `recall`, which is always `none` without the `recall` attribute:
+After an answer, the result card shows the verdict and the explanation. A wrong answer with `new` gets the sign of a first meeting and no verdict words, as in the bot (see [Bot](bot.md#answering)). Its buttons depend on `recall`, which is always `none` without the `recall` attribute:
 
 - **`none`.** The card shows "Next".
 - **`optional`** (right answer, or a wrong first answer to the pair). The card shows "Drill" and "Next".

@@ -92,6 +92,7 @@ class CheckAnswerRequest:
 @dataclass
 class CheckAnswerResponse:
     correct: bool
+    new: bool
     recall: str
     answer: str
     explanation: str
@@ -335,6 +336,7 @@ async def check_answer(
     return Response(
         CheckAnswerResponse(
             correct=mark.is_correct,
+            new=mark.is_new,
             recall=mark.recall.value,
             answer=course.shown_answer_text(shown_exercise),
             explanation=shown_exercise.explanation[language],

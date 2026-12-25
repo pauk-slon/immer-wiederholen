@@ -28,8 +28,10 @@ async def test_correct_answer_shows_success_text(
 async def test_wrong_answer_shows_correct_answer(
     state: FSMContext,
     feed_message: FeedMessage,
+    introduce_pairs: IntroducePairs,
 ) -> None:
     exercise = make_exercise(distractors=[])
+    await introduce_pairs([exercise])
     await state.set_state(UserState.answering)
     await state.update_data(shown_exercise=exercise.to_dict())
 
@@ -39,6 +41,21 @@ async def test_wrong_answer_shows_correct_answer(
     assert requests[0].text.startswith(RU.wrong_mark)
     assert exercise.answer[0] in requests[0].text
     assert requests[0].text.endswith(f"\n\n{exercise.explanation['ru']}")
+
+
+async def test_a_wrong_first_answer_is_a_first_meeting(
+    state: FSMContext,
+    feed_message: FeedMessage,
+) -> None:
+    exercise = make_exercise(distractors=[])
+    await state.set_state(UserState.answering)
+    await state.update_data(shown_exercise=exercise.to_dict())
+
+    requests = await feed_message("falsch", course=Course([exercise]))
+
+    assert requests[0].text.startswith(
+        f"{RU.learn_mark} {RU.wrong.format(answer='<u>auf</u>')}"
+    )
 
 
 async def test_the_explanation_is_escaped(
@@ -230,8 +247,10 @@ async def test_recall_button_after_correct_answer_with_recall(
 async def test_wrong_answer_with_extra_letters_strikes_them_through(
     state: FSMContext,
     feed_message: FeedMessage,
+    introduce_pairs: IntroducePairs,
 ) -> None:
     exercise = make_exercise(answer="Kinder", distractors=[])
+    await introduce_pairs([exercise])
     await state.set_state(UserState.answering)
     await state.update_data(shown_exercise=exercise.to_dict())
 
