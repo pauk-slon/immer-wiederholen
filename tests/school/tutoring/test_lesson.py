@@ -389,6 +389,7 @@ def test_a_finished_lesson_reports_its_correct_answers_and_the_streak_day() -> N
         extends_streak=True,
         given_exercise_keys=(shown[0].content_key, shown[1].content_key),
         wrong_exercise_keys=(shown[1].content_key,),
+        first_answer_exercise_keys=(shown[0].content_key, shown[1].content_key),
     )
 
 
@@ -408,6 +409,7 @@ def test_a_lesson_on_the_same_day_as_the_last_one_adds_no_streak_day() -> None:
         extends_streak=False,
         given_exercise_keys=(exercise.content_key,),
         wrong_exercise_keys=(),
+        first_answer_exercise_keys=(exercise.content_key,),
     )
 
 
@@ -452,6 +454,7 @@ def test_a_skipped_exercise_leaves_the_lesson_size(
         extends_streak=True,
         given_exercise_keys=(warten.content_key, denken.content_key),
         wrong_exercise_keys=(),
+        first_answer_exercise_keys=(warten.content_key, denken.content_key),
     )
     span = exporter.get_finished_spans()[0]
     assert _lesson_events(span) == [
@@ -459,7 +462,7 @@ def test_a_skipped_exercise_leaves_the_lesson_size(
     ]
 
 
-def test_a_lesson_keeps_the_given_and_wrong_keys_after_taking_them() -> None:
+def test_a_lesson_keeps_the_given_wrong_and_first_answer_keys() -> None:
     now = datetime.now(UTC)
     data: dict = {}
     lesson = Lesson(data, now=now)
@@ -473,6 +476,7 @@ def test_a_lesson_keeps_the_given_and_wrong_keys_after_taking_them() -> None:
     assert data["exercise_keys"] == ["c"]
     assert lesson.given_exercise_keys == ["a", "b"]
     assert lesson.wrong_exercise_keys == ["a"]
+    assert lesson.first_answer_exercise_keys == ["a"]
     assert lesson.new == 1
 
 
@@ -485,11 +489,13 @@ def test_a_malformed_list_of_given_keys_counts_as_empty() -> None:
             "exercise_keys": ["a"],
             "given_exercise_keys": "not a list",
             "wrong_exercise_keys": [1, None],
+            "first_answer_exercise_keys": {"a": 1},
         },
         now=now,
     )
 
     assert lesson.given_exercise_keys == []
     assert lesson.wrong_exercise_keys == []
+    assert lesson.first_answer_exercise_keys == []
     assert lesson.take_exercise_key() == "a"
     assert lesson.given_exercise_keys == ["a"]

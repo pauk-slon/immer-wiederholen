@@ -262,6 +262,7 @@ def _get_finished_lesson(tutor: Tutor, mark: Mark) -> dict | None:
         "practice_days": streak.practice_days if streak is not None else None,
         "exercise_keys": list(finished_lesson.given_exercise_keys),
         "wrong_exercise_keys": list(finished_lesson.wrong_exercise_keys),
+        "first_answer_exercise_keys": list(finished_lesson.first_answer_exercise_keys),
     }
 
 

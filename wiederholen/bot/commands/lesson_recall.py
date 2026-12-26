@@ -345,12 +345,19 @@ async def _start(
         return
     client = _require_client(anthropic_client)
     wrong_exercise_keys = frozenset(finished_lesson.get("wrong_exercise_keys", []))
+    first_answer_exercise_keys = frozenset(
+        finished_lesson.get("first_answer_exercise_keys", [])
+    )
     with default_tracer.start_as_current_span(
         "lesson_recall.generate",
         attributes={
             "lesson_recall.exercises": len(exercises),
             "lesson_recall.wrong_exercises": sum(
                 exercise.content_key in wrong_exercise_keys for exercise in exercises
+            ),
+            "lesson_recall.first_answer_exercises": sum(
+                exercise.content_key in first_answer_exercise_keys
+                for exercise in exercises
             ),
         },
     ) as span:
@@ -360,6 +367,7 @@ async def _start(
                     client,
                     exercises,
                     wrong_exercise_keys=wrong_exercise_keys,
+                    first_answer_exercise_keys=first_answer_exercise_keys,
                     guide=course.lesson_recall_guide_for(language),
                     language=language,
                 )
@@ -368,7 +376,9 @@ async def _start(
             lesson_recall = None
         else:
             span.set_attribute("lesson_recall.sentences", len(lesson_recall.sentences))
-            _record_exercises(span, lesson_recall, wrong_exercise_keys)
+            _record_exercises(
+                span, lesson_recall, wrong_exercise_keys, first_answer_exercise_keys
+            )
             # Counted even if the chat moved on, because the model call is paid
             await state.update_data(count_lesson_recall(await state.get_data()))
     if not await _is_still_current(
@@ -459,7 +469,10 @@ async def handle_start(
 
 
 def _record_exercises(
-    span: Span, lesson_recall: LessonRecall, wrong_exercise_keys: frozenset[str]
+    span: Span,
+    lesson_recall: LessonRecall,
+    wrong_exercise_keys: frozenset[str],
+    first_answer_exercise_keys: frozenset[str],
 ) -> None:
     used = lesson_recall.used_exercise_indexes()
     for index, exercise in enumerate(lesson_recall.exercises):
@@ -470,6 +483,7 @@ def _record_exercises(
                 "topic": exercise.topic,
                 "used": index in used,
                 "answered_wrong": exercise.content_key in wrong_exercise_keys,
+                "first_answer": exercise.content_key in first_answer_exercise_keys,
             },
         )
 
