@@ -233,9 +233,14 @@ class TranslationCheck:
 _TOOLS: Final[list[ToolParam]] = [_GENERATION_TOOL, _CHECK_TOOL]
 
 
-def _system(rules: str, guide: str) -> list[TextBlockParam]:
+def _system(rules: str, guide: Sequence[str]) -> list[TextBlockParam]:
+    # A breakpoint after each part of the guide, so that the languages of a
+    # course share the cached common part (docs/authoring.md)
     return [
-        {"type": "text", "text": guide, "cache_control": {"type": "ephemeral"}},
+        *(
+            TextBlockParam(type="text", text=part, cache_control={"type": "ephemeral"})
+            for part in guide
+        ),
         {"type": "text", "text": rules},
     ]
 
@@ -287,7 +292,7 @@ async def _call_tool(
     client: AsyncAnthropic,
     *,
     rules: str,
-    guide: str,
+    guide: Sequence[str],
     tool_name: str,
     prompt: str,
     max_tokens: int,
@@ -368,7 +373,7 @@ async def generate_lesson_recall(
     exercises: Sequence[Exercise],
     *,
     wrong_exercise_keys: Collection[str],
-    guide: str,
+    guide: Sequence[str],
     language: Language,
 ) -> LessonRecall:
     if not exercises:
@@ -422,7 +427,7 @@ async def check_translation(
     sentence_index: int,
     answer: str,
     *,
-    guide: str,
+    guide: Sequence[str],
 ) -> TranslationCheck:
     sentence = lesson_recall.sentences[sentence_index]
     language = lesson_recall.language

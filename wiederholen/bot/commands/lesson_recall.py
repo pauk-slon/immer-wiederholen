@@ -128,13 +128,11 @@ def _next_exercise_button(locale: Locale) -> InlineKeyboardButton:
     )
 
 
-def _require_setup(
-    anthropic_client: AsyncAnthropic | None, course: Course
-) -> tuple[AsyncAnthropic, str]:
-    # check_lesson_recall_config() stops the bot at startup without them
+def _require_client(anthropic_client: AsyncAnthropic | None) -> AsyncAnthropic:
+    # check_lesson_recall_config() stops the bot at startup without it, or
+    # without the course's lesson_recall.md
     assert anthropic_client is not None
-    assert course.lesson_recall_guide is not None
-    return anthropic_client, course.lesson_recall_guide
+    return anthropic_client
 
 
 def _lesson_recall_locale(data: dict) -> Locale:
@@ -345,7 +343,7 @@ async def _start(
             student_identity_store,
         )
         return
-    client, guide = _require_setup(anthropic_client, course)
+    client = _require_client(anthropic_client)
     wrong_exercise_keys = frozenset(finished_lesson.get("wrong_exercise_keys", []))
     with default_tracer.start_as_current_span(
         "lesson_recall.generate",
@@ -362,7 +360,7 @@ async def _start(
                     client,
                     exercises,
                     wrong_exercise_keys=wrong_exercise_keys,
-                    guide=guide,
+                    guide=course.lesson_recall_guide_for(language),
                     language=language,
                 )
         except AIGenerationError as error:
@@ -526,7 +524,7 @@ async def _check(
     anthropic_client: AsyncAnthropic | None,
     answer: str,
 ) -> None:
-    client, guide = _require_setup(anthropic_client, course)
+    client = _require_client(anthropic_client)
     data = await state.get_data()
     lesson_recall = LessonRecall.from_dict(data[_LESSON_RECALL_KEY])
     locale = LOCALES[lesson_recall.language]
@@ -547,7 +545,11 @@ async def _check(
         try:
             async with show_typing_while(_bot(message), message.chat.id):
                 check = await check_translation(
-                    client, lesson_recall, position, answer, guide=guide
+                    client,
+                    lesson_recall,
+                    position,
+                    answer,
+                    guide=course.lesson_recall_guide_for(lesson_recall.language),
                 )
         except AIGenerationError as error:
             span.set_attribute("lesson_recall.failure", str(error))

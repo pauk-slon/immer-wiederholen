@@ -1,5 +1,6 @@
 import time
 from collections.abc import Iterator
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from unittest.mock import AsyncMock, Mock, call, patch
@@ -290,7 +291,7 @@ async def test_the_start_sends_the_lesson_and_shows_the_first_sentence(
         finished_lesson["wrong_exercise_keys"]
     )
     assert len(kwargs["wrong_exercise_keys"]) == 1
-    assert kwargs["guide"] == GUIDE
+    assert kwargs["guide"] == (GUIDE,)
     assert kwargs["language"] == "ru"
     (sentence,) = _sent(requests)
     assert sentence.text == "1/2 ✍️ Переведите:\nПервая фраза."
@@ -545,7 +546,7 @@ async def test_a_translation_is_checked(
     assert args[0] is client
     assert args[1] == generate.return_value
     assert args[2:] == (0, "Wir warten.")
-    assert kwargs == {"guide": GUIDE}
+    assert kwargs == {"guide": (GUIDE,)}
     [result] = _sent(requests)
     assert result.text == f"{RU.correct_mark} {RU.correct}"
 
@@ -1101,6 +1102,35 @@ async def test_the_check_uses_the_language_of_the_start(
     requests = await send.message("Wir warten.")
 
     assert _sent(requests)[-1].text == "✅ Correct!"
+
+
+async def test_the_task_and_the_check_get_the_language_part_of_the_start(
+    send: Any, state: FSMContext, generate: AsyncMock, check: AsyncMock
+) -> None:
+    course = replace(
+        COURSE, lesson_recall_guide_parts={"ru": "Russian", "en": "English"}
+    )
+    await _finish_lesson(send, state, course=course)
+    await send.callback(LESSON_RECALL, course=course)
+    await state.update_data(language="en")
+
+    await send.message("Wir warten.", course=course)
+
+    assert generate.call_args.kwargs["guide"] == (GUIDE, "Russian")
+    assert check.call_args.kwargs["guide"] == (GUIDE, "Russian")
+
+
+async def test_a_language_outside_the_course_gets_the_default_language_part(
+    send: Any, state: FSMContext, generate: AsyncMock
+) -> None:
+    course = replace(COURSE, lesson_recall_guide_parts={"ru": "Russian"})
+    await state.update_data(language="tr")
+    await _finish_lesson(send, state, course=course)
+
+    await send.callback(LESSON_RECALL, course=course)
+
+    assert generate.call_args.kwargs["guide"] == (GUIDE, "Russian")
+    assert generate.call_args.kwargs["language"] == "ru"
 
 
 async def test_the_spans_record_the_generation_and_the_check(

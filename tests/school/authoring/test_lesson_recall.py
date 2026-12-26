@@ -24,7 +24,7 @@ from wiederholen.school.authoring.lesson_recall import (
 from wiederholen.school.curriculum import Exercise, Pair
 from wiederholen.school.i18n import LANGUAGES
 
-GUIDE = "# Guide\n\nWrite two sentences."
+GUIDE = ("# Guide\n\nWrite two sentences.",)
 
 WARTEN = make_exercise(word="warten", topic="verb_preposition", answer="auf")
 HOFFEN = make_exercise(word="hoffen", topic="verb_preposition", answer="auf")
@@ -133,7 +133,7 @@ async def test_generation_sends_the_rules_the_guide_and_the_exercises() -> None:
     guide, rules = request["system"]
     assert guide == {
         "type": "text",
-        "text": GUIDE,
+        "text": GUIDE[0],
         "cache_control": {"type": "ephemeral"},
     }
     assert "cache_control" not in rules
@@ -465,6 +465,31 @@ async def test_a_check_has_the_cached_prefix_of_the_generation() -> None:
     assert check["system"][0] == generation["system"][0]
 
 
+async def test_each_part_of_the_guide_is_a_cached_block_before_the_rules() -> None:
+    client = _make_client(_task(_sentence()))
+
+    await generate_lesson_recall(
+        client,
+        LESSON,
+        wrong_exercise_keys=(),
+        guide=("Common", "## Rules for Russian"),
+        language="ru",
+    )
+
+    common, language_part, rules = _request(client)["system"]
+    assert common == {
+        "type": "text",
+        "text": "Common",
+        "cache_control": {"type": "ephemeral"},
+    }
+    assert language_part == {
+        "type": "text",
+        "text": "## Rules for Russian",
+        "cache_control": {"type": "ephemeral"},
+    }
+    assert "cache_control" not in rules
+
+
 async def test_a_check_sends_the_sentence_its_exercises_and_the_answer() -> None:
     client = _make_client(_verdict({"correct": True, "explanation": ""}))
 
@@ -473,7 +498,7 @@ async def test_a_check_sends_the_sentence_its_exercises_and_the_answer() -> None
     client.with_options.assert_called_once_with(timeout=_CHECK_TIMEOUT, max_retries=0)
     request = _request(client)
     guide, rules = request["system"]
-    assert guide["text"] == GUIDE
+    assert guide["text"] == GUIDE[0]
     assert f"Call {_CHECK_TOOL_NAME} once." in rules["text"]
     assert "The list of mistakes is separate." in rules["text"]
     assert "The explanation never mentions the reference." in rules["text"]

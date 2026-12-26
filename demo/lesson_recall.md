@@ -32,7 +32,7 @@ A translation is correct if it is correct German and keeps the meaning of the se
 
 ## The explanation
 
-Write the explanation in the learner's language. In Russian, address the learner as "вы".
+Write the explanation in the learner's language.
 
 - If the translation has no mistake, give no explanation.
 - Otherwise name each mistake and its fix, in one or two short sentences. Start with the practiced form.
@@ -43,7 +43,7 @@ Write the explanation in the learner's language. In Russian, address the learner
 
 Each sentence has an explanation for a learner who doesn't know how to translate it.
 
-- Write it in the learner's language. In Russian, address the learner as "вы".
+- Write it in the learner's language.
 - Name the practiced form and how the sentence uses it, in one or two short sentences.
 - Explain only the practiced forms, not the rest of the sentence.
 
