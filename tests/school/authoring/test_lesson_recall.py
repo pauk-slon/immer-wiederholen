@@ -80,10 +80,18 @@ def _sentence(
 
 
 async def _generate(
-    client: Mock, *, wrong: frozenset[str] = frozenset()
+    client: Mock,
+    *,
+    wrong: frozenset[str] = frozenset(),
+    first_answer: frozenset[str] = frozenset(),
 ) -> tuple[LessonRecallSentence, ...]:
     lesson_recall = await generate_lesson_recall(
-        client, LESSON, wrong_exercise_keys=wrong, guide=GUIDE, language="ru"
+        client,
+        LESSON,
+        wrong_exercise_keys=wrong,
+        first_answer_exercise_keys=first_answer,
+        guide=GUIDE,
+        language="ru",
     )
     return lesson_recall.sentences
 
@@ -97,7 +105,12 @@ async def test_returns_the_sentences_with_the_exercises_and_the_language() -> No
     )
 
     lesson_recall = await generate_lesson_recall(
-        client, LESSON, wrong_exercise_keys=(), guide=GUIDE, language="ru"
+        client,
+        LESSON,
+        wrong_exercise_keys=(),
+        first_answer_exercise_keys=(),
+        guide=GUIDE,
+        language="ru",
     )
 
     assert lesson_recall == LessonRecall(
@@ -121,7 +134,11 @@ async def test_returns_the_sentences_with_the_exercises_and_the_language() -> No
 async def test_generation_sends_the_rules_the_guide_and_the_exercises() -> None:
     client = _make_client(_task(_sentence()))
 
-    await _generate(client, wrong=frozenset({HOFFEN.content_key}))
+    await _generate(
+        client,
+        wrong=frozenset({HOFFEN.content_key}),
+        first_answer=frozenset({WARTEN.content_key, HOFFEN.content_key}),
+    )
 
     client.with_options.assert_called_once_with(
         timeout=_GENERATION_TIMEOUT, max_retries=0
@@ -147,8 +164,12 @@ async def test_generation_sends_the_rules_the_guide_and_the_exercises() -> None:
         in prompt
     )
     assert f"explanation: {WARTEN.explanation['ru']}" in prompt
+    first_answer = "the learner answered this word and topic for the first time: yes"
     assert prompt.count("answered wrong in the lesson: yes") == 1
-    assert prompt.rstrip().endswith("answered wrong in the lesson: yes")
+    assert prompt.count(first_answer) == 2
+    assert prompt.rstrip().endswith(
+        f"answered wrong in the lesson: yes\n{first_answer}"
+    )
 
 
 async def test_several_answers_are_all_shown() -> None:
@@ -156,7 +177,12 @@ async def test_several_answers_are_all_shown() -> None:
     client = _make_client(_task(_sentence()))
 
     await generate_lesson_recall(
-        client, [komm], wrong_exercise_keys=(), guide=GUIDE, language="en"
+        client,
+        [komm],
+        wrong_exercise_keys=(),
+        first_answer_exercise_keys=(),
+        guide=GUIDE,
+        language="en",
     )
 
     prompt = _request(client)["messages"][0]["content"]
@@ -180,6 +206,7 @@ async def test_an_arabic_task_is_in_modern_standard_arabic() -> None:
         client,
         [exercise],
         wrong_exercise_keys=(),
+        first_answer_exercise_keys=(),
         guide=GUIDE,
         language="ar",
     )
@@ -340,7 +367,12 @@ async def test_an_api_error_fails() -> None:
 async def test_a_lesson_recall_needs_exercises() -> None:
     with pytest.raises(ValueError, match="exercises"):
         await generate_lesson_recall(
-            _make_client(), [], wrong_exercise_keys=(), guide=GUIDE, language="ru"
+            _make_client(),
+            [],
+            wrong_exercise_keys=(),
+            first_answer_exercise_keys=(),
+            guide=GUIDE,
+            language="ru",
         )
 
 
@@ -472,6 +504,7 @@ async def test_each_part_of_the_guide_is_a_cached_block_before_the_rules() -> No
         client,
         LESSON,
         wrong_exercise_keys=(),
+        first_answer_exercise_keys=(),
         guide=("Common", "## Rules for Russian"),
         language="ru",
     )

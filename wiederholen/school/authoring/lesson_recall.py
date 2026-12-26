@@ -251,6 +251,7 @@ def _describe_exercise(
     language: Language,
     *,
     answered_wrong: bool = False,
+    first_answer: bool = False,
 ) -> str:
     lines = [
         f"Exercise {number}",
@@ -262,6 +263,8 @@ def _describe_exercise(
     ]
     if answered_wrong:
         lines.append("answered wrong in the lesson: yes")
+    if first_answer:
+        lines.append("the learner answered this word and topic for the first time: yes")
     return "\n".join(lines)
 
 
@@ -373,6 +376,7 @@ async def generate_lesson_recall(
     exercises: Sequence[Exercise],
     *,
     wrong_exercise_keys: Collection[str],
+    first_answer_exercise_keys: Collection[str],
     guide: Sequence[str],
     language: Language,
 ) -> LessonRecall:
@@ -388,6 +392,7 @@ async def generate_lesson_recall(
                     exercise,
                     language,
                     answered_wrong=exercise.content_key in wrong_exercise_keys,
+                    first_answer=exercise.content_key in first_answer_exercise_keys,
                 )
                 for number, exercise in enumerate(exercises, start=1)
             ),

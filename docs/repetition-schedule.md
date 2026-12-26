@@ -135,7 +135,7 @@ A wrong answer marks the exercise that the lesson gave last. A given exercise ca
 A lesson isn't part of the student record. Each frontend keeps its own lesson next to the exercise that it shows (see [Storage and identity](storage.md#chat-state) and [ADR 0026](adr/0026-lessons-in-conversation-state.md)).
 
 ```json
-{"active_at": "2026-11-14T18:05:12+00:00", "size": 5, "exercise_keys": ["3f9a…", "b21c…"], "given_exercise_keys": ["07de…", "5c18…", "e4a2…"], "wrong_exercise_keys": ["5c18…"], "correct": 2}
+{"active_at": "2026-11-14T18:05:12+00:00", "size": 5, "exercise_keys": ["3f9a…", "b21c…"], "given_exercise_keys": ["07de…", "5c18…", "e4a2…"], "wrong_exercise_keys": ["5c18…"], "first_answer_exercise_keys": ["5c18…", "e4a2…"], "correct": 2}
 ```
 
 | Field | Meaning |
@@ -145,6 +145,7 @@ A lesson isn't part of the student record. Each frontend keeps its own lesson ne
 | `exercise_keys` | the keys of the exercises that the lesson hasn't given yet |
 | `given_exercise_keys` | the keys of the exercises that the lesson gave, the shown one included |
 | `wrong_exercise_keys` | the keys of the given exercises with a wrong answer |
+| `first_answer_exercise_keys` | the keys of the given exercises with the first answer to their pair |
 | `correct` | the number of correct answers in the lesson. It is absent before the first correct answer |
 | `finished` | `true` after the answer to the last exercise. It is absent before |
 

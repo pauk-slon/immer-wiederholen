@@ -189,6 +189,19 @@ def _summary(requests: list[Any]) -> SendMessage:
     return summary
 
 
+async def test_a_lesson_finished_before_first_answers_were_kept_marks_none(
+    send: Any, state: FSMContext, generate: AsyncMock
+) -> None:
+    await _finish_lesson(send, state)
+    data = await state.get_data()
+    del data["finished_lesson"]["first_answer_exercise_keys"]
+    await state.set_data(data)
+
+    await send.callback(LESSON_RECALL)
+
+    assert generate.call_args.kwargs["first_answer_exercise_keys"] == frozenset()
+
+
 async def test_the_summary_has_only_the_practice_button(
     send: Any, state: FSMContext, generate: AsyncMock
 ) -> None:
@@ -291,6 +304,9 @@ async def test_the_start_sends_the_lesson_and_shows_the_first_sentence(
         finished_lesson["wrong_exercise_keys"]
     )
     assert len(kwargs["wrong_exercise_keys"]) == 1
+    assert kwargs["first_answer_exercise_keys"] == frozenset(
+        finished_lesson["exercise_keys"]
+    )
     assert kwargs["guide"] == (GUIDE,)
     assert kwargs["language"] == "ru"
     (sentence,) = _sent(requests)
@@ -1176,6 +1192,7 @@ async def test_the_spans_record_the_generation_and_the_check(
     assert dict(generation.attributes or {}) == {
         "lesson_recall.exercises": 4,
         "lesson_recall.wrong_exercises": 1,
+        "lesson_recall.first_answer_exercises": 4,
         "lesson_recall.sentences": 2,
     }
     exercises = [event.attributes or {} for event in generation.events]
@@ -1184,6 +1201,7 @@ async def test_the_spans_record_the_generation_and_the_check(
     assert [e["used"] for e in exercises] == [True, False, True, False]
     assert all(e["topic"] == "government" for e in exercises)
     assert sum(bool(e["answered_wrong"]) for e in exercises) == 1
+    assert all(e["first_answer"] for e in exercises)
     assert corrected.name == "lesson_recall.check"
     assert dict(corrected.attributes or {}) == {
         "lesson_recall.sentence_topics": ("government",),

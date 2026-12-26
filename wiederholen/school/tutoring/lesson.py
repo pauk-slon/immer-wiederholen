@@ -14,11 +14,13 @@ class Lesson:
     _ACTIVE_AT_KEY: Final = "active_at"
     _SIZE_KEY: Final = "size"
     _EXERCISE_KEYS_KEY: Final = "exercise_keys"
-    # The keys that the lesson gave and the keys of the wrong answers, for a
-    # lesson recall (ADR 0031). take_exercise_key() removes the keys that it
-    # gives from exercise_keys, so the lesson keeps them here
+    # The keys that the lesson gave, the keys of the wrong answers and the
+    # keys of the first answers to pairs, for a lesson recall (ADR 0031).
+    # take_exercise_key() removes the keys that it gives from exercise_keys,
+    # so the lesson keeps them here
     _GIVEN_EXERCISE_KEYS_KEY: Final = "given_exercise_keys"
     _WRONG_EXERCISE_KEYS_KEY: Final = "wrong_exercise_keys"
+    _FIRST_ANSWER_EXERCISE_KEYS_KEY: Final = "first_answer_exercise_keys"
     _FINISHED_KEY: Final = "finished"
     _CORRECT_KEY: Final = "correct"
     _NEW_KEY: Final = "new"
@@ -75,6 +77,10 @@ class Lesson:
         return self._get_keys(self._WRONG_EXERCISE_KEYS_KEY)
 
     @property
+    def first_answer_exercise_keys(self) -> list[str]:
+        return self._get_keys(self._FIRST_ANSWER_EXERCISE_KEYS_KEY)
+
+    @property
     def size(self) -> int:
         size = self._data.get(self._SIZE_KEY)
         return size if isinstance(size, int) else 0
@@ -115,14 +121,18 @@ class Lesson:
         if not self._is_started() or self._data.get(self._FINISHED_KEY):
             return
         self._touch()
+        # The answer is to the exercise that the lesson gave last: each
+        # frontend keeps the lesson next to the exercise that it shows
+        given_exercise_keys = self.given_exercise_keys
+        answered_key = given_exercise_keys[-1] if given_exercise_keys else None
         if is_new:
             self._data[self._NEW_KEY] = self.new + 1
+            if answered_key is not None:
+                self._append_key(self._FIRST_ANSWER_EXERCISE_KEYS_KEY, answered_key)
         if is_correct:
             self._data[self._CORRECT_KEY] = self.correct + 1
-        elif given_exercise_keys := self.given_exercise_keys:
-            # The answer is to the exercise that the lesson gave last: each
-            # frontend keeps the lesson next to the exercise that it shows
-            self._append_key(self._WRONG_EXERCISE_KEYS_KEY, given_exercise_keys[-1])
+        elif answered_key is not None:
+            self._append_key(self._WRONG_EXERCISE_KEYS_KEY, answered_key)
 
     def start(self, exercise_keys: list[str]) -> None:
         self._data.clear()
@@ -133,6 +143,7 @@ class Lesson:
                 self._EXERCISE_KEYS_KEY: list(exercise_keys),
                 self._GIVEN_EXERCISE_KEYS_KEY: [],
                 self._WRONG_EXERCISE_KEYS_KEY: [],
+                self._FIRST_ANSWER_EXERCISE_KEYS_KEY: [],
             }
         )
 
