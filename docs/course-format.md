@@ -1,6 +1,6 @@
 # Course format
 
-A course is a directory of YAML files and one optional Markdown file. The bot and the web app load it once at startup from the directory in the `COURSE_PATH` environment variable, which defaults to `data`.
+A course is a directory of YAML files and optional Markdown files. The bot and the web app load it once at startup from the directory in the `COURSE_PATH` environment variable, which defaults to `data`.
 
 | File or directory | Required | What it holds |
 |---|---|---|
@@ -9,7 +9,7 @@ A course is a directory of YAML files and one optional Markdown file. The bot an
 | `topics.yaml` | yes | areas, topic groups, links between topics, per-topic settings |
 | `bot.yaml` | no | the bot's Telegram name and descriptions |
 | `lesson_recall.md` | no | the guide for a lesson recall |
-| `lesson_recall.<language>.md` | no | the rules of the guide for the learners of one language |
+| `lesson_recall.<language>.md` | no | the language part of the guide for one language |
 
 [`demo/`](https://github.com/pauk-slon/immer-wiederholen/tree/main/demo) is a small working course that uses every field and setting below. Locally, `docker compose up` runs it by default.
 
@@ -381,7 +381,7 @@ Name the subject of the course in the greeting, and say how the learner practice
 
 **Bot only.** `lesson_recall.md` is the course's guide for a lesson recall. A lesson recall is a short task after a lesson. In the first version, the learner translates sentences from their language into the taught language (see [Glossary](glossary.md#the-course)). A model writes the sentences from the exercises of the lesson and checks each translation (see [ADR 0031](adr/0031-model-writes-and-checks-a-lesson-recall.md)).
 
-The model gets the whole file as text, so write it for the model, in English. The guide holds the method of the course:
+The model gets the guide as text, so write it for the model, in English. The guide holds the method of the course:
 
 - the taught language, which the learner translates into
 - how to write the task, such as the number of sentences and how many exercises one sentence uses
@@ -389,7 +389,7 @@ The model gets the whole file as text, so write it for the model, in English. Th
 - what a sentence must be: new, never a copy of an exercise sentence, natural in the learner's language, without words of the taught language and without hints
 - what each topic practices, so the model knows which form a sentence must contain
 - when a translation is correct
-- what the explanation of a wrong translation says, and in which form it addresses the learner
+- what the explanation of a wrong translation says, and in which form it addresses the learner (in a language part, see [Language parts](#language-parts))
 - what the explanation of a sentence says to a learner who doesn't know how to translate it
 - how to correct a wrong translation, for example with the smallest changes to the learner's answer
 - the topics whose mistakes the check lists, in a separate section
@@ -402,9 +402,11 @@ The guide refers to the topics of the course, so it changes with them. A course 
 
 ### Language parts
 
-Many rules depend on the learner's language, not on the course. Examples are the form of address, how a sentence shows the German article, and du, ihr or Sie. Put such rules into a language part, `lesson_recall.<language>.md`, such as `lesson_recall.tr.md`. `lesson_recall.md` is then the common part. Every learner gets the common part. Only the learners of the language get its language part. Write the examples of a language part in that language. The model tends to copy an example in another language word for word, even where a native speaker says it differently.
+Many rules depend on the learner's language, not on the course. Examples are the form of address, how a sentence shows the German article, and the choice between du, ihr and Sie. Put such rules into a language part, `lesson_recall.<language>.md`, such as `lesson_recall.tr.md`. `lesson_recall.md` is then the common part. Every learner gets the common part. Only the learners of the language get its language part. Write the examples of a language part in that language. The model tends to translate an example into the learner's language word for word, even where a native speaker says it differently.
 
-A language part is optional for each language. A learner of a language without a language part gets the common part only. A lesson recall keeps the language of its start, so its task and its checks get the same language part. A learner whose language the course doesn't have gets the language part of `default_language`.
+The course has a file for each language part, not a section for each language in one file. With sections, the model would get the rules of every language and would have to skip the rules that don't apply.
+
+A language part is optional for each language. A learner of a language without a language part gets the common part only. A lesson recall keeps the language that the learner had at its start. So its task and its checks get the same language part, even if the learner changes the language between them. A learner whose language the course doesn't have gets the language part of `default_language`.
 
 The model gets the common part, then the language part. The engine adds no heading between them, so start a language part with a heading of its own, such as "## Rules for Turkish".
 
@@ -412,7 +414,10 @@ The course fails to load in these cases:
 
 - A language part is empty.
 - The course has a language part but no `lesson_recall.md`.
-- The code in the name of a file `lesson_recall.*.md` isn't a language of the bot, or it isn't in `languages` of `course.yaml`. So keep a draft outside the course directory or under another name, such as `draft_lesson_recall.md`.
+- The code in the name of a file `lesson_recall.*.md` isn't a language of the bot.
+- The code in the name of a language part isn't a language of the course.
+
+So keep a draft outside the course directory or under another name, such as `draft_lesson_recall.md`. Unlike the texts of the course, a language part can't come before its language goes into `course.yaml`.
 
 The demo course has a [language part for Russian](https://github.com/pauk-slon/immer-wiederholen/blob/main/demo/lesson_recall.ru.md).
 
