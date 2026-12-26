@@ -913,8 +913,101 @@ class TestLessonRecallGuideLoading:
             Course.load(tmp_path)
 
     def test_a_restricted_course_keeps_the_guide(self) -> None:
-        course = Course([make_exercise()], lesson_recall_guide="Guide")
-        assert course.restricted_to([]).lesson_recall_guide == "Guide"
+        course = Course(
+            [make_exercise()],
+            lesson_recall_guide="Guide",
+            lesson_recall_guide_parts={"en": "English"},
+        )
+        restricted = course.restricted_to([])
+        assert restricted.lesson_recall_guide == "Guide"
+        assert restricted.lesson_recall_guide_parts == {"en": "English"}
+
+
+class TestLessonRecallGuidePartsLoading:
+    def test_a_course_without_a_guide_has_no_guide_for_a_language(self) -> None:
+        with pytest.raises(ValueError, match="no lesson_recall.md"):
+            Course([make_exercise()]).lesson_recall_guide_for("ru")
+
+    def test_loads_the_language_parts(
+        self,
+        tmp_path: Path,
+        tmp_yaml_file: TmpYamlFile,
+    ) -> None:
+        (tmp_path / "lesson_recall.md").write_text("Common", encoding="utf-8")
+        (tmp_path / "lesson_recall.en.md").write_text(
+            "\n## Rules for English\n", encoding="utf-8"
+        )
+        with tmp_yaml_file([], filename="exercises/government.yaml"):
+            course = Course.load(tmp_path)
+        assert course.lesson_recall_guide_parts == {"en": "## Rules for English"}
+        assert course.lesson_recall_guide_for("en") == (
+            "Common",
+            "## Rules for English",
+        )
+        assert course.lesson_recall_guide_for("ru") == ("Common",)
+
+    def test_a_course_without_language_parts_has_none(
+        self,
+        tmp_path: Path,
+        tmp_yaml_file: TmpYamlFile,
+    ) -> None:
+        (tmp_path / "lesson_recall.md").write_text("Common", encoding="utf-8")
+        with tmp_yaml_file([], filename="exercises/government.yaml"):
+            course = Course.load(tmp_path)
+        assert course.lesson_recall_guide_parts == {}
+
+    def test_an_empty_language_part_raises(
+        self,
+        tmp_path: Path,
+        tmp_yaml_file: TmpYamlFile,
+    ) -> None:
+        (tmp_path / "lesson_recall.md").write_text("Common", encoding="utf-8")
+        (tmp_path / "lesson_recall.en.md").write_text(" \n", encoding="utf-8")
+        with (
+            tmp_yaml_file([], filename="exercises/government.yaml"),
+            pytest.raises(ValueError, match="lesson_recall.en.md is empty"),
+        ):
+            Course.load(tmp_path)
+
+    @pytest.mark.parametrize("name", ["lesson_recall.de.md", "lesson_recall.draft.md"])
+    def test_a_part_of_a_code_that_isnt_a_language_raises(
+        self,
+        tmp_path: Path,
+        tmp_yaml_file: TmpYamlFile,
+        name: str,
+    ) -> None:
+        (tmp_path / "lesson_recall.md").write_text("Common", encoding="utf-8")
+        (tmp_path / name).write_text("Rules", encoding="utf-8")
+        with (
+            tmp_yaml_file([], filename="exercises/government.yaml"),
+            pytest.raises(ValueError, match=f"{name}: .* isn't a language"),
+        ):
+            Course.load(tmp_path)
+
+    def test_a_part_of_a_language_outside_the_course_raises(
+        self,
+        tmp_path: Path,
+        tmp_yaml_file: TmpYamlFile,
+    ) -> None:
+        (tmp_path / "lesson_recall.md").write_text("Common", encoding="utf-8")
+        (tmp_path / "lesson_recall.tr.md").write_text("Rules", encoding="utf-8")
+        with (
+            tmp_yaml_file([], filename="exercises/government.yaml"),
+            pytest.raises(ValueError, match=r"language parts for \['tr'\]"),
+        ):
+            Course.load(tmp_path)
+
+    def test_a_language_part_without_the_common_part_raises(
+        self,
+        tmp_path: Path,
+        tmp_yaml_file: TmpYamlFile,
+    ) -> None:
+        (tmp_path / "lesson_recall.en.md").write_text("Rules", encoding="utf-8")
+        with (
+            tmp_yaml_file([], filename="exercises/government.yaml"),
+            pytest.raises(ValueError, match="needs lesson_recall.md"),
+        ):
+            Course.load(tmp_path)
 
 
 class TestCourseLanguages:

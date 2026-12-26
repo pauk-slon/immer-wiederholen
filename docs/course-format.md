@@ -9,6 +9,7 @@ A course is a directory of YAML files and one optional Markdown file. The bot an
 | `topics.yaml` | yes | areas, topic groups, links between topics, per-topic settings |
 | `bot.yaml` | no | the bot's Telegram name and descriptions |
 | `lesson_recall.md` | no | the guide for a lesson recall |
+| `lesson_recall.<language>.md` | no | the rules of the guide for the learners of one language |
 
 [`demo/`](https://github.com/pauk-slon/immer-wiederholen/tree/main/demo) is a small working course that uses every field and setting below. Locally, `docker compose up` runs it by default.
 
@@ -398,6 +399,22 @@ The check lists each mistake as a pair of a word and a topic of the course. The 
 The engine adds the rest. It gives the model the exercises of the lesson, which of them the learner answered wrong, and the learner's language. It also sets the structure of the reply, and it checks only this structure. So the guide doesn't describe the reply or say which language the learner speaks. The engine has no rule about the content of a sentence. So a guide without a rule against copies can get sentences that copy the exercises.
 
 The guide refers to the topics of the course, so it changes with them. A course without the file has no lesson recall. If `ANTHROPIC_API_KEY` is set, the bot doesn't start without the file. The course fails to load if the file is empty. The demo course has a [simple guide](https://github.com/pauk-slon/immer-wiederholen/blob/main/demo/lesson_recall.md).
+
+### Language parts
+
+Many rules depend on the learner's language, not on the course. Examples are the form of address, how a sentence shows the German article, and du, ihr or Sie. Put such rules into a language part, `lesson_recall.<language>.md`, such as `lesson_recall.tr.md`. `lesson_recall.md` is then the common part. Every learner gets the common part. Only the learners of the language get its language part. Write the examples of a language part in that language. The model tends to copy an example in another language word for word, even where a native speaker says it differently.
+
+A language part is optional for each language. A learner of a language without a language part gets the common part only. A lesson recall keeps the language of its start, so its task and its checks get the same language part. A learner whose language the course doesn't have gets the language part of `default_language`.
+
+The model gets the common part, then the language part. The engine adds no heading between them, so start a language part with a heading of its own, such as "## Rules for Turkish".
+
+The course fails to load in these cases:
+
+- A language part is empty.
+- The course has a language part but no `lesson_recall.md`.
+- The code in the name of a file `lesson_recall.*.md` isn't a language of the bot, or it isn't in `languages` of `course.yaml`. So keep a draft outside the course directory or under another name, such as `draft_lesson_recall.md`.
+
+The demo course has a [language part for Russian](https://github.com/pauk-slon/immer-wiederholen/blob/main/demo/lesson_recall.ru.md).
 
 ## Decisions
 

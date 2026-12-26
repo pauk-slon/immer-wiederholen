@@ -61,6 +61,10 @@ def test_demo_lesson_recall_guide_names_every_topic(demo_course: Course) -> None
         assert f"`{topic}`" in guide, topic
 
 
+def test_demo_lesson_recall_guide_has_a_language_part(demo_course: Course) -> None:
+    assert demo_course.lesson_recall_guide_parts
+
+
 def test_demo_course_has_bot_info(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("COURSE_PATH", str(DEMO_PATH))
     bot_info = load_bot_info(("ru", "en"))

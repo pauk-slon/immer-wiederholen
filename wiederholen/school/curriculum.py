@@ -412,6 +412,11 @@ class Course:
     # to check a translation (ADR 0031). None if the course has no
     # lesson_recall.md
     lesson_recall_guide: str | None = field(default=None, kw_only=True)
+    # The rules of the guide for the learners of one language, from
+    # lesson_recall.<language>.md. Optional for each language
+    lesson_recall_guide_parts: Mapping[Language, str] = field(
+        default_factory=dict, kw_only=True
+    )
     # The languages of the interface that the course has texts for, from
     # course.yaml, in the order of the /language menu. The defaults are only
     # for a course built in code
@@ -435,6 +440,24 @@ class Course:
                 f"default_language {self.default_language!r} must be one of "
                 f"languages {self.languages}"
             )
+        if self.lesson_recall_guide_parts and self.lesson_recall_guide is None:
+            raise ValueError("a language part of the guide needs lesson_recall.md")
+        if extra := set(self.lesson_recall_guide_parts) - set(self.languages):
+            raise ValueError(
+                f"the guide has language parts for {sorted(extra)}, which aren't "
+                f"in languages {self.languages}"
+            )
+
+    def lesson_recall_guide_for(self, language: Language) -> tuple[str, ...]:
+        # The common part, then the part of the language if the course has
+        # one. Each becomes a cached block of the system prompt, so the
+        # languages share the cached common part (docs/authoring.md)
+        if self.lesson_recall_guide is None:
+            raise ValueError("the course has no lesson_recall.md")
+        part = self.lesson_recall_guide_parts.get(language)
+        if part is None:
+            return (self.lesson_recall_guide,)
+        return (self.lesson_recall_guide, part)
 
     def _check_texts(self) -> None:
         # Only at loading, because restricted_to() makes a new Course for
@@ -700,6 +723,20 @@ class Course:
         return guide
 
     @classmethod
+    def _load_lesson_recall_guide_parts(cls, path: Path) -> dict[Language, str]:
+        # Any file of the pattern must be a part, so a typo in its name
+        # fails the load instead of leaving the part unused
+        parts: dict[Language, str] = {}
+        for file in sorted(path.glob("lesson_recall.*.md")):
+            code = file.name.removeprefix("lesson_recall.").removesuffix(".md")
+            if code not in LANGUAGES:
+                raise ValueError(f"{file.name}: {code!r} isn't a language")
+            part = cls._load_lesson_recall_guide(file)
+            assert part is not None
+            parts[code] = part
+        return parts
+
+    @classmethod
     def load(cls, path: Path) -> Self:
         topics_config = cls._load_topics(path / "topics.yaml")
         exercises = cls._load_exercises(
@@ -722,6 +759,7 @@ class Course:
             lesson_recall_guide=cls._load_lesson_recall_guide(
                 path / "lesson_recall.md"
             ),
+            lesson_recall_guide_parts=cls._load_lesson_recall_guide_parts(path),
             **cls._load_languages(path / "course.yaml"),
         )
         course._check_texts()
@@ -744,8 +782,9 @@ class Course:
         # no exercises" as a no-op, the same case a topic with genuinely no
         # exercises in the full course hits), and the rest are inert,
         # unused data for a topic that can never appear in this view's
-        # exercises anyway. lesson_recall_guide stays too: it describes the
-        # whole course, and a lesson recall gets only the lesson's exercises.
+        # exercises anyway. lesson_recall_guide and lesson_recall_guide_parts
+        # stay too: they describe the whole course, and a lesson recall gets
+        # only the lesson's exercises.
         allowed = frozenset(topics)
         return replace(
             self,
