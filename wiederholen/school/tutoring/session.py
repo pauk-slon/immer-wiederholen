@@ -221,11 +221,26 @@ class Tutor:
         course_words = {word for word, _ in self._course_pairs}
         return self._student_record.get_words_introduced_today() & course_words
 
-    def _get_effective_cap(self) -> int:
-        return self.NEW_WORDS_PER_DAY + self._student_record.get_new_word_budget()
+    def _get_new_word_budget(self) -> int:
+        return max(self.NEW_WORDS_PER_DAY - len(self._get_words_introduced_today()), 0)
+
+    def _may_extend_new_word_limit(self, new_words_in_lesson: int) -> bool:
+        # A grant counts the words of every topic group, so another
+        # selection in /topics doesn't open more words
+        started_in_all_groups = (
+            len(self._student_record.get_words_introduced_today()) + new_words_in_lesson
+        )
+        if started_in_all_groups < self._student_record.get_new_words_granted_until():
+            return True
+        answered_today, _correct = self._student_record.get_answer_stats_today()
+        started = len(self._get_words_introduced_today()) + new_words_in_lesson
+        return (
+            answered_today < self.DAILY_ANSWERS_TARGET
+            and started < self.EXTENDED_NEW_WORDS_PER_DAY_MAX
+        )
 
     def has_new_words_over_limit(self) -> bool:
-        if len(self._get_words_introduced_today()) < self._get_effective_cap():
+        if self._get_new_word_budget() > 0 or self._may_extend_new_word_limit(0):
             return False
         return bool(
             self._get_available_not_scheduled_pairs()
@@ -237,11 +252,10 @@ class Tutor:
             # Likely a stale "One more lesson" tap after the cap already reset
             # or after the last new word, so a grant would give nothing
             return
-        # The extension and lesson recall mistakes can start more words than
-        # the limit allows, and the grant adds words over those
-        over_limit = len(self._get_words_introduced_today()) - self._get_effective_cap()
-        self._student_record.bump_new_word_budget(
-            self.NEW_WORD_BUDGET_GRANT + max(over_limit, 0)
+        started = len(self._student_record.get_words_introduced_today())
+        granted_until = self._student_record.get_new_words_granted_until()
+        self._student_record.set_new_words_granted_until(
+            max(granted_until, started) + self.NEW_WORD_BUDGET_GRANT
         )
 
     def _get_due_pairs(self, is_introduced: bool | None = None) -> set[tuple[str, str]]:
@@ -430,8 +444,7 @@ class Tutor:
         # so its level isn't needed after that
         word_levels = self._get_word_levels(not_scheduled)
         introduced_words = self._student_record.get_words_already_introduced()
-        words_introduced_today = len(self._get_words_introduced_today())
-        budget = max(self._get_effective_cap() - words_introduced_today, 0)
+        budget = self._get_new_word_budget()
         new_words_in_lesson = 0
         extended_words = 0
         last_pair = self._get_last_pair()
@@ -459,7 +472,7 @@ class Tutor:
             # None means that no review or free pair is left, so one more
             # new word can't take their place
             if selected_word is None and self._may_extend_new_word_limit(
-                words_introduced_today + new_words_in_lesson
+                new_words_in_lesson
             ):
                 budget += 1
                 extended_words += 1
@@ -492,13 +505,6 @@ class Tutor:
         if extended_words:
             emit(NewWordLimitExtended(words=extended_words))
         return selected
-
-    def _may_extend_new_word_limit(self, new_words_today: int) -> bool:
-        answered_today, _correct = self._student_record.get_answer_stats_today()
-        return (
-            answered_today < self.DAILY_ANSWERS_TARGET
-            and new_words_today < self.EXTENDED_NEW_WORDS_PER_DAY_MAX
-        )
 
     def _take_lesson_exercise(self) -> Exercise | None:
         # A key that the course doesn't have is skipped: the exercise was

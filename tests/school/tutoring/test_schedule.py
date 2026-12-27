@@ -1581,10 +1581,23 @@ class TestNewWordsOverLimit:
         ]
         state = {
             "word_schedule": _introduced_today_schedule(Tutor.NEW_WORDS_PER_DAY, today),
+            "today_answers": _daily_target_answered(today),
         }
         tutor = Tutor(Course([*capped_exercises, make_exercise(word="warten")]), state)
 
         assert tutor.has_new_words_over_limit()
+
+    def test_no_new_words_wait_while_the_limit_can_still_grow(self) -> None:
+        today = datetime.now(UTC).date()
+        capped_exercises = [
+            make_exercise(word=f"introduced{i}") for i in range(Tutor.NEW_WORDS_PER_DAY)
+        ]
+        state = {
+            "word_schedule": _introduced_today_schedule(Tutor.NEW_WORDS_PER_DAY, today),
+        }
+        tutor = Tutor(Course([*capped_exercises, make_exercise(word="warten")]), state)
+
+        assert not tutor.has_new_words_over_limit()
 
     def test_no_new_words_wait_when_all_are_introduced(self) -> None:
         today = datetime.now(UTC).date()
@@ -1635,9 +1648,9 @@ class TestNewWordBudget:
                 Tutor.NEW_WORDS_PER_DAY + Tutor.NEW_WORD_BUDGET_GRANT, today
             ),
             "today_answers": _daily_target_answered(today),
-            "new_word_budget": {
+            "new_words_granted_until": {
                 "date": today.isoformat(),
-                "count": Tutor.NEW_WORD_BUDGET_GRANT,
+                "count": Tutor.NEW_WORDS_PER_DAY + Tutor.NEW_WORD_BUDGET_GRANT,
             },
         }
         tutor = Tutor(Course(exercises), state)
@@ -1657,7 +1670,7 @@ class TestNewWordBudget:
         exercises = [*capped_exercises, make_exercise(word="warten")]
         state = {
             "word_schedule": _introduced_today_schedule(Tutor.NEW_WORDS_PER_DAY, today),
-            "new_word_budget": {"date": yesterday.isoformat(), "count": 3},
+            "new_words_granted_until": {"date": yesterday.isoformat(), "count": 10},
             "today_answers": _daily_target_answered(today),
         }
         tutor = Tutor(Course(exercises), state)
@@ -1677,7 +1690,7 @@ class TestNewWordBudget:
 
         tutor.grant_new_word_budget()
 
-        assert "new_word_budget" not in state
+        assert "new_words_granted_until" not in state
 
     def test_grant_is_a_noop_when_the_cap_is_not_currently_reached(self) -> None:
         exercise = make_exercise(word="warten")
@@ -1686,7 +1699,7 @@ class TestNewWordBudget:
 
         tutor.grant_new_word_budget()
 
-        assert "new_word_budget" not in state
+        assert "new_words_granted_until" not in state
 
     def test_grant_ignores_a_stale_click_after_the_cap_has_reset_for_a_new_day(
         self,
@@ -1696,12 +1709,12 @@ class TestNewWordBudget:
         # reset for today must not silently raise today's cap.
         exercise = make_exercise(word="warten")
         yesterday = (datetime.now(UTC).date() - timedelta(days=1)).isoformat()
-        state = {"new_word_budget": {"date": yesterday, "count": 3}}
+        state = {"new_words_granted_until": {"date": yesterday, "count": 10}}
         tutor = Tutor(Course([exercise]), state)
 
         tutor.grant_new_word_budget()
 
-        assert state["new_word_budget"] == {"date": yesterday, "count": 3}
+        assert state["new_words_granted_until"] == {"date": yesterday, "count": 10}
 
 
 def _due_reviews(words: list[str], today: date) -> dict:
@@ -1759,7 +1772,7 @@ class TestNewWordLimitExtension:
 
         _next(tutor)
 
-        assert "new_word_budget" not in state
+        assert "new_words_granted_until" not in state
 
     def test_a_new_word_fills_its_other_topics_first(self) -> None:
         today = datetime.now(UTC).date()
@@ -1865,9 +1878,28 @@ class TestNewWordLimitExtension:
         tutor.grant_new_word_budget()
 
         assert _next(tutor).word == "warten"
-        assert state["new_word_budget"]["count"] == (
-            count - Tutor.NEW_WORDS_PER_DAY + Tutor.NEW_WORD_BUDGET_GRANT
+        assert state["new_words_granted_until"]["count"] == (
+            count + Tutor.NEW_WORD_BUDGET_GRANT
         )
+
+    def test_a_grant_opens_no_words_in_another_topic_group(self) -> None:
+        today = datetime.now(UTC).date()
+        count = Tutor.EXTENDED_NEW_WORDS_PER_DAY_MAX
+        state = {
+            "word_schedule": _introduced_today_schedule(count, today),
+            "today_answers": _daily_target_answered(today),
+        }
+        group_a = Course([*self._capped_exercises(count), make_exercise(word="warten")])
+        Tutor(group_a, state).grant_new_word_budget()
+        group_b = Course(
+            [make_exercise(word=f"other{i}", topic="partizip_ii") for i in range(15)]
+        )
+        lesson: dict = {}
+        tutor = Tutor(group_b, state, lesson=lesson, lesson_size=10)
+
+        _next(tutor)
+
+        assert lesson["size"] == Tutor.NEW_WORDS_PER_DAY
 
 
 class TestTodayAnswers:
