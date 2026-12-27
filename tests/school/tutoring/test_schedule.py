@@ -1174,6 +1174,12 @@ class TestChainedTopicGating:
         assert _next(tutor).word == "warten"
 
 
+def _daily_target_answered(today: date) -> dict:
+    # Past the target Tutor no longer grants new words itself
+    answered = Tutor.DAILY_ANSWERS_TARGET
+    return {"date": today.isoformat(), "answered": answered, "correct": answered}
+
+
 def _introduced_today_schedule(count: int, today: date) -> dict:
     return {
         f"introduced{i}": {
@@ -1258,6 +1264,7 @@ class TestNewWordDailyCap:
         exercises = [*capped_exercises, make_exercise(word="warten")]
         state = {
             "word_schedule": _introduced_today_schedule(Tutor.NEW_WORDS_PER_DAY, today),
+            "today_answers": _daily_target_answered(today),
         }
         tutor = Tutor(Course(exercises), state)
 
@@ -1606,6 +1613,7 @@ class TestNewWordBudget:
         exercises = [*capped_exercises, make_exercise(word="warten")]
         state = {
             "word_schedule": _introduced_today_schedule(Tutor.NEW_WORDS_PER_DAY, today),
+            "today_answers": _daily_target_answered(today),
         }
         tutor = Tutor(Course(exercises), state)
         exercise = tutor.next_exercise()
@@ -1626,6 +1634,7 @@ class TestNewWordBudget:
             "word_schedule": _introduced_today_schedule(
                 Tutor.NEW_WORDS_PER_DAY + Tutor.NEW_WORD_BUDGET_GRANT, today
             ),
+            "today_answers": _daily_target_answered(today),
         }
         tutor = Tutor(Course(exercises), state)
         tutor.grant_new_word_budget()
@@ -1646,6 +1655,7 @@ class TestNewWordBudget:
         state = {
             "word_schedule": _introduced_today_schedule(Tutor.NEW_WORDS_PER_DAY, today),
             "new_word_budget": {"date": yesterday.isoformat(), "count": 3},
+            "today_answers": _daily_target_answered(today),
         }
         tutor = Tutor(Course(exercises), state)
 
@@ -1689,6 +1699,71 @@ class TestNewWordBudget:
         tutor.grant_new_word_budget()
 
         assert state["new_word_budget"] == {"date": yesterday, "count": 3}
+
+
+class TestNewWordLimitExtension:
+    @staticmethod
+    def _capped_exercises() -> list[Exercise]:
+        return [
+            make_exercise(word=f"introduced{i}") for i in range(Tutor.NEW_WORDS_PER_DAY)
+        ]
+
+    def test_a_lesson_short_of_new_words_gets_a_grant(self) -> None:
+        today = datetime.now(UTC).date()
+        fresh = [make_exercise(word=f"fresh{i}") for i in range(10)]
+        state = {
+            "word_schedule": _introduced_today_schedule(Tutor.NEW_WORDS_PER_DAY, today)
+        }
+        lesson: dict = {}
+        tutor = Tutor(
+            Course([*self._capped_exercises(), *fresh]),
+            state,
+            lesson=lesson,
+            lesson_size=5,
+        )
+
+        assert _next(tutor).word.startswith("fresh")
+        assert lesson["size"] == 5
+        assert state["new_word_budget"] == {
+            "date": today.isoformat(),
+            "count": 2 * Tutor.NEW_WORD_BUDGET_GRANT,
+        }
+
+    def test_a_lesson_of_reviews_gets_no_grant(self) -> None:
+        today = datetime.now(UTC).date()
+        state = {
+            "word_schedule": {
+                **_introduced_today_schedule(Tutor.NEW_WORDS_PER_DAY, today),
+                "hoffen": {
+                    "government": {
+                        "repetition_interval": 1,
+                        "due_date": today.isoformat(),
+                        "introduced_at": (today - timedelta(days=5)).isoformat(),
+                    },
+                },
+            }
+        }
+        course = Course(
+            [
+                *self._capped_exercises(),
+                make_exercise(word="hoffen"),
+                make_exercise(word="warten"),
+            ]
+        )
+
+        assert _next(Tutor(course, state)).word == "hoffen"
+        assert "new_word_budget" not in state
+
+    def test_no_grant_after_the_target_of_answers(self) -> None:
+        today = datetime.now(UTC).date()
+        state = {
+            "word_schedule": _introduced_today_schedule(Tutor.NEW_WORDS_PER_DAY, today),
+            "today_answers": _daily_target_answered(today),
+        }
+        course = Course([*self._capped_exercises(), make_exercise(word="warten")])
+
+        assert Tutor(course, state).next_exercise() is None
+        assert "new_word_budget" not in state
 
 
 class TestTodayAnswers:

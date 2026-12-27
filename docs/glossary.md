@@ -116,7 +116,7 @@ The pages always name the limit that they mean:
 
 | Term | Meaning |
 |---|---|
-| daily limit on new words | at most 7 new words a day (see [Repetition schedule](repetition-schedule.md#the-daily-limit-on-new-words)) |
+| daily limit on new words | 7 new words a day, more if lessons fall short before 30 answers (see [Repetition schedule](repetition-schedule.md#the-daily-limit-on-new-words)) |
 | daily limit of lesson recalls | at most 3 lesson recalls in the last 24 hours for each chat (see [Telegram bot](bot.md#the-daily-limit)) |
 | length limit of a translation | at most 300 characters in a translation of a lesson recall (see [Telegram bot](bot.md#the-states)) |
 | caption limit | at most 1024 characters in the caption of a photo in Telegram |

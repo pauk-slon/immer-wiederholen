@@ -22,6 +22,7 @@ from wiederholen.school.tutoring.events import (
     LessonFinished,
     LessonRecallMistake,
     LessonStarted,
+    NewWordLimitExtended,
     NoExerciseAvailable,
     PracticeStreakBroken,
     PracticeStreakExtended,
@@ -151,6 +152,7 @@ class Tutor:
     # A wrong list of mistakes can't fill the schedule with new pairs
     LESSON_RECALL_PAIRS_TO_INTRODUCE: Final = 3
     NEW_WORD_BUDGET_GRANT: Final = 3
+    DAILY_ANSWERS_TARGET: Final = 30
     STREAK_BREAKS_AFTER: Final = timedelta(hours=36)
     STREAK_DAY_AFTER: Final = timedelta(hours=18)
     STREAK_REMIND_AFTER: Final = timedelta(hours=24)
@@ -411,7 +413,9 @@ class Tutor:
             return self._first_lesson_size
         return self._lesson_size
 
-    def _select_lesson_exercises(self) -> list[Exercise]:
+    def _select_lesson_exercises(
+        self,
+    ) -> tuple[list[Exercise], NoExerciseAvailable | None]:
         # The single-exercise pick, repeated: each exercise counts as the
         # last answer for the next pick, a pair is taken at most once, and
         # a new word spends the daily budget as soon as it is taken
@@ -439,9 +443,7 @@ class Tutor:
                 not_scheduled=not_scheduled - taken_pairs,
             )
             if not selectable_pairs:
-                if not selected:
-                    emit(NoExerciseAvailable(reason="nothing_available"))
-                break
+                return selected, NoExerciseAvailable(reason="nothing_available")
             selected_word = selectable_pairs.select_word(
                 introduced_words,
                 budget,
@@ -449,9 +451,7 @@ class Tutor:
                 word_levels,
             )
             if selected_word is None:
-                if not selected:
-                    emit(NoExerciseAvailable(reason="daily_cap_reached"))
-                break
+                return selected, NoExerciseAvailable(reason="daily_cap_reached")
             if selected_word not in introduced_words:
                 introduced_words = introduced_words | {selected_word}
                 budget -= 1
@@ -467,6 +467,24 @@ class Tutor:
             selected.append(exercise)
             last_pair = (selected_word, selected_topic)
             last_question = exercise.question
+        return selected, None
+
+    def _select_lesson_exercises_within_target(self) -> list[Exercise]:
+        selected, shortage = self._select_lesson_exercises()
+        answered_today, _correct = self._student_record.get_answer_stats_today()
+        extended_words = 0
+        while (
+            shortage is not None
+            and shortage.reason == "daily_cap_reached"
+            and answered_today < self.DAILY_ANSWERS_TARGET
+        ):
+            self._student_record.bump_new_word_budget(self.NEW_WORD_BUDGET_GRANT)
+            extended_words += self.NEW_WORD_BUDGET_GRANT
+            selected, shortage = self._select_lesson_exercises()
+        if extended_words:
+            emit(NewWordLimitExtended(words=extended_words))
+        if not selected and shortage is not None:
+            emit(shortage)
         return selected
 
     def _take_lesson_exercise(self) -> Exercise | None:
@@ -480,7 +498,7 @@ class Tutor:
     def next_exercise(self) -> Exercise | None:
         exercise = self._take_lesson_exercise()
         if exercise is None:
-            lesson_exercises = self._select_lesson_exercises()
+            lesson_exercises = self._select_lesson_exercises_within_target()
             if not lesson_exercises:
                 return None
             self._lesson.start([exercise.content_key for exercise in lesson_exercises])
