@@ -486,11 +486,14 @@ class Tutor:
         budget: int,
     ) -> int:
         answered_today, _correct = self._student_record.get_answer_stats_today()
-        if due_introduced or answered_today >= self.DAILY_ANSWERS_TARGET:
+        if answered_today >= self.DAILY_ANSWERS_TARGET:
             return 0
         free_pairs = sum(1 for word, _ in new_pairs if word in introduced_words)
         waiting_words = {word for word, _ in new_pairs} - introduced_words
-        missing = min(self._get_lesson_size() - free_pairs, len(waiting_words))
+        missing = min(
+            self._get_lesson_size() - len(due_introduced) - free_pairs,
+            len(waiting_words),
+        )
         extension = min(
             missing - budget,
             self.EXTENDED_NEW_WORDS_PER_DAY_MAX - self._get_effective_cap(),

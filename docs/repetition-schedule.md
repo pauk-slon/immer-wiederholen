@@ -153,13 +153,12 @@ A lesson isn't part of the student record. Each frontend keeps its own lesson ne
 
 A learner gets 7 new **words** a day (`NEW_WORDS_PER_DAY`). In the code, today's remaining limit is the `budget` that `select_word()` gets. A "One more lesson" grant is `NEW_WORD_BUDGET_GRANT`. When the limit is used up, `Tutor` emits the `daily_cap_reached` event.
 
-**The limit grows when nothing is left to repeat.** Without reviews, a learner who has used up the limit would stop after a few lessons. This happens at the start of the course, and also when `/topics` selects one topic, because then a word has only one pair. So when a lesson starts, `Tutor` checks three conditions:
+**The limit grows when the reviews can't fill a lesson.** Without enough reviews, a learner who has used up the limit would stop after a few lessons, or get lessons of one or two exercises. This happens at the start of the course, and also when `/topics` selects one topic, because then a word has only one pair. So when a lesson starts, `Tutor` checks two conditions:
 
-- No introduced pair is due today. This includes the second answer of today's new pairs.
 - The learner gave fewer than 30 answers today (`DAILY_ANSWERS_TARGET`), which is about 6 lessons of 5.
-- The lesson can't be filled without more new words. Free pairs and today's remaining limit come first.
+- The lesson can't be filled without more new words. The due reviews come first. These include the second answer of today's new pairs. Then come the free pairs and today's remaining limit.
 
-If all three are true, `Tutor` adds the missing words to today's limit, as a grant does, and emits `NewWordLimitExtended`. The limit grows this way to at most 20 words (`EXTENDED_NEW_WORDS_PER_DAY_MAX`). Reviews always come first, so the extension never takes their place. The target and the maximum keep the future load small. Each new pair comes back on the next days, so after a day with many new words the reviews of the following days stop the extension. A "One more lesson" grant still adds words over the maximum, because the learner asks for them.
+If both are true, `Tutor` adds the missing words to today's limit, as a grant does, and emits `NewWordLimitExtended`. The limit grows this way to at most 20 words (`EXTENDED_NEW_WORDS_PER_DAY_MAX`). The lesson takes all due reviews, so the extension never takes their place. The target and the maximum keep the future load small. Each new pair comes back on the next days, so after a day with many new words the reviews of the following days stop the extension. A "One more lesson" grant still adds words over the maximum, because the learner asks for them.
 
 **Reviews have no limit.** A learner who comes back after a week gets all overdue reviews at once. Only new words are limited.
 
