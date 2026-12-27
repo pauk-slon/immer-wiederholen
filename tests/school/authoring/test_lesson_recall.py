@@ -146,7 +146,7 @@ async def test_generation_sends_the_rules_the_guide_and_the_exercises() -> None:
     request = _request(client)
     assert request["model"] == MODEL
     assert request["tool_choice"] == {"type": "auto"}
-    assert request["output_config"] == {"effort": "low"}
+    assert request["output_config"] == {"effort": "medium"}
     guide, rules = request["system"]
     assert guide == {
         "type": "text",
@@ -530,6 +530,8 @@ async def test_a_check_sends_the_sentence_its_exercises_and_the_answer() -> None
 
     client.with_options.assert_called_once_with(timeout=_CHECK_TIMEOUT, max_retries=0)
     request = _request(client)
+    assert request["model"] == MODEL
+    assert request["output_config"] == {"effort": "low"}
     guide, rules = request["system"]
     assert guide["text"] == GUIDE[0]
     assert f"Call {_CHECK_TOOL_NAME} once." in rules["text"]

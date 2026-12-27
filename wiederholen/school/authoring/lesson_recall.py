@@ -3,7 +3,7 @@
 
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
-from typing import Final, Self
+from typing import Final, Literal, Self
 
 from anthropic import AnthropicError, AsyncAnthropic
 from anthropic.types import Message, TextBlockParam, ToolParam, ToolUseBlock
@@ -13,10 +13,14 @@ from wiederholen.school.curriculum import Exercise, Pair
 from wiederholen.school.i18n import Language
 
 MODEL: Final = "claude-haiku-5-5"
-# Haiku thinks before the tool call even at low effort (up to 3,000 tokens)
-_GENERATION_MAX_TOKENS: Final = 8192
+# At low effort, Haiku left out rules of the guide in the task (#537)
+_GENERATION_EFFORT: Final = "medium"
+_CHECK_EFFORT: Final = "low"
+# Haiku thinks before the tool call: up to 8,000 tokens at medium effort
+_GENERATION_MAX_TOKENS: Final = 16384
 _CHECK_MAX_TOKENS: Final = 4096
-_GENERATION_TIMEOUT: Final = 30.0
+# In the runs of #537, a reply of 8,192 tokens took 35 s
+_GENERATION_TIMEOUT: Final = 45.0
 _CHECK_TIMEOUT: Final = 15.0
 
 _LANGUAGE_NAMES: Final[dict[Language, str]] = {
@@ -298,6 +302,7 @@ async def _call_tool(
     guide: Sequence[str],
     tool_name: str,
     prompt: str,
+    effort: Literal["low", "medium"],
     max_tokens: int,
     timeout: float,
 ) -> dict:
@@ -311,7 +316,7 @@ async def _call_tool(
             tools=_TOOLS,
             # Forced tool use would leave Haiku no room to think first
             tool_choice={"type": "auto"},
-            output_config={"effort": "low"},
+            output_config={"effort": effort},
             messages=[{"role": "user", "content": prompt}],
         )
     except AnthropicError as e:
@@ -404,6 +409,7 @@ async def generate_lesson_recall(
         guide=guide,
         tool_name=_GENERATION_TOOL_NAME,
         prompt=prompt,
+        effort=_GENERATION_EFFORT,
         max_tokens=_GENERATION_MAX_TOKENS,
         timeout=_GENERATION_TIMEOUT,
     )
@@ -456,6 +462,7 @@ async def check_translation(
         guide=guide,
         tool_name=_CHECK_TOOL_NAME,
         prompt=prompt,
+        effort=_CHECK_EFFORT,
         max_tokens=_CHECK_MAX_TOKENS,
         timeout=_CHECK_TIMEOUT,
     )

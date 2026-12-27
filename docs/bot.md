@@ -259,7 +259,7 @@ The check reads the FSM data and doesn't lock it. So two taps at almost the same
 
 A failed generation shows an error message with "Next exercise". It also marks the day of the streak, so it doesn't reset the streak with practice (see [The data](#the-data)). The learner can't get the lesson recall now, so the bot lets them go on, with no retry loop. The lesson had no recall after its answers, so after a failed generation the learner doesn't practice the lesson's mistakes at once. The pairs with a wrong answer are still due again today, and failures are rare, so the bot doesn't offer a recall instead. After a failed check, the answer stays in `lesson_recall_answer`, and "Check again" sends it to the model again. The learner can also type a new translation or skip the sentence. The button that skips it does the same as "I don't know", but its label doesn't say "I don't know", because the learner gave a translation.
 
-A restart of the bot during a model call loses the call, and the chat stays in `generating` or `checking`. If a message comes more than 60 seconds (`_LOST_WAIT_SECONDS`) after the call started, the bot treats the call as lost. 60 seconds is longer than both model timeouts. The bot then shows the same message as after a failed generation or a failed check.
+A restart of the bot during a model call loses the call, and the chat stays in `generating` or `checking`. If a message comes more than 90 seconds (`_LOST_WAIT_SECONDS`) after the call started, the bot treats the call as lost. 90 seconds is well above both model timeouts. The bot then shows the same message as after a failed generation or a failed check.
 
 ## Chat settings
 
