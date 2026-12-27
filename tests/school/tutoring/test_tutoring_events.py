@@ -352,7 +352,10 @@ def test_next_exercise_reports_an_extended_new_word_limit(
         tutor.next_exercise()
 
     span = exporter.get_finished_spans()[0]
-    assert _events(span)[0] == ("NewWordLimitExtended", {"words": 1})
+    assert _events(span)[0] == (
+        "NewWordLimitExtended",
+        {"words": Tutor.NEW_WORD_BUDGET_GRANT},
+    )
 
 
 def test_next_exercise_reports_a_new_pair_selected(

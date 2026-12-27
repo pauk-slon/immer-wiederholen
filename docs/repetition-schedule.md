@@ -45,14 +45,14 @@ The record also has these keys:
 |---|---|
 | `last_exercise` | the last answered exercise, with its question, word, topic, time, the recall shown for it and the number of recalls. `Tutor` uses it to avoid repeats and to decide on reminders |
 | `today_answers` | today's count of answers and correct answers |
-| `new_words_granted_until` | the number of words started today in all topic groups up to which "One more lesson" extends the limit |
+| `new_word_budget` | the extra new words that "One more lesson" added today |
 | `last_reminded_at` | the time of the last reminder |
 | `snoozed_until` | the end of the last snooze of a reminder (see [Snooze](bot.md#snooze)) |
 | `last_lesson_finished_at` | the time of the last finished lesson (see [Streak](#streak)) |
 | `streak` | the number of days in the current streak and the time of the finished lesson that added the last day (see [Streak](#streak)) |
 | `practice_streak` | the number of days in the streak with practice, and whether the current day of the streak has practice, a lesson with an offered lesson recall and a failed generation (see [Streak with practice](#streak-with-practice)) |
 
-`today_answers` and `new_words_granted_until` store their date, and their count is valid only on that day, so no cleanup is needed the next morning.
+`today_answers` and `new_word_budget` store their date, and their count is valid only on that day, so no cleanup is needed the next morning.
 
 ## Intervals
 
@@ -151,16 +151,9 @@ A lesson isn't part of the student record. Each frontend keeps its own lesson ne
 
 ### The daily limit on new words
 
-A learner gets 7 new **words** a day (`NEW_WORDS_PER_DAY`). In the code, today's remaining limit is the `budget` that `select_word()` gets. When the limit is used up, `Tutor` emits the `daily_cap_reached` event.
+A learner gets at most 7 new **words** a day (`NEW_WORDS_PER_DAY`). In the code, today's remaining limit is the `budget` that `select_word()` gets. A "One more lesson" grant is `NEW_WORD_BUDGET_GRANT`. When the limit is used up, `Tutor` emits the `daily_cap_reached` event.
 
-**The limit grows when the reviews can't fill a lesson.** Without enough reviews, a learner who has used up the limit would stop after a few lessons, or get lessons of one or two exercises. This happens at the start of the course, and also when `/topics` selects one topic, because then a word has only one pair. So `Tutor` extends the limit while it chooses the exercises of a lesson. When `select_word()` finds nothing within the limit, the due reviews and the free pairs are used up. Then `Tutor` allows one more new word and picks again, if both of these are true:
-
-- The learner gave fewer than 30 answers today (`DAILY_ANSWERS_TARGET`), which is about 6 lessons of 5.
-- The learner started fewer than 20 new words today, the words of this lesson included (`EXTENDED_NEW_WORDS_PER_DAY_MAX`).
-
-A "One more lesson" grant also allows the extension, without these two conditions (see below).
-
-The extension adds one word at a time, so the other topics of a new word fill the lesson before the next new word comes. The extension never takes the place of a review, because it starts only when no review is left. `Tutor` doesn't store the extension. It decides again for each lesson, so a lesson that the learner leaves keeps no extra words for later. A lesson with an extension emits `NewWordLimitExtended`. The target and the maximum keep the future load small. Each new pair comes back on the next days, so after a day with many new words the reviews of the following days fill the lessons.
+**Tutor grants more words itself when a lesson falls short.** Without enough reviews, a learner who has used up the limit would stop after a few lessons, or get lessons of one or two exercises. This happens at the start of the course, and also when `/topics` selects one topic, because then a word has only one pair. So if the limit makes a new lesson shorter than its size, and the learner gave fewer than 30 answers today (`DAILY_ANSWERS_TARGET`), `Tutor` makes the "One more lesson" grant itself and chooses the lesson again. It repeats this until the lesson is full, no new words are left or the limit isn't the reason. It then emits `NewWordLimitExtended`. The lesson is short only if all due reviews fit into it. The lesson chosen again usually holds them too. New words with several topics can sometimes move a review to the next lesson, as after a tap on the button. The target counts the answers in all topic groups. It is about 6 lessons of 5 and limits the reviews of the next days. After a day with many new words, these reviews fill the lessons, and no grant is needed. A grant can give more words than the lesson needs, for example when the new words have several topics. The rest stays in today's limit, as after a tap on the button.
 
 **Reviews have no limit.** A learner who comes back after a week gets all overdue reviews at once. Only new words are limited.
 
@@ -168,7 +161,7 @@ The limit counts words, not pairs. If the learner starts `sprechen` in two topic
 
 A word counts as new today if it has at least one introduced topic and all its introduced topics were introduced today. A word that the learner started days ago doesn't count, even if another of its topics gets its first answer today. A word with only a queued entry and no answer doesn't count either. Without the first condition, such a word would count, because "all its introduced dates are today" is true for an empty set.
 
-When the limit is the only reason that no more material is shown, the bot's "One more lesson" button calls `Tutor.grant_new_word_budget()`. This allows 3 more new words today (`NEW_WORD_BUDGET_GRANT`). The extension and [mistakes in a lesson recall](#mistakes-in-a-lesson-recall) can start more words than the limit allows. So the grant doesn't add to the limit. It stores a boundary in `new_words_granted_until`, which is the number of words that the learner started today plus 3. While the learner started fewer words than this boundary, the extension adds new words also after the target of answers or the maximum. The boundary counts the words of all topic groups, so a new selection in `/topics` opens no more words. Grants add up, because a learner who taps the button again explicitly wants more. A tap does nothing unless new words wait over the limit and the extension can't add them (`has_new_words_over_limit()`), because then a grant gives nothing. Telegram keeps old buttons active, and a tap on yesterday's button shouldn't raise today's limit. `/reset` doesn't change today's grants, because they expire the next day.
+When the limit is the only reason that no more material is shown, the bot's "One more lesson" button calls `Tutor.grant_new_word_budget()`. This adds 3 words to today's limit (`NEW_WORD_BUDGET_GRANT`). Grants add up, because a learner who taps the button again explicitly wants more. A tap does nothing unless new words wait over the limit (`has_new_words_over_limit()`), because then a grant gives nothing. Telegram keeps old buttons active, and a tap on yesterday's button shouldn't raise today's limit. `/reset` doesn't change today's grants, because they expire the next day.
 
 ### Avoiding repeats
 
@@ -185,7 +178,7 @@ It drops an exclusion if the exclusion would leave nothing to pick.
 `next_exercise()` returns `None` in two cases. It reports each case as a `NoExerciseAvailable` span event (see [Observability](tracing.md#events-from-the-repetition-engine)):
 
 - **`nothing_available`.** Nothing is due, and nothing new is available. The learner has answered all exercises, or the rest are locked behind gates.
-- **`daily_cap_reached`.** Only new words are left, and the limit is used up. The limit didn't grow, because the learner reached today's target of answers or the maximum of new words.
+- **`daily_cap_reached`.** Only new words are left, and the limit is used up. `Tutor` didn't grant more words, because the learner reached today's target of answers.
 
 In both cases the bot says that the day is done. Only in the second case it shows "One more lesson". `Tutor.has_new_words_over_limit()` tells the cases apart after `next_exercise()` returned `None`. Without this precondition, its answer says nothing about the reason. `next_exercise()` itself returns no reason (see [ADR 0002](adr/0002-tutoring-events-on-the-current-span.md)). In the first case, a grant gives nothing, and the button would only bring the same message back.
 

@@ -488,7 +488,7 @@ class TestStudyMoreButton:
         )
 
         student_record = await read_student_record(student_id)
-        assert student_record["new_words_granted_until"] == {
+        assert student_record["new_word_budget"] == {
             "date": today.isoformat(),
-            "count": Tutor.NEW_WORDS_PER_DAY + Tutor.NEW_WORD_BUDGET_GRANT,
+            "count": Tutor.NEW_WORD_BUDGET_GRANT,
         }

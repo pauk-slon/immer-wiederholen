@@ -52,6 +52,7 @@ class NoExerciseAvailable:
 
 @dataclass(frozen=True)
 class NewWordLimitExtended:
+    # The words that Tutor added to today's limit to fill a lesson
     words: int
 
 

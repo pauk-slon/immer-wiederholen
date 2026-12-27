@@ -38,7 +38,7 @@ class LastExercise(TypedDict):
     topic: NotRequired[str]
 
 
-class NewWordsGrantedUntil(TypedDict):
+class NewWordBudget(TypedDict):
     date: str
     count: int
 
@@ -68,7 +68,7 @@ class StudentRecord:
     _SCHEDULE_ENTRY_ADAPTER: Final = TypeAdapter(_ScheduleEntry)
     _WORD_SCHEDULE_KEY: Final = "word_schedule"
     _TODAY_ANSWERS_KEY: Final = "today_answers"
-    _NEW_WORDS_GRANTED_UNTIL_KEY: Final = "new_words_granted_until"
+    _NEW_WORD_BUDGET_KEY: Final = "new_word_budget"
     _STREAK_KEY: Final = "streak"
     _PRACTICE_STREAK_KEY: Final = "practice_streak"
     RECENT_ANSWERS_KEPT: Final = 8
@@ -191,15 +191,17 @@ class StudentRecord:
             return None
         return value
 
-    def get_new_words_granted_until(self) -> int:
-        granted = self._get_self_expiring(self._NEW_WORDS_GRANTED_UNTIL_KEY)
-        return granted["count"] if granted is not None else 0
+    def get_new_word_budget(self) -> int:
+        budget = self._get_self_expiring(self._NEW_WORD_BUDGET_KEY)
+        return budget["count"] if budget is not None else 0
 
-    def set_new_words_granted_until(self, count: int) -> None:
-        self._data[self._NEW_WORDS_GRANTED_UNTIL_KEY] = NewWordsGrantedUntil(
+    def bump_new_word_budget(self, amount: int) -> int:
+        new_count = self.get_new_word_budget() + amount
+        self._data[self._NEW_WORD_BUDGET_KEY] = NewWordBudget(
             date=self._today.isoformat(),
-            count=count,
+            count=new_count,
         )
+        return new_count
 
     def get_answer_stats_today(self) -> tuple[int, int]:
         stats = self._get_self_expiring(self._TODAY_ANSWERS_KEY)

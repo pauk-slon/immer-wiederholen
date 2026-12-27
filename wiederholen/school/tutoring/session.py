@@ -153,7 +153,6 @@ class Tutor:
     LESSON_RECALL_PAIRS_TO_INTRODUCE: Final = 3
     NEW_WORD_BUDGET_GRANT: Final = 3
     DAILY_ANSWERS_TARGET: Final = 30
-    EXTENDED_NEW_WORDS_PER_DAY_MAX: Final = 20
     STREAK_BREAKS_AFTER: Final = timedelta(hours=36)
     STREAK_DAY_AFTER: Final = timedelta(hours=18)
     STREAK_REMIND_AFTER: Final = timedelta(hours=24)
@@ -221,26 +220,11 @@ class Tutor:
         course_words = {word for word, _ in self._course_pairs}
         return self._student_record.get_words_introduced_today() & course_words
 
-    def _get_new_word_budget(self) -> int:
-        return max(self.NEW_WORDS_PER_DAY - len(self._get_words_introduced_today()), 0)
-
-    def _may_extend_new_word_limit(self, new_words_in_lesson: int) -> bool:
-        # A grant counts the words of every topic group, so another
-        # selection in /topics doesn't open more words
-        started_in_all_groups = (
-            len(self._student_record.get_words_introduced_today()) + new_words_in_lesson
-        )
-        if started_in_all_groups < self._student_record.get_new_words_granted_until():
-            return True
-        answered_today, _correct = self._student_record.get_answer_stats_today()
-        started = len(self._get_words_introduced_today()) + new_words_in_lesson
-        return (
-            answered_today < self.DAILY_ANSWERS_TARGET
-            and started < self.EXTENDED_NEW_WORDS_PER_DAY_MAX
-        )
+    def _get_effective_cap(self) -> int:
+        return self.NEW_WORDS_PER_DAY + self._student_record.get_new_word_budget()
 
     def has_new_words_over_limit(self) -> bool:
-        if self._get_new_word_budget() > 0 or self._may_extend_new_word_limit(0):
+        if len(self._get_words_introduced_today()) < self._get_effective_cap():
             return False
         return bool(
             self._get_available_not_scheduled_pairs()
@@ -252,11 +236,7 @@ class Tutor:
             # Likely a stale "One more lesson" tap after the cap already reset
             # or after the last new word, so a grant would give nothing
             return
-        started = len(self._student_record.get_words_introduced_today())
-        granted_until = self._student_record.get_new_words_granted_until()
-        self._student_record.set_new_words_granted_until(
-            max(granted_until, started) + self.NEW_WORD_BUDGET_GRANT
-        )
+        self._student_record.bump_new_word_budget(self.NEW_WORD_BUDGET_GRANT)
 
     def _get_due_pairs(self, is_introduced: bool | None = None) -> set[tuple[str, str]]:
         return {
@@ -433,7 +413,9 @@ class Tutor:
             return self._first_lesson_size
         return self._lesson_size
 
-    def _select_lesson_exercises(self) -> list[Exercise]:
+    def _select_lesson_exercises(
+        self,
+    ) -> tuple[list[Exercise], NoExerciseAvailable | None]:
         # The single-exercise pick, repeated: each exercise counts as the
         # last answer for the next pick, a pair is taken at most once, and
         # a new word spends the daily budget as soon as it is taken
@@ -444,9 +426,10 @@ class Tutor:
         # so its level isn't needed after that
         word_levels = self._get_word_levels(not_scheduled)
         introduced_words = self._student_record.get_words_already_introduced()
-        budget = self._get_new_word_budget()
-        new_words_in_lesson = 0
-        extended_words = 0
+        budget = max(
+            self._get_effective_cap() - len(self._get_words_introduced_today()),
+            0,
+        )
         last_pair = self._get_last_pair()
         last_exercise = self._student_record.get_last_exercise()
         last_question = last_exercise["question"] if last_exercise is not None else None
@@ -460,36 +443,18 @@ class Tutor:
                 not_scheduled=not_scheduled - taken_pairs,
             )
             if not selectable_pairs:
-                if not selected:
-                    emit(NoExerciseAvailable(reason="nothing_available"))
-                break
+                return selected, NoExerciseAvailable(reason="nothing_available")
             selected_word = selectable_pairs.select_word(
                 introduced_words,
                 budget,
                 last_pair,
                 word_levels,
             )
-            # None means that no review or free pair is left, so one more
-            # new word can't take their place
-            if selected_word is None and self._may_extend_new_word_limit(
-                new_words_in_lesson
-            ):
-                budget += 1
-                extended_words += 1
-                selected_word = selectable_pairs.select_word(
-                    introduced_words,
-                    budget,
-                    last_pair,
-                    word_levels,
-                )
             if selected_word is None:
-                if not selected:
-                    emit(NoExerciseAvailable(reason="daily_cap_reached"))
-                break
+                return selected, NoExerciseAvailable(reason="daily_cap_reached")
             if selected_word not in introduced_words:
                 introduced_words = introduced_words | {selected_word}
                 budget -= 1
-                new_words_in_lesson += 1
             selected_topic = selectable_pairs.select_topic(selected_word, last_pair)
             candidates = self._exercises_by_word_topic[selected_word][selected_topic]
             if filtered_exercises := [
@@ -502,8 +467,24 @@ class Tutor:
             selected.append(exercise)
             last_pair = (selected_word, selected_topic)
             last_question = exercise.question
+        return selected, None
+
+    def _select_lesson_exercises_within_target(self) -> list[Exercise]:
+        selected, shortage = self._select_lesson_exercises()
+        answered_today, _correct = self._student_record.get_answer_stats_today()
+        extended_words = 0
+        while (
+            shortage is not None
+            and shortage.reason == "daily_cap_reached"
+            and answered_today < self.DAILY_ANSWERS_TARGET
+        ):
+            self._student_record.bump_new_word_budget(self.NEW_WORD_BUDGET_GRANT)
+            extended_words += self.NEW_WORD_BUDGET_GRANT
+            selected, shortage = self._select_lesson_exercises()
         if extended_words:
             emit(NewWordLimitExtended(words=extended_words))
+        if not selected and shortage is not None:
+            emit(shortage)
         return selected
 
     def _take_lesson_exercise(self) -> Exercise | None:
@@ -517,7 +498,7 @@ class Tutor:
     def next_exercise(self) -> Exercise | None:
         exercise = self._take_lesson_exercise()
         if exercise is None:
-            lesson_exercises = self._select_lesson_exercises()
+            lesson_exercises = self._select_lesson_exercises_within_target()
             if not lesson_exercises:
                 return None
             self._lesson.start([exercise.content_key for exercise in lesson_exercises])
