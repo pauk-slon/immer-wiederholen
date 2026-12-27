@@ -362,7 +362,7 @@ The bot applies the selection where it picks something to show. These places are
 
 `/progress` puts the topic groups under the headings of their areas. With only one area shown, it has no headings, because a heading only tells areas apart. An area without shown topic groups has no heading.
 
-The daily limit on new words counts the new words of all topics, selected or not. Only reviews in the selected topic groups change it (see [Repetition schedule](repetition-schedule.md#the-daily-limit-on-new-words)).
+The daily limit on new words counts the new words of all topics, selected or not. Only review words of the selected topic groups count for it (see [Repetition schedule](repetition-schedule.md#the-daily-limit-on-new-words)).
 
 ### Topic groups from a link
 

@@ -151,15 +151,15 @@ A lesson isn't part of the student record. Each frontend keeps its own lesson ne
 
 ### The daily limit on new words
 
-A learner gets 7 new **words** a day (`NEW_WORDS_PER_DAY`) and up to 7 more when few reviews are due. In the code, today's remaining limit is the `budget` that `select_word()` gets. A "One more lesson" grant is `NEW_WORD_BUDGET_GRANT`. When the limit is used up, `Tutor` emits the `daily_cap_reached` event.
+A learner gets 7 new **words** a day (`NEW_WORDS_PER_DAY`) and up to 7 more when the learner has fewer than 7 review words. In the code, today's remaining limit is the `budget` that `select_word()` gets. A "One more lesson" grant is `NEW_WORD_BUDGET_GRANT`. When the limit is used up, `Tutor` emits the `daily_cap_reached` event.
 
-**Fewer reviews give more new words.** Each word with a review today takes one of the 7 extra words. So a learner without reviews gets 14 new words, and a learner with 7 or more review words gets 7. Without this rule, a learner with few reviews stops after a few lessons. This happens at the start of the course and after `/reset`. It also happens when `/topics` selects one topic group, because then a word has only one pair.
+**Fewer review words give more new words.** Each review word takes one of the 7 extra words. So a learner without reviews gets 14 new words, and a learner with 7 or more review words gets 7. Without this rule, a learner with few reviews stops after a few lessons. This happens at the start of the course and after `/reset`. It also happens when `/topics` selects one topic group, because then a word has only one pair.
 
-A review word has a pair that was due at the start of today (`StudentRecord.iter_reviews_of_today()`). The pair was introduced before today, and it is due today or has an answer today. So a review answered today still counts, and a new word doesn't become a review when its first answer makes it due again today. Only the topic groups that the learner selected in `/topics` count, because `Tutor` gets the restricted course. Reviews in the other groups aren't practiced now.
+A review word has a pair that was due at the start of today (`StudentRecord.iter_reviews_of_today()`). The pair was introduced before today, and it is due today or has an answer today. So a review word stays a review word after its answer. A new word doesn't become a review word when its first answer makes it due again today. Only the topic groups that the learner selected in `/topics` count, because `Tutor` gets the restricted course.
 
-A due queued entry of a word that the learner started before today is a review too. A link created it, and the word is free, so the pair takes a place in a lesson without the limit. Its answer introduces the pair today, and then the record can't tell it from a pair that started today. So the word stops being a review after the answer, and the limit can grow by one word during the day. It never gets smaller during the day. A queued entry of a word without an introduced pair isn't a review, because its word is a new word.
+A due pair that a link scheduled also makes a review word if its word was introduced before today. The word is free, so the pair takes a place in a lesson without the limit. After its answer, the record can't tell the pair from a pair introduced today. So the limit can grow by one word during the day, but it never gets smaller.
 
-The `LessonStarted` event has today's limit and the number of review words (see [Observability](tracing.md#events-from-the-repetition-engine)). The data can show whether the rule needs another form.
+The `LessonStarted` event has today's limit and the number of review words (see [Observability](tracing.md#events-from-the-repetition-engine)).
 
 **Reviews have no limit.** A learner who comes back after a week gets all overdue reviews at once. Only new words are limited.
 

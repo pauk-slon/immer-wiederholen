@@ -48,6 +48,8 @@ This page defines the terms that the other pages use. Each term has one meaning.
 
 **New word.** A word that the learner answered for the first time today. The daily limit on new words counts them.
 
+**Review word.** A word with a pair that was due at the start of today. Fewer review words give a higher daily limit on new words (see [Repetition schedule](repetition-schedule.md#the-daily-limit-on-new-words)).
+
 **Free, queued and fresh words.** The three kinds of words that the engine can pick (see [Picking the next exercise](repetition-schedule.md#what-can-be-picked)).
 
 **Day.** A day from midnight to midnight UTC, unless a page says otherwise. The streak and the daily limit of lesson recalls don't use such days.
@@ -116,7 +118,7 @@ The pages always name the limit that they mean:
 
 | Term | Meaning |
 |---|---|
-| daily limit on new words | 7 to 14 new words a day, more with fewer reviews (see [Repetition schedule](repetition-schedule.md#the-daily-limit-on-new-words)) |
+| daily limit on new words | 7 to 14 new words a day before grants, more with fewer review words (see [Repetition schedule](repetition-schedule.md#the-daily-limit-on-new-words)) |
 | daily limit of lesson recalls | at most 3 lesson recalls in the last 24 hours for each chat (see [Telegram bot](bot.md#the-daily-limit)) |
 | length limit of a translation | at most 300 characters in a translation of a lesson recall (see [Telegram bot](bot.md#the-states)) |
 | caption limit | at most 1024 characters in the caption of a photo in Telegram |
