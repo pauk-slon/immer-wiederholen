@@ -218,8 +218,22 @@ class Tutor:
         course_words = {word for word, _ in self._course_pairs}
         return self._student_record.get_words_introduced_today() & course_words
 
+    def _get_review_words_of_today(self) -> set[str]:
+        return {
+            word
+            for word, topic in self._student_record.iter_reviews_of_today()
+            if (word, topic) in self._course_pairs
+        }
+
     def _get_effective_cap(self) -> int:
-        return self.NEW_WORDS_PER_DAY + self._student_record.get_new_word_budget()
+        missing_reviews = max(
+            self.NEW_WORDS_PER_DAY - len(self._get_review_words_of_today()), 0
+        )
+        return (
+            self.NEW_WORDS_PER_DAY
+            + missing_reviews
+            + self._student_record.get_new_word_budget()
+        )
 
     def has_new_words_over_limit(self) -> bool:
         if len(self._get_words_introduced_today()) < self._get_effective_cap():
@@ -484,7 +498,13 @@ class Tutor:
             if not lesson_exercises:
                 return None
             self._lesson.start([exercise.content_key for exercise in lesson_exercises])
-            emit(LessonStarted(size=len(lesson_exercises)))
+            emit(
+                LessonStarted(
+                    size=len(lesson_exercises),
+                    new_word_limit=self._get_effective_cap(),
+                    review_words=len(self._get_review_words_of_today()),
+                )
+            )
             exercise = self._take_lesson_exercise()
             assert exercise is not None
         introduced_pairs = set(

@@ -5,6 +5,7 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 
 from tests.plugins.curriculum import make_exercise
+from tests.plugins.schedule import make_reviews_answered_today
 from wiederholen.school.curriculum import Course, Exercise
 from wiederholen.school.tutoring import RecallMode, RecentAnswer, StudentRecord, Tutor
 
@@ -341,9 +342,11 @@ def test_a_due_word_is_not_swamped_by_a_large_fresh_word_pool() -> None:
     # diluted down to 1-in-(course size) by hundreds of untouched words.
     review = make_exercise(word="warten")
     fresh_words = [make_exercise(word=f"fresh{i}") for i in range(100)]
+    reviewed, reviewed_schedule = make_reviews_answered_today()
     today = datetime.now(UTC).date()
     state = {
         "word_schedule": {
+            **reviewed_schedule,
             "warten": {
                 "government": {
                     "repetition_interval": 1,
@@ -353,7 +356,7 @@ def test_a_due_word_is_not_swamped_by_a_large_fresh_word_pool() -> None:
             },
         }
     }
-    tutor = Tutor(Course([review, *fresh_words]), state)
+    tutor = Tutor(Course([review, *fresh_words, *reviewed]), state)
 
     random.seed(1234)
     picks = Counter(_next(tutor).word == "warten" for _ in range(3000))
@@ -398,16 +401,23 @@ def test_queued_words_take_priority_and_can_exhaust_the_entire_budget() -> None:
         for i in range(Tutor.NEW_WORDS_PER_DAY)
     ]
     fresh_words = [make_exercise(word=f"fresh{i}") for i in range(20)]
+    reviewed, reviewed_schedule = make_reviews_answered_today()
     today = datetime.now(UTC).date()
     state = {
         "word_schedule": {
-            f"queued{i}": {
-                "government": {"repetition_interval": 0, "due_date": today.isoformat()},
-            }
-            for i in range(Tutor.NEW_WORDS_PER_DAY)
+            **reviewed_schedule,
+            **{
+                f"queued{i}": {
+                    "government": {
+                        "repetition_interval": 0,
+                        "due_date": today.isoformat(),
+                    },
+                }
+                for i in range(Tutor.NEW_WORDS_PER_DAY)
+            },
         }
     }
-    tutor = Tutor(Course([*queued_words, *fresh_words]), state)
+    tutor = Tutor(Course([*queued_words, *fresh_words, *reviewed]), state)
 
     words = {_next(tutor).word for _ in range(200)}
 
@@ -1255,9 +1265,13 @@ class TestNewWordDailyCap:
         capped_exercises = [
             make_exercise(word=f"introduced{i}") for i in range(Tutor.NEW_WORDS_PER_DAY)
         ]
-        exercises = [*capped_exercises, make_exercise(word="warten")]
+        reviewed, reviewed_schedule = make_reviews_answered_today()
+        exercises = [*capped_exercises, *reviewed, make_exercise(word="warten")]
         state = {
-            "word_schedule": _introduced_today_schedule(Tutor.NEW_WORDS_PER_DAY, today),
+            "word_schedule": {
+                **_introduced_today_schedule(Tutor.NEW_WORDS_PER_DAY, today),
+                **reviewed_schedule,
+            },
         }
         tutor = Tutor(Course(exercises), state)
 
@@ -1272,9 +1286,11 @@ class TestNewWordDailyCap:
         capped_exercises = [
             make_exercise(word=f"introduced{i}") for i in range(Tutor.NEW_WORDS_PER_DAY)
         ]
+        reviewed, reviewed_schedule = make_reviews_answered_today()
         state = {
             "word_schedule": {
                 **_introduced_today_schedule(Tutor.NEW_WORDS_PER_DAY, today),
+                **reviewed_schedule,
                 "hoffen": {
                     "government": {
                         "repetition_interval": 1,
@@ -1284,7 +1300,10 @@ class TestNewWordDailyCap:
                 },
             }
         }
-        tutor = Tutor(Course([new_exercise, review_exercise, *capped_exercises]), state)
+        tutor = Tutor(
+            Course([new_exercise, review_exercise, *capped_exercises, *reviewed]),
+            state,
+        )
 
         assert _next(tutor).word == "hoffen"
 
@@ -1566,16 +1585,132 @@ class TestNewWordDailyCap:
         assert entry["introduced_at"] == today.isoformat()
 
 
+class TestNewWordLimitByReviews:
+    def _fresh_words(self) -> list[Exercise]:
+        return [
+            make_exercise(word=f"fresh{i}") for i in range(Tutor.NEW_WORDS_PER_DAY * 3)
+        ]
+
+    def _lesson_size(self, course: Course, student_record: dict) -> int:
+        lesson: dict = {}
+        _next(Tutor(course, student_record, lesson=lesson, lesson_size=100))
+        return lesson["size"]
+
+    def test_without_reviews_the_limit_is_doubled(self) -> None:
+        course = Course(self._fresh_words())
+
+        assert self._lesson_size(course, {}) == Tutor.NEW_WORDS_PER_DAY * 2
+
+    def test_each_review_word_takes_one_word_of_the_extra_limit(self) -> None:
+        reviewed, reviewed_schedule = make_reviews_answered_today(3)
+        course = Course([*self._fresh_words(), *reviewed])
+
+        size = self._lesson_size(course, {"word_schedule": reviewed_schedule})
+
+        assert size == Tutor.NEW_WORDS_PER_DAY * 2 - 3
+
+    def test_with_enough_reviews_the_limit_stays_as_it_is(self) -> None:
+        reviewed, reviewed_schedule = make_reviews_answered_today(
+            Tutor.NEW_WORDS_PER_DAY + 2
+        )
+        course = Course([*self._fresh_words(), *reviewed])
+
+        size = self._lesson_size(course, {"word_schedule": reviewed_schedule})
+
+        assert size == Tutor.NEW_WORDS_PER_DAY
+
+    def test_a_due_review_counts_before_it_is_answered(self) -> None:
+        today = datetime.now(UTC).date()
+        reviewed, reviewed_schedule = make_reviews_answered_today(
+            Tutor.NEW_WORDS_PER_DAY - 1
+        )
+        due = make_exercise(word="warten")
+        student_record = {
+            "word_schedule": {
+                **reviewed_schedule,
+                "warten": {
+                    "government": {
+                        "repetition_interval": 2,
+                        "due_date": today.isoformat(),
+                        "introduced_at": (today - timedelta(days=5)).isoformat(),
+                    },
+                },
+            }
+        }
+        course = Course([*self._fresh_words(), *reviewed, due])
+
+        size = self._lesson_size(course, student_record)
+
+        assert size == Tutor.NEW_WORDS_PER_DAY + 1
+
+    def test_reviews_of_topics_outside_the_course_dont_count(self) -> None:
+        # The course is restricted to the topic groups that /topics selected
+        _reviewed, reviewed_schedule = make_reviews_answered_today()
+        course = Course(self._fresh_words())
+
+        size = self._lesson_size(course, {"word_schedule": reviewed_schedule})
+
+        assert size == Tutor.NEW_WORDS_PER_DAY * 2
+
+    def test_a_word_introduced_today_is_no_review(self) -> None:
+        # Its pair is due again today after the first answer
+        today = datetime.now(UTC).date()
+        capped = [
+            make_exercise(word=f"introduced{i}") for i in range(Tutor.NEW_WORDS_PER_DAY)
+        ]
+        student_record = {
+            "word_schedule": {
+                exercise.word: {
+                    exercise.topic: {
+                        "repetition_interval": 0,
+                        "due_date": today.isoformat(),
+                        "introduced_at": today.isoformat(),
+                    },
+                }
+                for exercise in capped
+            }
+        }
+        tutor = Tutor(Course([*capped, make_exercise(word="warten")]), student_record)
+
+        assert not tutor.has_new_words_over_limit()
+
+    def test_a_queued_pair_is_no_review(self) -> None:
+        today = datetime.now(UTC).date()
+        queued = [
+            make_exercise(word=f"queued{i}") for i in range(Tutor.NEW_WORDS_PER_DAY)
+        ]
+        student_record = {
+            "word_schedule": {
+                exercise.word: {
+                    exercise.topic: {
+                        "repetition_interval": 0,
+                        "due_date": today.isoformat(),
+                    },
+                }
+                for exercise in queued
+            }
+        }
+        course = Course([*self._fresh_words(), *queued])
+
+        assert self._lesson_size(course, student_record) == Tutor.NEW_WORDS_PER_DAY * 2
+
+
 class TestNewWordsOverLimit:
     def test_new_words_wait_when_the_limit_is_used_up(self) -> None:
         today = datetime.now(UTC).date()
         capped_exercises = [
             make_exercise(word=f"introduced{i}") for i in range(Tutor.NEW_WORDS_PER_DAY)
         ]
+        reviewed, reviewed_schedule = make_reviews_answered_today()
         state = {
-            "word_schedule": _introduced_today_schedule(Tutor.NEW_WORDS_PER_DAY, today),
+            "word_schedule": {
+                **_introduced_today_schedule(Tutor.NEW_WORDS_PER_DAY, today),
+                **reviewed_schedule,
+            },
         }
-        tutor = Tutor(Course([*capped_exercises, make_exercise(word="warten")]), state)
+        tutor = Tutor(
+            Course([*capped_exercises, *reviewed, make_exercise(word="warten")]), state
+        )
 
         assert tutor.has_new_words_over_limit()
 
@@ -1603,9 +1738,13 @@ class TestNewWordBudget:
         capped_exercises = [
             make_exercise(word=f"introduced{i}") for i in range(Tutor.NEW_WORDS_PER_DAY)
         ]
-        exercises = [*capped_exercises, make_exercise(word="warten")]
+        reviewed, reviewed_schedule = make_reviews_answered_today()
+        exercises = [*capped_exercises, *reviewed, make_exercise(word="warten")]
         state = {
-            "word_schedule": _introduced_today_schedule(Tutor.NEW_WORDS_PER_DAY, today),
+            "word_schedule": {
+                **_introduced_today_schedule(Tutor.NEW_WORDS_PER_DAY, today),
+                **reviewed_schedule,
+            },
         }
         tutor = Tutor(Course(exercises), state)
         exercise = tutor.next_exercise()
@@ -1621,11 +1760,15 @@ class TestNewWordBudget:
             make_exercise(word=f"introduced{i}")
             for i in range(Tutor.NEW_WORDS_PER_DAY + Tutor.NEW_WORD_BUDGET_GRANT)
         ]
-        exercises = [*capped_exercises, make_exercise(word="warten")]
+        reviewed, reviewed_schedule = make_reviews_answered_today()
+        exercises = [*capped_exercises, *reviewed, make_exercise(word="warten")]
         state = {
-            "word_schedule": _introduced_today_schedule(
-                Tutor.NEW_WORDS_PER_DAY + Tutor.NEW_WORD_BUDGET_GRANT, today
-            ),
+            "word_schedule": {
+                **_introduced_today_schedule(
+                    Tutor.NEW_WORDS_PER_DAY + Tutor.NEW_WORD_BUDGET_GRANT, today
+                ),
+                **reviewed_schedule,
+            },
         }
         tutor = Tutor(Course(exercises), state)
         tutor.grant_new_word_budget()
@@ -1642,9 +1785,13 @@ class TestNewWordBudget:
         capped_exercises = [
             make_exercise(word=f"introduced{i}") for i in range(Tutor.NEW_WORDS_PER_DAY)
         ]
-        exercises = [*capped_exercises, make_exercise(word="warten")]
+        reviewed, reviewed_schedule = make_reviews_answered_today()
+        exercises = [*capped_exercises, *reviewed, make_exercise(word="warten")]
         state = {
-            "word_schedule": _introduced_today_schedule(Tutor.NEW_WORDS_PER_DAY, today),
+            "word_schedule": {
+                **_introduced_today_schedule(Tutor.NEW_WORDS_PER_DAY, today),
+                **reviewed_schedule,
+            },
             "new_word_budget": {"date": yesterday.isoformat(), "count": 3},
         }
         tutor = Tutor(Course(exercises), state)

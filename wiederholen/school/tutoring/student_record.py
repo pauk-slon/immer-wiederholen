@@ -345,6 +345,22 @@ class StudentRecord:
                     continue
                 yield word, topic
 
+    def iter_reviews_of_today(self) -> Generator[tuple[str, str]]:
+        # The pairs that were due at the start of today: introduced before
+        # today, and due or answered today. An answer moves the due date, so
+        # the set doesn't change during the day
+        today = self._today
+        for word, topic_schedule in self._iter_valid_scheduled_pairs():
+            for topic, schedule_entry in topic_schedule:
+                introduced_at = schedule_entry.get("introduced_at")
+                if introduced_at is None or date.fromisoformat(introduced_at) >= today:
+                    continue
+                if date.fromisoformat(schedule_entry["due_date"]) <= today or any(
+                    answer.day == today
+                    for answer in self._parse_recent_answers(schedule_entry)
+                ):
+                    yield word, topic
+
     @staticmethod
     def _get_introduced_dates(
         topic_schedule: Iterator[tuple[str, _ScheduleEntry]],

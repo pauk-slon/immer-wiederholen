@@ -6,6 +6,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 from opentelemetry.trace import Tracer
 
 from tests.plugins.curriculum import make_exercise
+from tests.plugins.schedule import make_reviews_answered_today
 from wiederholen.school.curriculum import Course, Exercise, Pair
 from wiederholen.school.tutoring import Tutor
 
@@ -296,16 +297,20 @@ def test_next_exercise_reports_daily_cap_reached(
     capped_exercises = [
         make_exercise(word=f"introduced{i}") for i in range(Tutor.NEW_WORDS_PER_DAY)
     ]
-    exercises = [*capped_exercises, make_exercise(word="warten")]
+    reviewed, reviewed_schedule = make_reviews_answered_today()
+    exercises = [*capped_exercises, *reviewed, make_exercise(word="warten")]
     word_schedule = {
-        f"introduced{i}": {
-            "government": {
-                "repetition_interval": 1,
-                "due_date": (today + timedelta(days=30)).isoformat(),
-                "introduced_at": today.isoformat(),
-            },
-        }
-        for i in range(Tutor.NEW_WORDS_PER_DAY)
+        **reviewed_schedule,
+        **{
+            f"introduced{i}": {
+                "government": {
+                    "repetition_interval": 1,
+                    "due_date": (today + timedelta(days=30)).isoformat(),
+                    "introduced_at": today.isoformat(),
+                },
+            }
+            for i in range(Tutor.NEW_WORDS_PER_DAY)
+        },
     }
     tutor = Tutor(Course(exercises), {"word_schedule": word_schedule})
 
@@ -329,7 +334,14 @@ def test_next_exercise_reports_a_new_pair_selected(
     assert exercise is not None
     span = exporter.get_finished_spans()[0]
     assert _events(span) == [
-        ("LessonStarted", {"size": 1}),
+        (
+            "LessonStarted",
+            {
+                "size": 1,
+                "new_word_limit": Tutor.NEW_WORDS_PER_DAY * 2,
+                "review_words": 0,
+            },
+        ),
         (
             "ExerciseSelected",
             {
@@ -365,7 +377,14 @@ def test_next_exercise_reports_a_due_review_selected_as_not_new(
 
     span = exporter.get_finished_spans()[0]
     assert _events(span) == [
-        ("LessonStarted", {"size": 1}),
+        (
+            "LessonStarted",
+            {
+                "size": 1,
+                "new_word_limit": Tutor.NEW_WORDS_PER_DAY * 2 - 1,
+                "review_words": 1,
+            },
+        ),
         (
             "ExerciseSelected",
             {
@@ -401,7 +420,14 @@ def test_next_exercise_reports_a_chain_queued_pair_selected_as_new(
 
     span = exporter.get_finished_spans()[0]
     assert _events(span) == [
-        ("LessonStarted", {"size": 1}),
+        (
+            "LessonStarted",
+            {
+                "size": 1,
+                "new_word_limit": Tutor.NEW_WORDS_PER_DAY * 2,
+                "review_words": 0,
+            },
+        ),
         (
             "ExerciseSelected",
             {

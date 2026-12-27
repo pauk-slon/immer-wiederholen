@@ -80,6 +80,10 @@ class PracticeStreakBroken:
 class LessonStarted:
     # The number of exercises in the lesson, at most the lesson size
     size: int
+    # Today's limit on new words, grants included
+    new_word_limit: int
+    # The words that were due at the start of today
+    review_words: int
 
 
 @dataclass(frozen=True)
