@@ -1674,6 +1674,35 @@ class TestNewWordLimitByReviews:
 
         assert not tutor.has_new_words_over_limit()
 
+    def test_a_queued_pair_of_a_word_started_before_today_is_a_review(
+        self,
+    ) -> None:
+        # A chain queued the pair. Its word is free, so the pair is shown
+        # without the limit
+        today = datetime.now(UTC).date()
+        government = make_exercise(word="warten", topic="government")
+        partizip = make_exercise(word="warten", topic="partizip_ii", answer="gewartet")
+        student_record = {
+            "word_schedule": {
+                "warten": {
+                    "government": {
+                        "repetition_interval": 4,
+                        "due_date": (today + timedelta(days=4)).isoformat(),
+                        "introduced_at": (today - timedelta(days=10)).isoformat(),
+                    },
+                    "partizip_ii": {
+                        "repetition_interval": 0,
+                        "due_date": today.isoformat(),
+                    },
+                },
+            }
+        }
+        course = Course([*self._fresh_words(), government, partizip])
+
+        size = self._lesson_size(course, student_record)
+
+        assert size == Tutor.NEW_WORDS_PER_DAY * 2
+
     def test_a_queued_pair_is_no_review(self) -> None:
         today = datetime.now(UTC).date()
         queued = [
