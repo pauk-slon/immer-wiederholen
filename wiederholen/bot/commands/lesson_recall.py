@@ -81,7 +81,7 @@ _PRACTICE_DAYS_KEY: Final = "lesson_recall_practice_days"
 
 # Longer than any model call, so a wait this long lost its handler,
 # for example to a restart of the bot
-_LOST_WAIT_SECONDS: Final = 60.0
+_LOST_WAIT_SECONDS: Final = 90.0
 
 
 class LessonRecallState(StatesGroup):
