@@ -369,7 +369,17 @@ async def test_shows_nothing_due_message_once_daily_new_word_cap_is_reached(
         }
         for i in range(Tutor.NEW_WORDS_PER_DAY)
     }
-    await seed_student_record(student_id, {"word_schedule": word_schedule})
+    await seed_student_record(
+        student_id,
+        {
+            "word_schedule": word_schedule,
+            "today_answers": {
+                "date": today.isoformat(),
+                "answered": Tutor.DAILY_ANSWERS_TARGET,
+                "correct": 0,
+            },
+        },
+    )
 
     requests = await feed_message(
         "/wiederholen", course=Course([exercise, *capped_exercises])

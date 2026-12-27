@@ -79,6 +79,7 @@ Two other ways weren't chosen. Own spans with `gen_ai.*` attributes would repeat
 | `ExerciseAnswered` | every `check_answer()` | `word`, `topic`, `is_correct`, `is_new`, `recall_mode` (`none`, `optional`, `required`), `prev_repetition_interval` (not set on a pair's first answer), `next_repetition_interval`, `level` (as in `ExerciseSelected`, from the exercise in the course) |
 | `TopicUnlocked` | `Tutor` schedules a linked topic for a word (see [Course format](course-format.md#linking-topics)) | `source_topic`, `dependent_topic`, `via` (`chain` or `gate`) |
 | `NoExerciseAvailable` | `next_exercise()` finds nothing to show | `reason` (`daily_cap_reached` when only new words are left and today's limit is used up, otherwise `nothing_available`) |
+| `NewWordLimitExtended` | a new lesson needs more new words than today's limit allows, and nothing is left to repeat (see [Repetition schedule](repetition-schedule.md#the-daily-limit-on-new-words)) | `words`, the number of words that the extension added to today's limit |
 | `StreakExtended` | a finished lesson adds a day to the streak or starts a new one (see [Repetition schedule](repetition-schedule.md#streak)) | `days`, the new length. It is 1 for a new streak |
 | `StreakBroken` | the first finished lesson after a break of more than 36 hours | `days`, the length of the lost streak |
 | `PracticeStreakExtended` | the first answered sentence of a lesson recall in a day of the streak (see [Repetition schedule](repetition-schedule.md#streak-with-practice)) | `days`, the new length of the streak with practice |

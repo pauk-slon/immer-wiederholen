@@ -371,7 +371,17 @@ class TestNextExerciseButton:
             for i in range(Tutor.NEW_WORDS_PER_DAY)
         }
         await state.update_data(language="ru")
-        await seed_student_record(student_id, {"word_schedule": word_schedule})
+        await seed_student_record(
+            student_id,
+            {
+                "word_schedule": word_schedule,
+                "today_answers": {
+                    "date": today.isoformat(),
+                    "answered": Tutor.DAILY_ANSWERS_TARGET,
+                    "correct": 0,
+                },
+            },
+        )
 
         requests = await feed_callback_query(
             NEXT_EXERCISE, course=Course([exercise, *capped_exercises])
@@ -413,7 +423,17 @@ class TestStudyMoreButton:
             for i in range(Tutor.NEW_WORDS_PER_DAY)
         }
         await state.update_data(language="ru")
-        await seed_student_record(student_id, {"word_schedule": word_schedule})
+        await seed_student_record(
+            student_id,
+            {
+                "word_schedule": word_schedule,
+                "today_answers": {
+                    "date": today.isoformat(),
+                    "answered": Tutor.DAILY_ANSWERS_TARGET,
+                    "correct": 0,
+                },
+            },
+        )
 
         requests = await feed_callback_query(
             STUDY_MORE,
@@ -450,7 +470,17 @@ class TestStudyMoreButton:
             for i in range(Tutor.NEW_WORDS_PER_DAY)
         }
         await state.update_data(language="ru")
-        await seed_student_record(student_id, {"word_schedule": word_schedule})
+        await seed_student_record(
+            student_id,
+            {
+                "word_schedule": word_schedule,
+                "today_answers": {
+                    "date": today.isoformat(),
+                    "answered": Tutor.DAILY_ANSWERS_TARGET,
+                    "correct": 0,
+                },
+            },
+        )
 
         await feed_callback_query(
             STUDY_MORE,

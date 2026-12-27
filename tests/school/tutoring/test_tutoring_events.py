@@ -307,7 +307,17 @@ def test_next_exercise_reports_daily_cap_reached(
         }
         for i in range(Tutor.NEW_WORDS_PER_DAY)
     }
-    tutor = Tutor(Course(exercises), {"word_schedule": word_schedule})
+    tutor = Tutor(
+        Course(exercises),
+        {
+            "word_schedule": word_schedule,
+            "today_answers": {
+                "date": today.isoformat(),
+                "answered": Tutor.DAILY_ANSWERS_TARGET,
+                "correct": 0,
+            },
+        },
+    )
 
     with tracer.start_as_current_span("test-span"):
         exercise = tutor.next_exercise()
@@ -315,6 +325,34 @@ def test_next_exercise_reports_daily_cap_reached(
     assert exercise is None
     span = exporter.get_finished_spans()[0]
     assert _events(span) == [("NoExerciseAvailable", {"reason": "daily_cap_reached"})]
+
+
+def test_next_exercise_reports_an_extended_new_word_limit(
+    tracer: Tracer,
+    exporter: InMemorySpanExporter,
+) -> None:
+    today = datetime.now(UTC).date()
+    capped_exercises = [
+        make_exercise(word=f"introduced{i}") for i in range(Tutor.NEW_WORDS_PER_DAY)
+    ]
+    word_schedule = {
+        f"introduced{i}": {
+            "government": {
+                "repetition_interval": 1,
+                "due_date": (today + timedelta(days=30)).isoformat(),
+                "introduced_at": today.isoformat(),
+            },
+        }
+        for i in range(Tutor.NEW_WORDS_PER_DAY)
+    }
+    exercises = [*capped_exercises, make_exercise(word="warten")]
+    tutor = Tutor(Course(exercises), {"word_schedule": word_schedule})
+
+    with tracer.start_as_current_span("test-span"):
+        tutor.next_exercise()
+
+    span = exporter.get_finished_spans()[0]
+    assert _events(span)[0] == ("NewWordLimitExtended", {"words": 1})
 
 
 def test_next_exercise_reports_a_new_pair_selected(

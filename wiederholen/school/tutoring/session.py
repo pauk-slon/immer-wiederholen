@@ -22,6 +22,7 @@ from wiederholen.school.tutoring.events import (
     LessonFinished,
     LessonRecallMistake,
     LessonStarted,
+    NewWordLimitExtended,
     NoExerciseAvailable,
     PracticeStreakBroken,
     PracticeStreakExtended,
@@ -151,6 +152,8 @@ class Tutor:
     # A wrong list of mistakes can't fill the schedule with new pairs
     LESSON_RECALL_PAIRS_TO_INTRODUCE: Final = 3
     NEW_WORD_BUDGET_GRANT: Final = 3
+    DAILY_ANSWERS_TARGET: Final = 30
+    EXTENDED_NEW_WORDS_PER_DAY_MAX: Final = 20
     STREAK_BREAKS_AFTER: Final = timedelta(hours=36)
     STREAK_DAY_AFTER: Final = timedelta(hours=18)
     STREAK_REMIND_AFTER: Final = timedelta(hours=24)
@@ -426,6 +429,12 @@ class Tutor:
             self._get_effective_cap() - len(self._get_words_introduced_today()),
             0,
         )
+        budget += self._extend_new_word_limit(
+            due_introduced,
+            due_not_introduced | not_scheduled,
+            introduced_words,
+            budget,
+        )
         last_pair = self._get_last_pair()
         last_exercise = self._student_record.get_last_exercise()
         last_question = last_exercise["question"] if last_exercise is not None else None
@@ -468,6 +477,29 @@ class Tutor:
             last_pair = (selected_word, selected_topic)
             last_question = exercise.question
         return selected
+
+    def _extend_new_word_limit(
+        self,
+        due_introduced: set[tuple[str, str]],
+        new_pairs: set[tuple[str, str]],
+        introduced_words: set[str],
+        budget: int,
+    ) -> int:
+        answered_today, _correct = self._student_record.get_answer_stats_today()
+        if due_introduced or answered_today >= self.DAILY_ANSWERS_TARGET:
+            return 0
+        free_pairs = sum(1 for word, _ in new_pairs if word in introduced_words)
+        waiting_words = {word for word, _ in new_pairs} - introduced_words
+        missing = min(self._get_lesson_size() - free_pairs, len(waiting_words))
+        extension = min(
+            missing - budget,
+            self.EXTENDED_NEW_WORDS_PER_DAY_MAX - self._get_effective_cap(),
+        )
+        if extension <= 0:
+            return 0
+        self._student_record.bump_new_word_budget(extension)
+        emit(NewWordLimitExtended(words=extension))
+        return extension
 
     def _take_lesson_exercise(self) -> Exercise | None:
         # A key that the course doesn't have is skipped: the exercise was

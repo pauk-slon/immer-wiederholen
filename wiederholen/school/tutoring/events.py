@@ -51,6 +51,11 @@ class NoExerciseAvailable:
 
 
 @dataclass(frozen=True)
+class NewWordLimitExtended:
+    words: int
+
+
+@dataclass(frozen=True)
 class StreakExtended:
     # 1 when an answer starts a new streak
     days: int
@@ -134,6 +139,7 @@ TutoringEvent = (
     | ExerciseSelected
     | TopicUnlocked
     | NoExerciseAvailable
+    | NewWordLimitExtended
     | StreakExtended
     | StreakBroken
     | PracticeStreakExtended
