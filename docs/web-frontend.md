@@ -20,6 +20,8 @@ All exercise endpoints take a JSON body and identify the learner by the session 
 | `POST /api/client-error` | `step`, `status` | nothing (204, see [Error reports](#error-reports)) |
 | `GET /api/auth/telegram/callback` | Telegram's query parameters | a redirect (see [Telegram login](#telegram-login)) |
 
+`/next` returns `null` also when the [daily limit on new words](repetition-schedule.md#the-daily-limit-on-new-words) is used up and nothing is due. The web app has no "One more lesson" grant, so the learner gets new words again the next day.
+
 For example:
 
 ```http
