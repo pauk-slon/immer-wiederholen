@@ -19,6 +19,7 @@ _CHECK_EFFORT: Final = "low"
 # Haiku thinks before the tool call: up to 8,000 tokens at medium effort
 _GENERATION_MAX_TOKENS: Final = 16384
 _CHECK_MAX_TOKENS: Final = 4096
+# In the runs of #537, a reply of 8,192 tokens took 35 s
 _GENERATION_TIMEOUT: Final = 45.0
 _CHECK_TIMEOUT: Final = 15.0
 
