@@ -116,16 +116,9 @@ def test_new_words_of_a_lesson_use_the_daily_limit() -> None:
     course = Course(
         [make_exercise(word=f"word{i}") for i in range(Tutor.NEW_WORDS_PER_DAY + 3)]
     )
-    today = datetime.now(UTC).date().isoformat()
-    answered = Tutor.DAILY_ANSWERS_TARGET
-    student_record = {
-        "today_answers": {"date": today, "answered": answered, "correct": answered}
-    }
     lesson: dict = {}
 
-    _next(
-        Tutor(course, student_record, lesson=lesson, lesson_size=len(course.exercises))
-    )
+    _next(Tutor(course, {}, lesson=lesson, lesson_size=len(course.exercises)))
 
     assert lesson["size"] == Tutor.NEW_WORDS_PER_DAY
 
