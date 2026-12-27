@@ -51,12 +51,6 @@ class NoExerciseAvailable:
 
 
 @dataclass(frozen=True)
-class NewWordLimitExtended:
-    # The words that Tutor added to today's limit to fill a lesson
-    words: int
-
-
-@dataclass(frozen=True)
 class StreakExtended:
     # 1 when an answer starts a new streak
     days: int
@@ -86,6 +80,10 @@ class PracticeStreakBroken:
 class LessonStarted:
     # The number of exercises in the lesson, at most the lesson size
     size: int
+    # Today's limit on new words, grants included
+    new_word_limit: int
+    # The words that were due at the start of today
+    review_words: int
 
 
 @dataclass(frozen=True)
@@ -140,7 +138,6 @@ TutoringEvent = (
     | ExerciseSelected
     | TopicUnlocked
     | NoExerciseAvailable
-    | NewWordLimitExtended
     | StreakExtended
     | StreakBroken
     | PracticeStreakExtended

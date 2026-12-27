@@ -16,6 +16,7 @@ from opentelemetry import trace as otel_trace
 
 from tests.plugins.aiogram import FeedCallbackQuery, FeedMessage
 from tests.plugins.curriculum import make_exercise
+from tests.plugins.schedule import make_reviews_answered_today
 from tests.plugins.student_record_book import (
     IntroducePairs,
     ReadStudentRecord,
@@ -360,6 +361,7 @@ class TestNextExerciseButton:
         capped_exercises = [
             make_exercise(word=f"introduced{i}") for i in range(Tutor.NEW_WORDS_PER_DAY)
         ]
+        reviewed, reviewed_schedule = make_reviews_answered_today()
         word_schedule = {
             f"introduced{i}": {
                 "government": {
@@ -372,19 +374,11 @@ class TestNextExerciseButton:
         }
         await state.update_data(language="ru")
         await seed_student_record(
-            student_id,
-            {
-                "word_schedule": word_schedule,
-                "today_answers": {
-                    "date": today.isoformat(),
-                    "answered": Tutor.DAILY_ANSWERS_TARGET,
-                    "correct": 0,
-                },
-            },
+            student_id, {"word_schedule": {**word_schedule, **reviewed_schedule}}
         )
 
         requests = await feed_callback_query(
-            NEXT_EXERCISE, course=Course([exercise, *capped_exercises])
+            NEXT_EXERCISE, course=Course([exercise, *capped_exercises, *reviewed])
         )
 
         send_message = next(r for r in requests if hasattr(r, "text"))
@@ -412,6 +406,7 @@ class TestStudyMoreButton:
         capped_exercises = [
             make_exercise(word=f"introduced{i}") for i in range(Tutor.NEW_WORDS_PER_DAY)
         ]
+        reviewed, reviewed_schedule = make_reviews_answered_today()
         word_schedule = {
             f"introduced{i}": {
                 "government": {
@@ -424,20 +419,12 @@ class TestStudyMoreButton:
         }
         await state.update_data(language="ru")
         await seed_student_record(
-            student_id,
-            {
-                "word_schedule": word_schedule,
-                "today_answers": {
-                    "date": today.isoformat(),
-                    "answered": Tutor.DAILY_ANSWERS_TARGET,
-                    "correct": 0,
-                },
-            },
+            student_id, {"word_schedule": {**word_schedule, **reviewed_schedule}}
         )
 
         requests = await feed_callback_query(
             STUDY_MORE,
-            course=Course([exercise, *capped_exercises]),
+            course=Course([exercise, *capped_exercises, *reviewed]),
         )
 
         send_message = next(
@@ -459,6 +446,7 @@ class TestStudyMoreButton:
         capped_exercises = [
             make_exercise(word=f"introduced{i}") for i in range(Tutor.NEW_WORDS_PER_DAY)
         ]
+        reviewed, reviewed_schedule = make_reviews_answered_today()
         word_schedule = {
             f"introduced{i}": {
                 "government": {
@@ -471,20 +459,12 @@ class TestStudyMoreButton:
         }
         await state.update_data(language="ru")
         await seed_student_record(
-            student_id,
-            {
-                "word_schedule": word_schedule,
-                "today_answers": {
-                    "date": today.isoformat(),
-                    "answered": Tutor.DAILY_ANSWERS_TARGET,
-                    "correct": 0,
-                },
-            },
+            student_id, {"word_schedule": {**word_schedule, **reviewed_schedule}}
         )
 
         await feed_callback_query(
             STUDY_MORE,
-            course=Course([exercise, *capped_exercises]),
+            course=Course([exercise, *capped_exercises, *reviewed]),
         )
 
         student_record = await read_student_record(student_id)

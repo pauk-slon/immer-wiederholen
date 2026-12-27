@@ -13,6 +13,7 @@ from aiogram.types import (
 
 from tests.plugins.aiogram import FeedMessage
 from tests.plugins.curriculum import make_exercise
+from tests.plugins.schedule import make_reviews_answered_today
 from tests.plugins.student_record_book import SeedStudentRecord
 from wiederholen.bot.commands import wiederholen as wiederholen_command
 from wiederholen.bot.commands.wiederholen import STUDY_MORE, UserState
@@ -359,6 +360,7 @@ async def test_shows_nothing_due_message_once_daily_new_word_cap_is_reached(
     capped_exercises = [
         make_exercise(word=f"introduced{i}") for i in range(Tutor.NEW_WORDS_PER_DAY)
     ]
+    reviewed, reviewed_schedule = make_reviews_answered_today()
     word_schedule = {
         f"introduced{i}": {
             "government": {
@@ -370,19 +372,11 @@ async def test_shows_nothing_due_message_once_daily_new_word_cap_is_reached(
         for i in range(Tutor.NEW_WORDS_PER_DAY)
     }
     await seed_student_record(
-        student_id,
-        {
-            "word_schedule": word_schedule,
-            "today_answers": {
-                "date": today.isoformat(),
-                "answered": Tutor.DAILY_ANSWERS_TARGET,
-                "correct": 0,
-            },
-        },
+        student_id, {"word_schedule": {**word_schedule, **reviewed_schedule}}
     )
 
     requests = await feed_message(
-        "/wiederholen", course=Course([exercise, *capped_exercises])
+        "/wiederholen", course=Course([exercise, *capped_exercises, *reviewed])
     )
 
     assert len(requests) == 1

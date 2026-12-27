@@ -345,6 +345,35 @@ class StudentRecord:
                     continue
                 yield word, topic
 
+    def iter_reviews_of_today(self) -> Generator[tuple[str, str]]:
+        # The pairs that were due at the start of today: introduced before
+        # today, and due or answered today. Also a due queued pair of a word
+        # started before today, but only until its answer introduces it
+        today = self._today
+        for word, topic_schedule in self._iter_valid_scheduled_pairs():
+            entries = list(topic_schedule)
+            started_before_today = any(
+                date.fromisoformat(introduced_at) < today
+                for _topic, schedule_entry in entries
+                if (introduced_at := schedule_entry.get("introduced_at")) is not None
+            )
+            if not started_before_today:
+                continue
+            for topic, schedule_entry in entries:
+                is_due = date.fromisoformat(schedule_entry["due_date"]) <= today
+                introduced_at = schedule_entry.get("introduced_at")
+                if introduced_at is None:
+                    if is_due:
+                        yield word, topic
+                elif date.fromisoformat(introduced_at) < today and (
+                    is_due
+                    or any(
+                        answer.day == today
+                        for answer in self._parse_recent_answers(schedule_entry)
+                    )
+                ):
+                    yield word, topic
+
     @staticmethod
     def _get_introduced_dates(
         topic_schedule: Iterator[tuple[str, _ScheduleEntry]],

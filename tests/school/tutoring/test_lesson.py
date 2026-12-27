@@ -8,6 +8,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 from opentelemetry.trace import Tracer
 
 from tests.plugins.curriculum import make_exercise
+from tests.plugins.schedule import make_reviews_answered_today
 from wiederholen.school.curriculum import Course, Exercise
 from wiederholen.school.tutoring import FinishedLesson, LessonProgress, Tutor
 from wiederholen.school.tutoring.lesson import Lesson
@@ -25,6 +26,18 @@ def _lesson_events(span: ReadableSpan) -> list[tuple[str, dict[str, Any]]]:
         for event in span.events
         if event.name.startswith("Lesson")
     ]
+
+
+def _lesson_started(size: int) -> tuple[str, dict[str, Any]]:
+    # A learner without reviews gets twice the limit on new words
+    return (
+        "LessonStarted",
+        {
+            "size": size,
+            "new_word_limit": Tutor.NEW_WORDS_PER_DAY * 2,
+            "review_words": 0,
+        },
+    )
 
 
 def _started_lesson(*exercises: Exercise) -> dict:
@@ -53,7 +66,7 @@ def test_a_lesson_gives_its_exercises_over_several_requests(
 
     assert {exercise.word for exercise in shown} == {"warten", "hoffen", "denken"}
     span = exporter.get_finished_spans()[0]
-    assert _lesson_events(span) == [("LessonStarted", {"size": 3})]
+    assert _lesson_events(span) == [_lesson_started(3)]
 
 
 def test_by_default_every_request_starts_a_lesson_of_one_exercise(
@@ -70,8 +83,8 @@ def test_by_default_every_request_starts_a_lesson_of_one_exercise(
 
     span = exporter.get_finished_spans()[0]
     assert _lesson_events(span) == [
-        ("LessonStarted", {"size": 1}),
-        ("LessonStarted", {"size": 1}),
+        _lesson_started(1),
+        _lesson_started(1),
     ]
 
 
@@ -113,18 +126,25 @@ def test_a_lesson_puts_another_word_between_two_exercises_of_one_word() -> None:
 
 
 def test_new_words_of_a_lesson_use_the_daily_limit() -> None:
+    reviewed, reviewed_schedule = make_reviews_answered_today()
     course = Course(
-        [make_exercise(word=f"word{i}") for i in range(Tutor.NEW_WORDS_PER_DAY + 3)]
+        [
+            *[
+                make_exercise(word=f"word{i}")
+                for i in range(Tutor.NEW_WORDS_PER_DAY + 3)
+            ],
+            *reviewed,
+        ]
     )
-    today = datetime.now(UTC).date().isoformat()
-    answered = Tutor.DAILY_ANSWERS_TARGET
-    student_record = {
-        "today_answers": {"date": today, "answered": answered, "correct": answered}
-    }
     lesson: dict = {}
 
     _next(
-        Tutor(course, student_record, lesson=lesson, lesson_size=len(course.exercises))
+        Tutor(
+            course,
+            {"word_schedule": reviewed_schedule},
+            lesson=lesson,
+            lesson_size=len(course.exercises),
+        )
     )
 
     assert lesson["size"] == Tutor.NEW_WORDS_PER_DAY
@@ -237,7 +257,7 @@ def test_the_answer_to_the_last_exercise_finishes_the_lesson_once(
         tutor().check_answer(last, last.answer[0])
 
     first_span, last_span, again_span = exporter.get_finished_spans()
-    assert _lesson_events(first_span) == [("LessonStarted", {"size": 2})]
+    assert _lesson_events(first_span) == [_lesson_started(2)]
     assert _lesson_events(last_span) == [
         ("LessonFinished", {"size": 2, "correct": 2, "new": 2})
     ]
