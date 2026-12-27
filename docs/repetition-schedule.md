@@ -153,12 +153,12 @@ A lesson isn't part of the student record. Each frontend keeps its own lesson ne
 
 A learner gets 7 new **words** a day (`NEW_WORDS_PER_DAY`). In the code, today's remaining limit is the `budget` that `select_word()` gets. A "One more lesson" grant is `NEW_WORD_BUDGET_GRANT`. When the limit is used up, `Tutor` emits the `daily_cap_reached` event.
 
-**The limit grows when the reviews can't fill a lesson.** Without enough reviews, a learner who has used up the limit would stop after a few lessons, or get lessons of one or two exercises. This happens at the start of the course, and also when `/topics` selects one topic, because then a word has only one pair. So when a lesson starts, `Tutor` checks two conditions:
+**The limit grows when the reviews can't fill a lesson.** Without enough reviews, a learner who has used up the limit would stop after a few lessons, or get lessons of one or two exercises. This happens at the start of the course, and also when `/topics` selects one topic, because then a word has only one pair. So `Tutor` extends the limit while it chooses the exercises of a lesson. When `select_word()` finds nothing within the limit, the due reviews and the free pairs are used up. Then `Tutor` allows one more new word and picks again, if both of these are true:
 
 - The learner gave fewer than 30 answers today (`DAILY_ANSWERS_TARGET`), which is about 6 lessons of 5.
-- The lesson can't be filled without more new words. The due reviews come first. These include the second answer of today's new pairs. Then come the free pairs and today's remaining limit.
+- The learner started fewer than 20 new words today, the words of this lesson included (`EXTENDED_NEW_WORDS_PER_DAY_MAX`).
 
-If both are true, `Tutor` adds the missing words to today's limit, as a grant does, and emits `NewWordLimitExtended`. The limit grows this way to at most 20 words (`EXTENDED_NEW_WORDS_PER_DAY_MAX`). The lesson takes all due reviews, so the extension never takes their place. The target and the maximum keep the future load small. Each new pair comes back on the next days, so after a day with many new words the reviews of the following days stop the extension. A "One more lesson" grant still adds words over the maximum, because the learner asks for them.
+The extension adds one word at a time, so the other topics of a new word fill the lesson before the next new word comes. The extension never takes the place of a review, because it starts only when no review is left. `Tutor` doesn't store the extension. It decides again for each lesson, so a lesson that the learner leaves keeps no extra words for later. A lesson with an extension emits `NewWordLimitExtended`. The target and the maximum keep the future load small. Each new pair comes back on the next days, so after a day with many new words the reviews of the following days fill the lessons.
 
 **Reviews have no limit.** A learner who comes back after a week gets all overdue reviews at once. Only new words are limited.
 
@@ -166,7 +166,7 @@ The limit counts words, not pairs. If the learner starts `sprechen` in two topic
 
 A word counts as new today if it has at least one introduced topic and all its introduced topics were introduced today. A word that the learner started days ago doesn't count, even if another of its topics gets its first answer today. A word with only a queued entry and no answer doesn't count either. Without the first condition, such a word would count, because "all its introduced dates are today" is true for an empty set.
 
-When the limit is the only reason that no more material is shown, the bot's "One more lesson" button calls `Tutor.grant_new_word_budget()`. This adds 3 words to today's limit (`NEW_WORD_BUDGET_GRANT`). Grants add up, because a learner who taps the button again explicitly wants more. A tap does nothing unless new words wait over the limit (`has_new_words_over_limit()`), because then a grant gives nothing. Telegram keeps old buttons active, and a tap on yesterday's button shouldn't raise today's limit. `/reset` doesn't change today's grants, because they expire the next day.
+When the limit is the only reason that no more material is shown, the bot's "One more lesson" button calls `Tutor.grant_new_word_budget()`. This allows 3 more new words today (`NEW_WORD_BUDGET_GRANT`). The extension and [mistakes in a lesson recall](#mistakes-in-a-lesson-recall) can start more words than the limit allows, so the grant adds the 3 words to the words that the learner started today, not to the limit. Grants add up, because a learner who taps the button again explicitly wants more. A tap does nothing unless new words wait over the limit (`has_new_words_over_limit()`), because then a grant gives nothing. Telegram keeps old buttons active, and a tap on yesterday's button shouldn't raise today's limit. `/reset` doesn't change today's grants, because they expire the next day.
 
 ### Avoiding repeats
 

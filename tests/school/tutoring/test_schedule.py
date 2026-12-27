@@ -1635,9 +1635,12 @@ class TestNewWordBudget:
                 Tutor.NEW_WORDS_PER_DAY + Tutor.NEW_WORD_BUDGET_GRANT, today
             ),
             "today_answers": _daily_target_answered(today),
+            "new_word_budget": {
+                "date": today.isoformat(),
+                "count": Tutor.NEW_WORD_BUDGET_GRANT,
+            },
         }
         tutor = Tutor(Course(exercises), state)
-        tutor.grant_new_word_budget()
         exercise = tutor.next_exercise()
         assert exercise is None
 
@@ -1701,12 +1704,32 @@ class TestNewWordBudget:
         assert state["new_word_budget"] == {"date": yesterday, "count": 3}
 
 
+def _due_reviews(words: list[str], today: date) -> dict:
+    return {
+        word: {
+            "government": {
+                "repetition_interval": 1,
+                "due_date": today.isoformat(),
+                "introduced_at": (today - timedelta(days=5)).isoformat(),
+            },
+        }
+        for word in words
+    }
+
+
 class TestNewWordLimitExtension:
     @staticmethod
     def _capped_exercises(count: int = Tutor.NEW_WORDS_PER_DAY) -> list[Exercise]:
         return [make_exercise(word=f"introduced{i}") for i in range(count)]
 
-    def test_nothing_to_repeat_extends_the_limit_by_the_missing_words(self) -> None:
+    @staticmethod
+    def _lesson_words(tutor: Tutor, lesson: dict) -> list[str]:
+        words = [_next(tutor).word]
+        while lesson["exercise_keys"]:
+            words.append(_next(tutor).word)
+        return words
+
+    def test_nothing_to_repeat_fills_the_lesson_with_new_words(self) -> None:
         today = datetime.now(UTC).date()
         fresh = [make_exercise(word=f"fresh{i}") for i in range(10)]
         state = {
@@ -1720,79 +1743,84 @@ class TestNewWordLimitExtension:
             lesson_size=3,
         )
 
-        assert _next(tutor).word.startswith("fresh")
-        assert lesson["size"] == 3
-        assert state["new_word_budget"] == {"date": today.isoformat(), "count": 3}
+        words = self._lesson_words(tutor, lesson)
 
-    def test_free_pairs_fill_the_lesson_before_the_limit_grows(self) -> None:
+        assert len(words) == 3
+        assert all(word.startswith("fresh") for word in words)
+
+    def test_the_extension_is_not_stored(self) -> None:
+        # A lesson that the learner leaves keeps nothing for later lessons
         today = datetime.now(UTC).date()
-        free_topics = [
-            make_exercise(word="introduced0", topic=f"topic{i}") for i in range(2)
-        ]
         fresh = [make_exercise(word=f"fresh{i}") for i in range(10)]
         state = {
             "word_schedule": _introduced_today_schedule(Tutor.NEW_WORDS_PER_DAY, today)
         }
-        tutor = Tutor(
-            Course([*self._capped_exercises(), *free_topics, *fresh]),
-            state,
-            lesson_size=3,
-        )
+        tutor = Tutor(Course([*self._capped_exercises(), *fresh]), state, lesson_size=3)
 
         _next(tutor)
 
-        assert state["new_word_budget"]["count"] == 1
+        assert "new_word_budget" not in state
 
-    def test_due_reviews_fill_the_lesson_before_the_limit_grows(self) -> None:
+    def test_a_new_word_fills_its_other_topics_first(self) -> None:
         today = datetime.now(UTC).date()
-        reviews = {
-            f"review{i}": {
-                "government": {
-                    "repetition_interval": 1,
-                    "due_date": today.isoformat(),
-                    "introduced_at": (today - timedelta(days=5)).isoformat(),
-                },
-            }
-            for i in range(2)
-        }
+        fresh = [
+            make_exercise(word=f"fresh{i}", topic=f"topic{j}")
+            for i in range(10)
+            for j in range(3)
+        ]
         state = {
-            "word_schedule": {
-                **_introduced_today_schedule(Tutor.NEW_WORDS_PER_DAY, today),
-                **reviews,
-            }
+            "word_schedule": _introduced_today_schedule(Tutor.NEW_WORDS_PER_DAY, today)
         }
+        lesson: dict = {}
+        tutor = Tutor(
+            Course([*self._capped_exercises(), *fresh]),
+            state,
+            lesson=lesson,
+            lesson_size=5,
+        )
+
+        words = self._lesson_words(tutor, lesson)
+
+        assert len(words) == 5
+        assert len(set(words)) == 2
+
+    def test_due_reviews_come_before_extended_new_words(self) -> None:
+        today = datetime.now(UTC).date()
+        reviews = ["review0", "review1"]
+        fresh = [
+            make_exercise(word=f"fresh{i}", topic=f"topic{j}")
+            for i in range(10)
+            for j in range(3)
+        ]
         course = Course(
             [
                 *self._capped_exercises(),
                 *(make_exercise(word=word) for word in reviews),
-                *(make_exercise(word=f"fresh{i}") for i in range(10)),
+                *fresh,
             ]
         )
-        lesson: dict = {}
-        tutor = Tutor(course, state, lesson=lesson, lesson_size=5)
+        for _ in range(20):
+            state = {
+                "word_schedule": {
+                    **_introduced_today_schedule(Tutor.NEW_WORDS_PER_DAY, today),
+                    **_due_reviews(reviews, today),
+                }
+            }
+            lesson: dict = {}
+            tutor = Tutor(course, state, lesson=lesson, lesson_size=5)
 
-        words = [_next(tutor).word for _ in range(5)]
+            words = self._lesson_words(tutor, lesson)
 
-        assert set(reviews) <= set(words)
-        assert lesson["size"] == 5
-        assert state["new_word_budget"]["count"] == 3
+            assert words[:2] == reviews or words[:2] == reviews[::-1]
+            assert len(words) == 5
 
     def test_due_reviews_that_fill_the_lesson_keep_the_limit(self) -> None:
         today = datetime.now(UTC).date()
-        reviews = {
-            f"review{i}": {
-                "government": {
-                    "repetition_interval": 1,
-                    "due_date": today.isoformat(),
-                    "introduced_at": (today - timedelta(days=5)).isoformat(),
-                },
-            }
-            for i in range(3)
-        }
+        reviews = ["review0", "review1", "review2"]
         state = {
             "word_schedule": {
                 **_introduced_today_schedule(Tutor.NEW_WORDS_PER_DAY, today),
-                **reviews,
+                **_due_reviews(reviews, today),
             }
         }
         course = Course(
@@ -1802,22 +1830,15 @@ class TestNewWordLimitExtension:
                 make_exercise(word="warten"),
             ]
         )
-        tutor = Tutor(course, state, lesson_size=3)
+        lesson: dict = {}
+        tutor = Tutor(course, state, lesson=lesson, lesson_size=3)
 
-        _next(tutor)
-
-        assert "new_word_budget" not in state
+        assert sorted(self._lesson_words(tutor, lesson)) == reviews
 
     def test_the_limit_grows_at_most_to_the_maximum(self) -> None:
         today = datetime.now(UTC).date()
         count = Tutor.EXTENDED_NEW_WORDS_PER_DAY_MAX - 1
-        state = {
-            "word_schedule": _introduced_today_schedule(count, today),
-            "new_word_budget": {
-                "date": today.isoformat(),
-                "count": count - Tutor.NEW_WORDS_PER_DAY,
-            },
-        }
+        state = {"word_schedule": _introduced_today_schedule(count, today)}
         fresh = [make_exercise(word=f"fresh{i}") for i in range(10)]
         lesson: dict = {}
         tutor = Tutor(
@@ -1830,20 +1851,13 @@ class TestNewWordLimitExtension:
         _next(tutor)
 
         assert lesson["size"] == 1
-        assert state["new_word_budget"]["count"] == (
-            Tutor.EXTENDED_NEW_WORDS_PER_DAY_MAX - Tutor.NEW_WORDS_PER_DAY
-        )
 
-    def test_a_grant_still_adds_words_over_the_maximum(self) -> None:
+    def test_a_grant_adds_words_over_the_words_started_today(self) -> None:
+        # Lesson recall mistakes and the extension can start more words than
+        # the limit allows
         today = datetime.now(UTC).date()
         count = Tutor.EXTENDED_NEW_WORDS_PER_DAY_MAX
-        state = {
-            "word_schedule": _introduced_today_schedule(count, today),
-            "new_word_budget": {
-                "date": today.isoformat(),
-                "count": count - Tutor.NEW_WORDS_PER_DAY,
-            },
-        }
+        state = {"word_schedule": _introduced_today_schedule(count, today)}
         course = Course([*self._capped_exercises(count), make_exercise(word="warten")])
         tutor = Tutor(course, state)
         assert tutor.next_exercise() is None
@@ -1851,6 +1865,9 @@ class TestNewWordLimitExtension:
         tutor.grant_new_word_budget()
 
         assert _next(tutor).word == "warten"
+        assert state["new_word_budget"]["count"] == (
+            count - Tutor.NEW_WORDS_PER_DAY + Tutor.NEW_WORD_BUDGET_GRANT
+        )
 
 
 class TestTodayAnswers:
