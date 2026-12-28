@@ -72,6 +72,14 @@ def count_changed_words(
     return sum(_is_marked([word]) for word in expected.words), len(expected.words)
 
 
+def only_adds_words(
+    user_text: str, completed_text: str, *, ignore_punctuation: bool = False
+) -> bool:
+    """Whether `completed_text` keeps every word of `user_text`, in its order."""
+    user, _ = _diff_texts(user_text, completed_text, ignore_punctuation)
+    return not _is_marked(user.words)
+
+
 @dataclass(frozen=True)
 class _DiffedText:
     lead: str

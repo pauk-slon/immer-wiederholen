@@ -484,6 +484,38 @@ async def test_a_check_drops_malformed_mistakes(mistakes: object) -> None:
     assert check == TranslationCheck(is_correct=True, explanation=None, correction=None)
 
 
+async def test_a_correct_check_returns_the_completion() -> None:
+    client = _make_client(
+        _verdict(
+            {
+                "correct": True,
+                "explanation": "",
+                "completion": " Ich hoffe sehr auf schönes Wetter. ",
+            }
+        )
+    )
+
+    check = await _check(client)
+
+    assert check.completion == "Ich hoffe sehr auf schönes Wetter."
+
+
+@pytest.mark.parametrize(
+    "tool_input",
+    [
+        {"correct": False, "explanation": "", "completion": "Ich hoffe sehr."},
+        {"correct": True, "explanation": "", "completion": " "},
+        {"correct": True, "explanation": "", "completion": None},
+        {"correct": True, "explanation": "", "completion": ["Ich hoffe sehr."]},
+    ],
+    ids=["wrong verdict", "empty", "null", "not a str"],
+)
+async def test_a_check_has_no_completion(tool_input: dict) -> None:
+    check = await _check(_make_client(_verdict(tool_input)))
+
+    assert check.completion is None
+
+
 async def test_a_check_has_the_cached_prefix_of_the_generation() -> None:
     generation_client = _make_client(_task(_sentence()))
     check_client = _make_client(_verdict({"correct": True, "explanation": ""}))

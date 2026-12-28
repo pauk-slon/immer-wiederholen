@@ -392,9 +392,12 @@ The model gets the guide as text, so write it for the model, in English. The gui
 - what the explanation of a wrong translation says, and in which form it addresses the learner (in a language part, see [Language parts](#language-parts))
 - what the explanation of a sentence says to a learner who doesn't know how to translate it
 - how to correct a wrong translation, for example with the smallest changes to the learner's answer
+- which words to add to a correct translation, for example a word that only adds a tone and that the learner left out
 - the topics whose mistakes the check lists, in a separate section
 
 The check lists each mistake as a pair of a word and a topic of the course. The model doesn't get the list of the course's topics. So the section names each topic as the `topic` field of the exercises names it and says which mistakes belong to it. It also says how to write the word, for example as the infinitive of a verb. The engine tells the model to list only the mistakes of these topics, and that the list doesn't narrow the explanation or the correction. A guide without such a section gets no mistakes. A mistake in a pair that the learner hasn't answered introduces the pair, due today (see [Repetition schedule](repetition-schedule.md#mistakes-in-a-lesson-recall)). Call the section "The list of mistakes", because the engine's rules use this term for it.
+
+The check can complete a correct translation. The completion is the learner's answer with the words that the guide says to add. The bot shows it with the added words marked and shows it only if it keeps every word of the answer in its order. So the guide says to add words and never to change them. A guide that says nothing about it may get no completion. The completion doesn't change the verdict, and its words aren't mistakes. The explanation doesn't have to repeat the completed sentence, because the bot shows it.
 
 The engine adds the rest. It gives the model the exercises of the lesson, which of them the learner answered wrong, which of them had the first answer to their pair, and the learner's language. It also sets the structure of the reply, and it checks only this structure. So the guide doesn't describe the reply or say which language the learner speaks. The engine has no rule about the content of a sentence. So a guide without a rule against copies can get sentences that copy the exercises. A guide can refer to both marks, for example to choose the exercises that come first.
 

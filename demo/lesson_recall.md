@@ -34,7 +34,7 @@ A translation is correct if it is correct German and keeps the meaning of the se
 
 Write the explanation in the learner's language.
 
-- If the translation has no mistake, give no explanation.
+- If the translation has no mistake and no completion, give no explanation.
 - Otherwise name each mistake and its fix, in one or two short sentences. Start with the practiced form.
 - If the learner translated around the practiced form in correct German, say that the translation is correct and name the form that the lesson practiced.
 - No praise and no summary.
@@ -50,6 +50,10 @@ Each sentence has an explanation for a learner who doesn't know how to translate
 ## The correction
 
 Correct a wrong translation with the smallest changes that fix every mistake. Keep the words and the word order of the learner where they are correct.
+
+## The completion
+
+If a correct translation leaves out a word that only adds a tone or an emphasis, such as "oh", "again" or "very", complete the learner's answer with this word. Add words, and never change or move the learner's words. Otherwise give no completion. The explanation names the added words and doesn't repeat the sentence.
 
 ## The list of mistakes
 

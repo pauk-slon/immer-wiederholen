@@ -231,6 +231,7 @@ class Locale:
     lesson_recall_reference: str
     lesson_recall_correction_mark: str
     lesson_recall_correction: str
+    lesson_recall_completion: str
     lesson_recall_wait: str
     lesson_recall_generation_failed: str
     lesson_recall_check_failed: str
@@ -346,6 +347,7 @@ RU: Final = Locale(
     lesson_recall_reference="Вариант перевода:\n{reference}",
     lesson_recall_correction_mark="✏️",
     lesson_recall_correction="Ваш вариант с исправлениями:\n{correction}",
+    lesson_recall_completion="Полностью:\n{completion}",
     lesson_recall_wait="⏳ Секунду, я ещё думаю…",
     lesson_recall_generation_failed="⚠️ Не получилось подготовить фразы для перевода.",
     lesson_recall_check_failed="⚠️ Не получилось проверить перевод.",
@@ -437,6 +439,7 @@ EN: Final = Locale(
     lesson_recall_reference="A possible translation:\n{reference}",
     lesson_recall_correction_mark="✏️",
     lesson_recall_correction="Your translation, corrected:\n{correction}",
+    lesson_recall_completion="In full:\n{completion}",
     lesson_recall_wait="⏳ One moment, I'm still thinking…",
     lesson_recall_generation_failed="⚠️ Couldn't prepare the sentences to translate.",
     lesson_recall_check_failed="⚠️ Couldn't check the translation.",
@@ -528,6 +531,7 @@ TR: Final = Locale(
     lesson_recall_reference="Olası bir çeviri:\n{reference}",
     lesson_recall_correction_mark="✏️",
     lesson_recall_correction="Düzeltilmiş çeviriniz:\n{correction}",
+    lesson_recall_completion="Cümlenin tamamı:\n{completion}",
     lesson_recall_wait="⏳ Bir saniye, hâlâ düşünüyorum…",
     lesson_recall_generation_failed="⚠️ Çevrilecek cümleler hazırlanamadı.",
     lesson_recall_check_failed="⚠️ Çeviri kontrol edilemedi.",
@@ -619,6 +623,7 @@ AR: Final = Locale(
     lesson_recall_reference="إحدى الترجمات الممكنة:\n{reference}",
     lesson_recall_correction_mark="✏️",
     lesson_recall_correction="ترجمتك بعد التصحيح:\n{correction}",
+    lesson_recall_completion="الجملة كاملة:\n{completion}",
     lesson_recall_wait="⏳ لحظة، ما زلت أفكر…",
     lesson_recall_generation_failed="⚠️ تعذر تجهيز الجمل للترجمة.",
     lesson_recall_check_failed="⚠️ تعذر التحقق من الترجمة.",
