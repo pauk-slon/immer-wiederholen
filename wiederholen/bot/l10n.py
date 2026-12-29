@@ -335,8 +335,8 @@ RU: Final = Locale(
     practice_streak_text="💪 Серия с практикой: {days}",
     lesson_recall_offer="💪 Теперь попробуйте применить пройденное на практике",
     lesson_recall_offer_keeps_streak=(
-        "💪 Теперь попробуйте применить пройденное на практике,"
-        " чтобы продолжить серию с практикой"
+        "💪 Теперь попробуйте применить пройденное на практике."
+        " Она продолжит серию с практикой"
     ),
     lesson_recall_limit_text="⏳ Практика снова будет доступна через {wait}",
     btn_next_lesson="Следующий урок",
@@ -431,8 +431,8 @@ EN: Final = Locale(
     practice_streak_text="💪 Streak with practice: {days}",
     lesson_recall_offer="💪 Now try putting what you've learned into practice",
     lesson_recall_offer_keeps_streak=(
-        "💪 Now try putting what you've learned into practice"
-        " to keep your streak with practice"
+        "💪 Now try putting what you've learned into practice."
+        " It keeps your streak with practice going"
     ),
     lesson_recall_limit_text="⏳ Practice will be available again in {wait}",
     btn_next_lesson="Next lesson",
@@ -527,8 +527,8 @@ TR: Final = Locale(
     practice_streak_text="💪 Pratik serisi: {days}",
     lesson_recall_offer="💪 Şimdi öğrendiklerinizi pratikte kullanmayı deneyin",
     lesson_recall_offer_keeps_streak=(
-        "💪 Pratik serinizi sürdürmek için şimdi öğrendiklerinizi"
-        " pratikte kullanmayı deneyin"
+        "💪 Şimdi öğrendiklerinizi pratikte kullanmayı deneyin."
+        " Pratik seriniz böylece devam eder"
     ),
     lesson_recall_limit_text="⏳ Pratik {wait} sonra yeniden açılacak",
     btn_next_lesson="Sonraki ders",
@@ -622,7 +622,9 @@ AR: Final = Locale(
     streak_text="🔥 السلسلة: {days}",
     practice_streak_text="💪 سلسلة الممارسة: {days}",
     lesson_recall_offer="💪 والآن حاول أن تمارس ما تعلمته",
-    lesson_recall_offer_keeps_streak="💪 والآن حاول أن تمارس ما تعلمته لتحافظ على سلسلة الممارسة",
+    lesson_recall_offer_keeps_streak=(
+        "💪 والآن حاول أن تمارس ما تعلمته. هكذا تستمر سلسلة الممارسة"
+    ),
     lesson_recall_limit_text="⏳ ستتاح الممارسة مجددًا بعد {wait}",
     btn_next_lesson="الدرس التالي",
     btn_lesson_recall_start="البدء",
