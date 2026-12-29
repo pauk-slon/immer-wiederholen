@@ -100,3 +100,64 @@ def test_without_levels_the_sample_is_equal(monkeypatch: pytest.MonkeyPatch) -> 
 
     assert pairs.select_word(set(), 7, None, {}) is not None
     assert sample_sizes == [7]
+
+
+def _due(*pairs: tuple[str, str]) -> SelectablePairs:
+    return SelectablePairs(
+        due_introduced=set(pairs), due_not_introduced=set(), not_scheduled=set()
+    )
+
+
+def test_a_word_is_picked_in_the_ratio_of_its_due_pairs() -> None:
+    pairs = _due(
+        ("sprechen", "praeteritum"),
+        ("sprechen", "praeteritum_meaning"),
+        ("sprechen", "partizip_ii"),
+        ("warten", "government"),
+    )
+
+    picks = Counter()
+    for seed in range(4000):
+        random.seed(seed)
+        picks[pairs.select_word({"sprechen", "warten"}, 0, None, {})] += 1
+
+    assert picks["sprechen"] / 4000 == pytest.approx(0.75, abs=0.03)
+
+
+def test_a_word_without_due_pairs_has_the_weight_of_one_due_pair() -> None:
+    # A new topic of a known word has no due date, so it doesn't make its
+    # word come earlier than a new word
+    pairs = SelectablePairs(
+        due_introduced={("warten", "government")},
+        due_not_introduced=set(),
+        not_scheduled={("sprechen", "praeteritum"), ("sprechen", "partizip_ii")},
+    )
+
+    picks = Counter()
+    for seed in range(4000):
+        random.seed(seed)
+        picks[pairs.select_word({"sprechen", "warten"}, 0, None, {})] += 1
+
+    assert picks["sprechen"] / 4000 == pytest.approx(0.5, abs=0.03)
+
+
+def test_a_word_of_the_lesson_is_picked_only_if_no_other_word_is_left() -> None:
+    pairs = _due(
+        ("sprechen", "praeteritum"),
+        ("sprechen", "partizip_ii"),
+        ("warten", "government"),
+    )
+    introduced = {"sprechen", "warten"}
+
+    for seed in range(200):
+        random.seed(seed)
+        assert (
+            pairs.select_word(introduced, 0, None, {}, lesson_words={"sprechen"})
+            == "warten"
+        )
+        assert (
+            pairs.select_word(
+                introduced, 0, None, {}, lesson_words={"sprechen", "warten"}
+            )
+            is not None
+        )

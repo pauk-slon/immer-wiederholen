@@ -1,6 +1,8 @@
 import heapq
 import random
+from collections import Counter
 from collections.abc import Mapping
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 
 
@@ -19,6 +21,10 @@ def _sample_by_level(
         return random.random() ** (1 / weight)
 
     return heapq.nlargest(count, words, key=key)
+
+
+def _exclude(candidates: set[str], excluded: AbstractSet[str]) -> set[str]:
+    return (candidates - excluded) or candidates
 
 
 @dataclass(frozen=True)
@@ -69,6 +75,7 @@ class SelectablePairs:
         budget: int,
         last_pair: tuple[str, str] | None,
         word_levels: Mapping[str, float],
+        lesson_words: AbstractSet[str] = frozenset(),
     ) -> str | None:
         # word_levels has the word level of each fresh word, which is the
         # lowest level among its new, available pairs. Without a level for
@@ -91,12 +98,16 @@ class SelectablePairs:
         candidates = free_words | set(taken_queued) | set(taken_fresh)
         if last_pair is not None:
             last_word, _ = last_pair
-            without_last_word = {word for word in candidates if word != last_word}
-            if without_last_word:
-                candidates = without_last_word
+            candidates = _exclude(candidates, {last_word})
+        candidates = _exclude(candidates, lesson_words)
         if not candidates:
             return None
-        return random.choice(list(candidates))
+        due_pairs_by_word = Counter(
+            word for word, _ in self.due_introduced | self.due_not_introduced
+        )
+        words = sorted(candidates)
+        weights = [max(due_pairs_by_word[word], 1) for word in words]
+        return random.choices(words, weights)[0]
 
     def select_topic(self, word: str, last_pair: tuple[str, str] | None) -> str:
         due_topics = [topic for w, topic in self.due_introduced if w == word]
