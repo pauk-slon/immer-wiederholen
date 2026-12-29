@@ -24,7 +24,8 @@ def _sample_by_level(
 
 
 def _exclude(candidates: set[str], excluded: AbstractSet[str]) -> set[str]:
-    return (candidates - excluded) or candidates
+    remaining = {word for word in candidates if word not in excluded}
+    return remaining or candidates
 
 
 @dataclass(frozen=True)
