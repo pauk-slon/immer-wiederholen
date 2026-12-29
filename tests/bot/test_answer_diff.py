@@ -145,8 +145,17 @@ def test_count_changed_words_counts_the_marked_words(
         ("Du erschrickst", "Du erschreckst schon wieder", False),
         ("Ich komme morgen", "Morgen komme ich auch", False),
         ("Das ist gut", "Das gut", False),
+        ("Ich habe ein Hund", "Ich habe einen Hund", False),
     ],
-    ids=["added words", "added word", "same", "changed word", "moved word", "removed"],
+    ids=[
+        "added words",
+        "added word",
+        "same",
+        "changed word",
+        "moved word",
+        "removed",
+        "added letters",
+    ],
 )
 def test_only_adds_words_requires_every_word_in_its_order(
     user_text: str, completed_text: str, adds_only: bool

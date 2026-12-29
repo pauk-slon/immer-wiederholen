@@ -75,9 +75,20 @@ def count_changed_words(
 def only_adds_words(
     user_text: str, completed_text: str, *, ignore_punctuation: bool = False
 ) -> bool:
-    """Whether `completed_text` keeps every word of `user_text`, in its order."""
-    user, _ = _diff_texts(user_text, completed_text, ignore_punctuation)
-    return not _is_marked(user.words)
+    """Whether `completed_text` keeps every word of `user_text` whole, in its order."""
+    user_words = _word_keys(user_text, ignore_punctuation)
+    remaining = iter(_word_keys(completed_text, ignore_punctuation))
+    return all(any(word == other for other in remaining) for word in user_words)
+
+
+def _word_keys(text: str, ignore_punctuation: bool) -> list[str]:
+    _, core, _ = _split_ends(
+        text, " " + (_END_PUNCTUATION if ignore_punctuation else "")
+    )
+    inner_ignored = _INNER_PUNCTUATION if ignore_punctuation else ""
+    return [
+        _word_key(word, inner_ignored) for word in _split_words(core, inner_ignored)
+    ]
 
 
 @dataclass(frozen=True)
@@ -130,13 +141,10 @@ def _diff_words(
     user_result: list[list[_Segment]] = []
     correct_result: list[list[_Segment]] = []
 
-    def key(word: str) -> str:
-        return "".join(c for c in word.lower() if c not in ignored and not c.isspace())
-
     matcher = difflib.SequenceMatcher(
         None,
-        [key(word) for word in user_words],
-        [key(word) for word in correct_words],
+        [_word_key(word, ignored) for word in user_words],
+        [_word_key(word, ignored) for word in correct_words],
         autojunk=False,
     )
     for tag, i1, i2, j1, j2 in matcher.get_opcodes():
@@ -165,6 +173,10 @@ def _diff_words(
             if correct_word is not None:
                 correct_result.append(_segments(correct_word, True, ignored))
     return user_result, correct_result
+
+
+def _word_key(word: str, ignored: str) -> str:
+    return "".join(c for c in word.lower() if c not in ignored and not c.isspace())
 
 
 def _split_words(text: str, ignored: str) -> list[str]:

@@ -235,7 +235,13 @@ def _shown_correction(check: TranslationCheck, answer: str) -> str | None:
 
 
 def _offered_completion(check: TranslationCheck, answer: str) -> str | None:
-    if check.completion and check.completion != answer.strip():
+    # A completion that differs only in case or punctuation adds nothing
+    if (
+        check.completion
+        and answer_diff.count_changed_words(
+            answer, check.completion, ignore_punctuation=True
+        )[0]
+    ):
         return check.completion
     return None
 

@@ -621,8 +621,18 @@ async def test_a_completion_marks_every_added_word_then_the_explanation(
 
 @pytest.mark.parametrize(
     "completion",
-    ["Du erschreckst schon wieder.", "Du erschrickst"],
-    ids=["changes a word", "same as the answer"],
+    [
+        "Du erschreckst schon wieder.",
+        "Du erschrickstst",
+        "Du erschrickst",
+        "du erschrickst!",
+    ],
+    ids=[
+        "changes a word",
+        "adds letters",
+        "same as the answer",
+        "differs in case and punctuation",
+    ],
 )
 async def test_a_completion_that_doesnt_only_add_words_isnt_shown(
     send: Any, state: FSMContext, generate: AsyncMock, check: AsyncMock, completion: str
@@ -1264,9 +1274,10 @@ async def test_the_spans_record_the_generation_and_the_check(
     [
         ("Du erschrickst schon wieder.", True),
         ("Du erschreckst schon wieder.", False),
+        ("Du erschrickst.", None),
         (None, None),
     ],
-    ids=["shown", "changes a word", "none"],
+    ids=["shown", "changes a word", "adds no word", "none"],
 )
 async def test_the_check_records_whether_it_showed_the_completion(
     send: Any,
