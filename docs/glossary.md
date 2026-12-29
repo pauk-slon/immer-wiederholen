@@ -72,6 +72,8 @@ This page defines the terms that the other pages use. Each term has one meaning.
 
 **Explanation of a sentence.** The explanation that the model writes for each sentence of a lesson recall, together with the sentence. The learner sees it after "I don't know". It isn't the explanation of a check.
 
+**Completion.** The learner's correct translation in a lesson recall, with the words that the guide says to add. The bot shows it after a right translation. It isn't a correction, because the translation has no mistake.
+
 **Guide.** The text that tells the model how to write and check a lesson recall. It is the common part, followed by the language part of the learner's language, if the course has one.
 
 **Common part.** The part of the guide that every learner gets, the course's `lesson_recall.md`.
