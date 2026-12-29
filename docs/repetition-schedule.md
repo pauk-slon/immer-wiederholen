@@ -96,10 +96,10 @@ A word is free after the learner answers any of its topics. For example, if the 
 
 `SelectablePairs.select_word()` takes as many queued words as today's remaining limit allows. It fills the rest with a random sample of fresh words. Then it picks among the free words and the taken words. The sample of fresh words is limited *before* the pick, so a course with hundreds of untouched words doesn't lower the chance of a few due words.
 
-The chance of a word in the pick is in the ratio of its due pairs ([#543](https://github.com/pauk-slon/immer-wiederholen/issues/543)). A word without due pairs has the weight of one due pair. This is a new word, or a known word with only new topics left.
+Each candidate word has a weight, the number of its due pairs. The chance of a word in the pick is in the ratio of its weight ([#543](https://github.com/pauk-slon/immer-wiederholen/issues/543)). A word without due pairs has the weight 1. This is a fresh word, or an introduced word with only new topics left.
 
 - **A word with many due pairs doesn't wait for the end of the day.** With an equal chance, such a word comes as often as a word with one due pair. Its pairs then fill the last lessons of the day, and these lessons hold several pairs of one word.
-- **New topics don't add weight.** A new topic of a known word has no due date, and it is better on another day than together with other forms of the word. With a weight by new topics, new words would also take the first lessons of the day, and the reviews would move to its end.
+- **New topics don't add weight.** A new topic of a known word has no due date, and it is better on another day than together with other pairs of the word. With a weight by new topics, new words would also take the first lessons of the day, and the reviews would move to the end of the day.
 - **A pair that an answer made due again today counts like any due pair.** So a word with a wrong answer is likely in one of the next lessons.
 
 The sample of fresh words prefers easy words, so new material comes in about the order of a textbook ([#474](https://github.com/pauk-slon/immer-wiederholen/issues/474)). An exercise can have a CEFR [`level`](course-format.md#exercises). `Course.pair_levels` has the lowest level key of the exercises of each pair, with A1 as 1, C2 as 6 and the mean for two levels, such as 2.5 for `[A2, B1]`. The **word level** of a fresh word is the lowest key among its new, available pairs. `Tutor` gives the word levels to `select_word()`. The sample is weighted and without replacement, by the method of Efraimidis and Spirakis. Each word gets the key `random() ** (1 / weight)`, and the words with the largest keys are taken.
@@ -119,8 +119,7 @@ The level affects only the sample of fresh words. Reviews, queued words, `select
 
 `next_exercise()` takes the next exercise from the lesson. If the lesson has no exercises left, or if it expired, `next_exercise()` starts a new lesson first:
 
-- It repeats the pick of one exercise that [Picking the next exercise](#picking-the-next-exercise) describes. Each chosen exercise counts as the last answer for the next pick, so the [exclusions](#avoiding-repeats) space the exercises of one word.
-- A word that the lesson already has isn't picked (see [Avoiding repeats](#avoiding-repeats)).
+- It repeats the pick of one exercise that [Picking the next exercise](#picking-the-next-exercise) describes. Each chosen exercise counts as the last answer for the next pick, so the [exclusions](#avoiding-repeats) space the exercises of one word and keep the pairs of one word in separate lessons.
 - A pair is taken at most once.
 - A new word uses today's limit as soon as it is taken, so a lesson never has more new words than the limit allows.
 - The lesson can be shorter than the size, if less material is available. If nothing is available, there's no lesson, and `next_exercise()` returns `None`.
@@ -178,7 +177,7 @@ When the limit is the only reason that no more material is shown, the bot's "One
 
 ### Avoiding repeats
 
-After a first answer, a pair is due again the same day. Without extra rules, the same word could come back at once. `next_exercise()` uses four exclusions:
+After a first answer, a pair is due again the same day. Without extra rules, the same word could come back at once or appear twice in one lesson. `next_exercise()` uses four exclusions:
 
 1. The word of the last answer isn't picked.
 2. A word that the lesson already has isn't picked.
@@ -187,7 +186,7 @@ After a first answer, a pair is due again the same day. Without extra rules, the
 
 It drops an exclusion if the exclusion would leave nothing to pick.
 
-A lesson takes a few minutes. So the learner answers a second pair of one word in a lesson from working memory, wherever the pair is in the lesson. For example, a learner who wrote *sprach* for `sprechen` in `praeteritum` only repeats it in `praeteritum_meaning`. This is the reason why a linked pair is due only the next day (see [Linked topics](#linked-topics)). A strict rule would be wrong too. When the day's due pairs are mostly of one word, the last lesson of the day would get only them. The weight by due pairs keeps such words from waiting for the end of the day, so the exclusion of the lesson's words rarely has to be dropped.
+A lesson takes a few minutes. So the learner answers a second pair of one word in a lesson from working memory, wherever the pair is in the lesson. For example, a learner who wrote *sprach* for `sprechen` in `praeteritum` only repeats it in `praeteritum_meaning`. For the same reason, a linked pair is due only the next day (see [Linked topics](#linked-topics)). A rule without exceptions would be wrong too. When the day's due pairs are mostly of one word, the last lesson of the day would get only them. The weight by due pairs keeps such words from waiting for the end of the day, so the exclusion of the lesson's words rarely has to be dropped.
 
 ### When there's nothing to show
 
