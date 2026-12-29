@@ -174,7 +174,7 @@ _CHECK_TOOL: Final[ToolParam] = {
                 "for the list of mistakes.",
             },
         },
-        "required": ["correct", "explanation", "correction"],
+        "required": ["correct", "explanation", "correction", "completion"],
     },
 }
 
