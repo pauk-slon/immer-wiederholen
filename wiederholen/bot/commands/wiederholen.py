@@ -287,11 +287,15 @@ def _make_practice_buttons(locale: Locale) -> InlineKeyboardMarkup:
                     text=locale.btn_lesson_recall_start,
                     callback_data=LESSON_RECALL,
                     style=RECOMMENDED,
-                ),
+                )
+            ],
+            # Below, so that a tap meant for the other button misses it. Some
+            # apps ignore the style, and the place still shows the main step
+            [
                 InlineKeyboardButton(
                     text=locale.btn_recall_skip, callback_data=SKIP_LESSON_RECALL
-                ),
-            ]
+                )
+            ],
         ]
     )
 
@@ -888,8 +892,13 @@ async def _check_answer(
             if offered is not None:
                 blocks.append(f"{LOCALES[offered].language_offer}: /language")
         if gets_lesson_recall:
-            # Right above the button that it explains
-            blocks.append(locale.lesson_recall_offer)
+            # Right above the buttons that it explains
+            streak = tutor.streak()
+            blocks.append(
+                locale.lesson_recall_offer_keeps_streak
+                if streak is not None and streak.practice_at_stake
+                else locale.lesson_recall_offer
+            )
         summary = "\n\n".join(blocks) or None
         if recall_mode == RecallMode.required:
             # The summary comes before the recall, without buttons. The recall

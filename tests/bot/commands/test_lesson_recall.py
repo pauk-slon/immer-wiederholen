@@ -210,7 +210,7 @@ async def test_a_lesson_finished_before_first_answers_were_kept_marks_none(
     assert generate.call_args.kwargs["first_answer_exercise_keys"] == frozenset()
 
 
-async def test_the_summary_has_the_practice_and_skip_buttons(
+async def test_the_summary_has_the_start_and_below_it_the_skip_button(
     send: Any, state: FSMContext, generate: AsyncMock
 ) -> None:
     requests = await _finish_lesson(send, state)
@@ -220,7 +220,8 @@ async def test_the_summary_has_the_practice_and_skip_buttons(
     assert summary.text.endswith(RU.lesson_recall_offer)
     assert _buttons(summary) == PRACTICE
     assert isinstance(summary.reply_markup, InlineKeyboardMarkup)
-    assert len(summary.reply_markup.inline_keyboard) == 1
+    # The skip button in a row of its own, below the start
+    assert [len(row) for row in summary.reply_markup.inline_keyboard] == [1, 1]
     assert button_styles(summary) == [RECOMMENDED, None]
     generate.assert_not_called()
 
@@ -1848,7 +1849,7 @@ async def _seed_a_practiced_day_of_the_streak(
     )
 
 
-async def test_the_summary_before_a_lesson_recall_hides_the_streak_with_practice(
+async def test_the_offer_says_that_practice_keeps_the_streak_with_practice(
     send: Any,
     state: FSMContext,
     seed_student_record: SeedStudentRecord,
@@ -1860,7 +1861,9 @@ async def test_the_summary_before_a_lesson_recall_hides_the_streak_with_practice
 
     summary = _summary(requests)
     assert summary.text == (
-        RU.streak_text.format(days="4 дня") + "\n\n" + RU.lesson_recall_offer
+        RU.streak_text.format(days="4 дня")
+        + "\n\n"
+        + RU.lesson_recall_offer_keeps_streak
     )
     assert _buttons(summary) == PRACTICE
 

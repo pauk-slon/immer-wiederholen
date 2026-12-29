@@ -98,6 +98,9 @@ class Streak:
     # The last days of the streak, in a row, with an answered sentence of a
     # lesson recall. Never more than days
     practice_days: int
+    # The current day resets practice_days when it closes, unless it gets
+    # practice
+    practice_at_stake: bool = False
 
 
 class ReminderKind(StrEnum):
@@ -293,10 +296,15 @@ class Tutor:
         if datetime.now(UTC) > breaks_at:
             return None
         days, _counted_at = stored_streak
+        practice = self._student_record.get_practice_streak()
         return Streak(
             days=days,
             breaks_at=breaks_at,
-            practice_days=self._student_record.get_practice_streak()["days"],
+            practice_days=practice["days"],
+            practice_at_stake=practice["days"] > 0
+            and practice["lesson_recall_offered"]
+            and not practice["practiced"]
+            and not practice["lesson_recall_failed"],
         )
 
     def _update_streak(
