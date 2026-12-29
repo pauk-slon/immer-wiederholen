@@ -359,7 +359,13 @@ async def _start(
 ) -> None:
     data = await state.get_data()
     finished_lesson = data.get("finished_lesson")
-    assert finished_lesson is not None
+    if finished_lesson is None:
+        # A skip that came at almost the same time moved the chat on
+        if await _is_still_current(
+            state, lesson_recall_id, LessonRecallState.generating
+        ):
+            await state.set_state(None)
+        return
     language = get_language(data, course)
     locale = LOCALES[language]
     exercises = _lesson_exercises(course, finished_lesson)

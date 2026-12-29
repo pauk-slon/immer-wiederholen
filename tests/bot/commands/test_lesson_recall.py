@@ -283,6 +283,25 @@ async def test_skip_after_a_lost_generation_on_a_done_day_clears_the_state(
     assert RU.lesson_recall_generation_failed not in [r.text for r in _sent(requests)]
 
 
+async def test_a_skip_during_the_start_of_a_lesson_recall_stops_it(
+    send: Any, state: FSMContext, generate: AsyncMock
+) -> None:
+    await _finish_lesson(send, state)
+
+    async def skip_lands(state: FSMContext) -> None:
+        await state.update_data(finished_lesson=None)
+
+    with patch(
+        "wiederholen.bot.commands.lesson_recall.forget_buttoned_message",
+        side_effect=skip_lands,
+    ):
+        await send.callback(LESSON_RECALL)
+
+    generate.assert_not_called()
+    assert await state.get_state() is None
+    assert STARTED_AT_KEY not in await state.get_data()
+
+
 async def test_skip_after_the_start_leaves_the_lesson_recall_alone(
     send: Any, state: FSMContext, generate: AsyncMock
 ) -> None:
