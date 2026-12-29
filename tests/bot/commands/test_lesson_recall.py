@@ -34,7 +34,12 @@ from wiederholen.bot.commands.lesson_recall import (
     RESEND,
     LessonRecallState,
 )
-from wiederholen.bot.commands.wiederholen import LESSON_RECALL, NEXT_EXERCISE, RECALL
+from wiederholen.bot.commands.wiederholen import (
+    LESSON_RECALL,
+    NEXT_EXERCISE,
+    RECALL,
+    SKIP_LESSON_RECALL,
+)
 from wiederholen.bot.l10n import EN, RU
 from wiederholen.bot.lesson_recall_limit import DAILY_LESSON_RECALLS, STARTED_AT_KEY
 from wiederholen.school import (
@@ -58,7 +63,10 @@ ACHTEN = make_exercise(word="achten", answer="auf")
 COURSE = Course([WARTEN, HOFFEN, DENKEN, ACHTEN], lesson_recall_guide=GUIDE)
 WORDS = ("warten", "hoffen", "denken", "achten")
 NEXT_LESSON = (RU.btn_next_lesson, NEXT_EXERCISE)
-PRACTICE = (RU.btn_lesson_recall_start, LESSON_RECALL)
+PRACTICE = [
+    (RU.btn_lesson_recall_start, LESSON_RECALL),
+    (RU.btn_recall_skip, SKIP_LESSON_RECALL),
+]
 
 
 def _lesson_recall(*texts: str, language: Any = "ru") -> LessonRecall:
@@ -202,7 +210,7 @@ async def test_a_lesson_finished_before_first_answers_were_kept_marks_none(
     assert generate.call_args.kwargs["first_answer_exercise_keys"] == frozenset()
 
 
-async def test_the_summary_has_only_the_practice_button(
+async def test_the_summary_has_the_start_and_below_it_the_skip_button(
     send: Any, state: FSMContext, generate: AsyncMock
 ) -> None:
     requests = await _finish_lesson(send, state)
@@ -210,9 +218,112 @@ async def test_the_summary_has_only_the_practice_button(
     summary = _sent(requests)[-1]
     assert summary.text is not None
     assert summary.text.endswith(RU.lesson_recall_offer)
-    assert _buttons(summary) == [PRACTICE]
-    assert button_styles(summary) == [None]
+    assert _buttons(summary) == PRACTICE
+    assert isinstance(summary.reply_markup, InlineKeyboardMarkup)
+    # The skip button in a row of its own, below the start
+    assert [len(row) for row in summary.reply_markup.inline_keyboard] == [1, 1]
+    assert button_styles(summary) == [RECOMMENDED, None]
     generate.assert_not_called()
+
+
+async def test_skip_starts_the_next_lesson_without_a_lesson_recall(
+    send: Any, state: FSMContext, generate: AsyncMock
+) -> None:
+    await _finish_lesson(send, state)
+
+    requests = await send.callback(SKIP_LESSON_RECALL)
+
+    generate.assert_not_called()
+    assert any(isinstance(r, EditMessageReplyMarkup) for r in requests)
+    assert await state.get_state() == "UserState:answering"
+    assert (await state.get_data())["shown_lesson_counter"][0] == 1
+    assert STARTED_AT_KEY not in await state.get_data()
+
+    assert STARTED_AT_KEY not in await state.get_data()
+
+
+async def test_skip_during_the_generation_leaves_it_alone(
+    send: Any, state: FSMContext
+) -> None:
+    await _finish_lesson(send, state)
+    await state.set_state(LessonRecallState.generating)
+    await state.update_data({_WAITING_SINCE_KEY: time.time()})
+
+    await send.callback(SKIP_LESSON_RECALL)
+
+    assert await state.get_state() == LessonRecallState.generating.state
+
+
+async def test_skip_after_a_lost_generation_leaves_no_lesson_recall_behind(
+    send: Any, state: FSMContext, generate: AsyncMock
+) -> None:
+    await _finish_lesson(send, state)
+    await state.set_state(LessonRecallState.generating)
+    await state.update_data({_WAITING_SINCE_KEY: time.time() - 120})
+
+    await send.callback(SKIP_LESSON_RECALL)
+
+    assert await state.get_state() == "UserState:answering"
+    assert _WAITING_SINCE_KEY not in await state.get_data()
+
+
+async def test_skip_after_a_lost_generation_on_a_done_day_clears_the_state(
+    send: Any, state: FSMContext, generate: AsyncMock
+) -> None:
+    await _finish_lesson(send, state)
+    await state.set_state(LessonRecallState.generating)
+    await state.update_data({_WAITING_SINCE_KEY: time.time() - 120})
+
+    await send.callback(
+        SKIP_LESSON_RECALL, course=Course([], lesson_recall_guide=GUIDE)
+    )
+
+    assert await state.get_state() is None
+    requests = await send.message("hallo")
+    assert RU.lesson_recall_generation_failed not in [r.text for r in _sent(requests)]
+
+
+async def test_a_skip_during_the_start_of_a_lesson_recall_stops_it(
+    send: Any, state: FSMContext, generate: AsyncMock
+) -> None:
+    await _finish_lesson(send, state)
+
+    async def skip_lands(state: FSMContext) -> None:
+        await state.update_data(finished_lesson=None)
+
+    with patch(
+        "wiederholen.bot.commands.lesson_recall.forget_buttoned_message",
+        side_effect=skip_lands,
+    ):
+        await send.callback(LESSON_RECALL)
+
+    generate.assert_not_called()
+    assert await state.get_state() is None
+    assert STARTED_AT_KEY not in await state.get_data()
+
+
+async def test_skip_after_the_start_leaves_the_lesson_recall_alone(
+    send: Any, state: FSMContext, generate: AsyncMock
+) -> None:
+    await _start(send, state)
+
+    await send.callback(SKIP_LESSON_RECALL)
+
+    assert await state.get_state() == LessonRecallState.translating.state
+
+
+async def test_a_start_after_skip_starts_no_lesson_recall(
+    send: Any, state: FSMContext, generate: AsyncMock
+) -> None:
+    await _finish_lesson(send, state)
+    await send.callback(SKIP_LESSON_RECALL)
+    shown = (await state.get_data())["shown_exercise"]
+
+    await send.callback(LESSON_RECALL)
+
+    generate.assert_not_called()
+    assert await state.get_state() == "UserState:answering"
+    assert (await state.get_data())["shown_exercise"] == shown
 
 
 async def test_the_practice_offer_stays_right_above_its_button(
@@ -252,7 +363,7 @@ async def test_a_lesson_of_three_exercises_has_a_lesson_recall(
 
     requests = await _answer_lesson(send, state, [True, True, True], course=course)
 
-    assert _buttons(_sent(requests)[-1]) == [PRACTICE]
+    assert _buttons(_sent(requests)[-1]) == PRACTICE
 
 
 async def test_a_lesson_of_two_exercises_has_no_lesson_recall(
@@ -285,7 +396,7 @@ async def test_a_lesson_with_a_lesson_recall_gets_no_required_recall(
     last = await send.message("falsch", course=course)
 
     assert _buttons(_sent(first)[-1]) == [(RU.cmd_wiederholen, NEXT_EXERCISE)]
-    assert _buttons(_sent(last)[-1]) == [PRACTICE]
+    assert _buttons(_sent(last)[-1]) == PRACTICE
 
 
 async def test_the_start_sends_the_lesson_and_shows_the_first_sentence(
@@ -462,7 +573,7 @@ async def test_a_lesson_recall_older_than_a_day_does_not_count(
     requests = await _finish_lesson(send, state)
     await send.callback(LESSON_RECALL)
 
-    assert _buttons(_summary(requests)) == [PRACTICE]
+    assert _buttons(_summary(requests)) == PRACTICE
     assert RU.lesson_recall_limit_text.split("{")[0] not in str(_summary(requests).text)
     assert len((await state.get_data())[STARTED_AT_KEY]) == 1
 
@@ -475,7 +586,7 @@ async def test_a_chat_in_the_unlimited_flag_has_no_daily_limit(
 
     requests = await _finish_lesson(send, state, feature_flags=flags)
 
-    assert _buttons(_summary(requests)) == [PRACTICE]
+    assert _buttons(_summary(requests)) == PRACTICE
     assert RU.lesson_recall_limit_text.split("{")[0] not in str(_summary(requests).text)
 
 
@@ -1786,7 +1897,7 @@ async def _seed_a_practiced_day_of_the_streak(
     )
 
 
-async def test_the_summary_before_a_lesson_recall_hides_the_streak_with_practice(
+async def test_the_offer_says_that_practice_keeps_the_streak_with_practice(
     send: Any,
     state: FSMContext,
     seed_student_record: SeedStudentRecord,
@@ -1798,9 +1909,11 @@ async def test_the_summary_before_a_lesson_recall_hides_the_streak_with_practice
 
     summary = _summary(requests)
     assert summary.text == (
-        RU.streak_text.format(days="4 дня") + "\n\n" + RU.lesson_recall_offer
+        RU.streak_text.format(days="4 дня")
+        + "\n\n"
+        + RU.lesson_recall_offer_keeps_streak
     )
-    assert _buttons(summary) == [PRACTICE]
+    assert _buttons(summary) == PRACTICE
 
 
 async def test_the_summary_without_a_lesson_recall_shows_the_streak_with_practice(

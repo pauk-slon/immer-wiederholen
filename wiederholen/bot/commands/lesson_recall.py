@@ -22,6 +22,7 @@ from wiederholen.bot.button_styles import RECOMMENDED
 from wiederholen.bot.commands.wiederholen import (
     LESSON_RECALL,
     NEXT_EXERCISE,
+    SKIP_LESSON_RECALL,
     clear_exercise_state,
     handle_next_exercise,
     offers_lesson_recall,
@@ -358,7 +359,13 @@ async def _start(
 ) -> None:
     data = await state.get_data()
     finished_lesson = data.get("finished_lesson")
-    assert finished_lesson is not None
+    if finished_lesson is None:
+        # A skip that came at almost the same time moved the chat on
+        if await _is_still_current(
+            state, lesson_recall_id, LessonRecallState.generating
+        ):
+            await state.set_state(None)
+        return
     language = get_language(data, course)
     locale = LOCALES[language]
     exercises = _lesson_exercises(course, finished_lesson)
@@ -494,6 +501,41 @@ async def handle_start(
         student_identity_store,
         anthropic_client,
         lesson_recall_id,
+    )
+
+
+@router.callback_query(F.data == SKIP_LESSON_RECALL)
+async def handle_skip(
+    callback: CallbackQuery,
+    state: FSMContext,
+    course: Course,
+    student_record_book: StudentRecordBook,
+    student_identity_store: StudentIdentityStore,
+    feature_flags: dict[str, frozenset[int]] | None = None,
+    cue_store: CueStore | None = None,
+) -> None:
+    current_state = await state.get_state()
+    data = await state.get_data()
+    generating = current_state == LessonRecallState.generating.state
+    # A tap on "Start" came first, before it removed this button
+    if current_state in _STARTED_STATES or (generating and not _wait_is_lost(data)):
+        await callback.answer()
+        return
+    if generating:
+        # A lost generation, or a later message would report it as failed
+        await clear_exercise_state(state, data)
+    else:
+        # So that a tap on "Start" after this one no longer starts a lesson
+        # recall
+        await state.update_data(finished_lesson=None)
+    await handle_next_exercise(
+        callback,
+        state,
+        course,
+        student_record_book,
+        student_identity_store,
+        cue_store=cue_store,
+        feature_flags=feature_flags,
     )
 
 

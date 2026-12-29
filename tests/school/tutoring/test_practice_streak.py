@@ -235,3 +235,24 @@ def test_an_offered_lesson_recall_after_the_streak_broke_marks_nothing() -> None
     Tutor(COURSE, student_record).record_lesson_recall_offered()
 
     assert student_record["practice_streak"]["lesson_recall_offered"] is False
+
+
+def test_an_offered_lesson_recall_puts_the_streak_with_practice_at_stake() -> None:
+    tutor = _finish_lesson(_record(), lesson_recall_offered=True)
+
+    streak = tutor.streak()
+
+    assert streak is not None
+    assert streak.practice_at_stake
+
+
+def test_the_streak_with_practice_is_at_stake_only_if_the_day_can_reset_it() -> None:
+    for student_record in (
+        _record(offered=True, practiced=True),
+        _record(offered=True, failed=True),
+        _record(offered=True, practice_days=0),
+        _record(offered=False),
+    ):
+        streak = Tutor(COURSE, student_record).streak()
+        assert streak is not None
+        assert not streak.practice_at_stake

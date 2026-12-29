@@ -29,6 +29,7 @@ from anthropic import AsyncAnthropic
 from opentelemetry import trace
 
 from wiederholen.bot import answer_diff, word_order_card
+from wiederholen.bot.button_styles import RECOMMENDED
 from wiederholen.bot.feature_flags import WORD_ORDER_CARDS_FLAG, has_feature
 from wiederholen.bot.l10n import (
     LOCALES,
@@ -78,6 +79,7 @@ NEXT_EXERCISE: Final = "__next__"
 RECALL: Final = "__recall__"
 STUDY_MORE: Final = "__study_more__"
 LESSON_RECALL: Final = "__lesson_recall__"
+SKIP_LESSON_RECALL: Final = "__skip_lesson_recall__"
 
 # Telegram's own limit for a photo's caption — well below the 4096 a plain
 # text message gets. A question long enough to exceed it (word_bank's own
@@ -277,14 +279,23 @@ def _lesson_recall_is_on(
     )
 
 
-def _make_practice_button(locale: Locale) -> InlineKeyboardMarkup:
+def _make_practice_buttons(locale: Locale) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
                 InlineKeyboardButton(
-                    text=locale.btn_lesson_recall_start, callback_data=LESSON_RECALL
+                    text=locale.btn_lesson_recall_start,
+                    callback_data=LESSON_RECALL,
+                    style=RECOMMENDED,
                 )
-            ]
+            ],
+            # Below, so that a tap meant for the other button misses it. Some
+            # apps ignore the style, and the place still shows the main step
+            [
+                InlineKeyboardButton(
+                    text=locale.btn_recall_skip, callback_data=SKIP_LESSON_RECALL
+                )
+            ],
         ]
     )
 
@@ -881,8 +892,13 @@ async def _check_answer(
             if offered is not None:
                 blocks.append(f"{LOCALES[offered].language_offer}: /language")
         if gets_lesson_recall:
-            # Right above the button that it explains
-            blocks.append(locale.lesson_recall_offer)
+            # Right above the buttons that it explains
+            streak = tutor.streak()
+            blocks.append(
+                locale.lesson_recall_offer_keeps_streak
+                if streak is not None and streak.practice_at_stake
+                else locale.lesson_recall_offer
+            )
         summary = "\n\n".join(blocks) or None
         if recall_mode == RecallMode.required:
             # The summary comes before the recall, without buttons. The recall
@@ -903,8 +919,7 @@ async def _check_answer(
             )
             return
         if gets_lesson_recall:
-            # The practice is the only way on. A button says what comes next
-            reply_markup = _make_practice_button(locale)
+            reply_markup = _make_practice_buttons(locale)
         elif recall_mode == RecallMode.optional:
             reply_markup = _make_recall_buttons(locale.btn_recall, next_label)
         else:
