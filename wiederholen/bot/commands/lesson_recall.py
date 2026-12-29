@@ -509,15 +509,19 @@ async def handle_skip(
     cue_store: CueStore | None = None,
 ) -> None:
     current_state = await state.get_state()
+    data = await state.get_data()
+    generating = current_state == LessonRecallState.generating.state
     # A tap on "Start" came first, before it removed this button
-    if current_state in _STARTED_STATES or (
-        current_state == LessonRecallState.generating.state
-        and not _wait_is_lost(await state.get_data())
-    ):
+    if current_state in _STARTED_STATES or (generating and not _wait_is_lost(data)):
         await callback.answer()
         return
-    # So that a tap on "Start" after this one no longer starts a lesson recall
-    await state.update_data(finished_lesson=None)
+    if generating:
+        # A lost generation, or a later message would report it as failed
+        await clear_exercise_state(state, data)
+    else:
+        # So that a tap on "Start" after this one no longer starts a lesson
+        # recall
+        await state.update_data(finished_lesson=None)
     await handle_next_exercise(
         callback,
         state,

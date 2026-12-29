@@ -254,6 +254,35 @@ async def test_skip_during_the_generation_leaves_it_alone(
     assert await state.get_state() == LessonRecallState.generating.state
 
 
+async def test_skip_after_a_lost_generation_leaves_no_lesson_recall_behind(
+    send: Any, state: FSMContext, generate: AsyncMock
+) -> None:
+    await _finish_lesson(send, state)
+    await state.set_state(LessonRecallState.generating)
+    await state.update_data({_WAITING_SINCE_KEY: time.time() - 120})
+
+    await send.callback(SKIP_LESSON_RECALL)
+
+    assert await state.get_state() == "UserState:answering"
+    assert _WAITING_SINCE_KEY not in await state.get_data()
+
+
+async def test_skip_after_a_lost_generation_on_a_done_day_clears_the_state(
+    send: Any, state: FSMContext, generate: AsyncMock
+) -> None:
+    await _finish_lesson(send, state)
+    await state.set_state(LessonRecallState.generating)
+    await state.update_data({_WAITING_SINCE_KEY: time.time() - 120})
+
+    await send.callback(
+        SKIP_LESSON_RECALL, course=Course([], lesson_recall_guide=GUIDE)
+    )
+
+    assert await state.get_state() is None
+    requests = await send.message("hallo")
+    assert RU.lesson_recall_generation_failed not in [r.text for r in _sent(requests)]
+
+
 async def test_skip_after_the_start_leaves_the_lesson_recall_alone(
     send: Any, state: FSMContext, generate: AsyncMock
 ) -> None:
