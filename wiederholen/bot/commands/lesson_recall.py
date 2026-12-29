@@ -635,8 +635,10 @@ async def _check(
     if check.is_correct:
         mark = locale.correct_mark
         if completion := _shown_completion(check, answer):
+            # The marks look like a correction, so the verdict comes first
             paragraphs.append(
-                locale.lesson_recall_completion.format(
+                f"{locale.correct} "
+                + locale.lesson_recall_completion.format(
                     completion=_quote(_completion_html(answer, completion))
                 )
             )

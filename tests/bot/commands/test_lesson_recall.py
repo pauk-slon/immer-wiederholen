@@ -613,7 +613,7 @@ async def test_a_completion_marks_every_added_word_then_the_explanation(
     requests = await send.message("Du <erschrickst>")
 
     assert _sent(requests)[-1].text == (
-        f"{RU.correct_mark} Полностью:\n<blockquote><u>Ach</u>, du &lt;erschrickst&gt; "
+        f"{RU.correct_mark} Правильно! Можно добавить:\n<blockquote><u>Ach</u>, du &lt;erschrickst&gt; "
         "<u>schon</u> <u>wieder</u>!</blockquote>"
         "\n\n«Ой» и «опять» — это ach и schon wieder."
     )
