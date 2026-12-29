@@ -234,6 +234,35 @@ def _shown_correction(check: TranslationCheck, answer: str) -> str | None:
     return None
 
 
+def _offered_completion(check: TranslationCheck, answer: str) -> str | None:
+    # A completion that differs only in case or punctuation adds nothing
+    if (
+        check.completion
+        and answer_diff.count_changed_words(
+            answer, check.completion, ignore_punctuation=True
+        )[0]
+    ):
+        return check.completion
+    return None
+
+
+def _shown_completion(check: TranslationCheck, answer: str) -> str | None:
+    # A completion that changes a word of a correct answer would contradict
+    # the verdict
+    completion = _offered_completion(check, answer)
+    if completion and answer_diff.only_adds_words(
+        answer, completion, ignore_punctuation=True
+    ):
+        return completion
+    return None
+
+
+def _completion_html(answer: str, completion: str) -> str:
+    # Unlike a correction, every mark is an added word, so many marks still
+    # show where the words are
+    return answer_diff.correct(answer, [completion], ignore_punctuation=True).answer
+
+
 def _correction_html(answer: str, correction: str) -> str:
     changed, total = answer_diff.count_changed_words(
         answer, correction, ignore_punctuation=True
@@ -572,6 +601,11 @@ async def _check(
             span.set_attribute(
                 "lesson_recall.verdict", "correct" if check.is_correct else "wrong"
             )
+            if _offered_completion(check, answer):
+                span.set_attribute(
+                    "lesson_recall.completed",
+                    _shown_completion(check, answer) is not None,
+                )
             if not check.is_correct:
                 span.set_attribute(
                     "lesson_recall.corrected",
@@ -600,9 +634,20 @@ async def _check(
     paragraphs = []
     if check.is_correct:
         mark = locale.correct_mark
-        paragraphs.append(
-            html.escape(check.explanation) if check.explanation else locale.correct
-        )
+        if completion := _shown_completion(check, answer):
+            # The marks look like a correction, so the verdict comes first
+            paragraphs.append(
+                f"{locale.correct} "
+                + locale.lesson_recall_completion.format(
+                    completion=_quote(_completion_html(answer, completion))
+                )
+            )
+            if check.explanation:
+                paragraphs.append(html.escape(check.explanation))
+        else:
+            paragraphs.append(
+                html.escape(check.explanation) if check.explanation else locale.correct
+            )
     else:
         if correction := _shown_correction(check, answer):
             mark = locale.lesson_recall_correction_mark

@@ -1,6 +1,11 @@
 import pytest
 
-from wiederholen.bot.answer_diff import Correction, correct, count_changed_words
+from wiederholen.bot.answer_diff import (
+    Correction,
+    correct,
+    count_changed_words,
+    only_adds_words,
+)
 
 
 @pytest.mark.parametrize(
@@ -128,4 +133,33 @@ def test_count_changed_words_counts_the_marked_words(
 ) -> None:
     assert (
         count_changed_words(user_text, correct_text, ignore_punctuation=True) == counts
+    )
+
+
+@pytest.mark.parametrize(
+    ("user_text", "completed_text", "adds_only"),
+    [
+        ("Du erschrickst", "Ach, du erschrickst schon wieder!", True),
+        ("Das ist gut.", "Das ist sehr gut!", True),
+        ("Das ist gut", "Das ist gut", True),
+        ("Du erschrickst", "Du erschreckst schon wieder", False),
+        ("Ich komme morgen", "Morgen komme ich auch", False),
+        ("Das ist gut", "Das gut", False),
+        ("Ich habe ein Hund", "Ich habe einen Hund", False),
+    ],
+    ids=[
+        "added words",
+        "added word",
+        "same",
+        "changed word",
+        "moved word",
+        "removed",
+        "added letters",
+    ],
+)
+def test_only_adds_words_requires_every_word_in_its_order(
+    user_text: str, completed_text: str, adds_only: bool
+) -> None:
+    assert (
+        only_adds_words(user_text, completed_text, ignore_punctuation=True) == adds_only
     )

@@ -208,6 +208,13 @@ The bot marks the changes in the correction in the same way as a mistake in an e
 - **Removed words.** If the correction only removes words, the bot shows the learner's answer with these words struck through. If the correction also changes other words, the removed words have no mark (see [#381](https://github.com/pauk-slon/immer-wiederholen/issues/381)).
 - **A rewritten sentence.** If the correction changes at least three words and more than half of its words, the bot shows it without marks. Marks on most of a sentence don't show where the mistakes are, and the explanation names them. The minimum of three words keeps the marks in a short sentence, where two marks still help.
 
+After a right translation, the bot shows the [completion](glossary.md#practice-after-an-answer) from the model, if it has one (see [AI-generated content](authoring.md#checking-a-translation)). The bot marks the added words. The rule of a rewritten sentence doesn't apply, because every mark is an added word. The explanation comes after the completion, as after a correction. The result keeps the sign and the text of a right answer, because the translation is correct. The marks look like the marks of a correction, so the text of the verdict comes first. The label presents the completion as optional, not as a missing part.
+
+The bot shows a right translation without a completion in two cases:
+
+- **A changed word.** The completion changes, moves or adds letters to a word of the answer. It would be a correction of a right translation.
+- **No added word.** The completion differs from the answer only in case or punctuation.
+
 "I don't know" shows the reference and the [explanation of the sentence](glossary.md#practice-after-an-answer). The model writes this explanation together with the sentence (see [AI-generated content](authoring.md#writing-the-task)). A learner who doesn't know the translation then still learns how the sentence uses the exercises of the lesson. The result has the learn sign, as after a wrong first answer to a pair (see [Answering](#answering)). It isn't the sign of a wrong answer, because the learner gave no translation, and a sign of a wrong answer would punish an honest answer. It isn't the sign of a correction either, because the reference isn't the learner's sentence. "I don't know" works only in `translating`, and after the reference the state is `reading`. So a second fast tap on "I don't know" doesn't skip the next sentence too. A sentence has no button that leaves the lesson recall, because such a button would look like "I don't know". "I don't know" needs no model call, so the learner gets the result at once, and gets to the end quickly. A sentence without an explanation of the sentence gets a result with only the reference. "I don't know" changes nothing in the repetition schedule. It isn't an answer, so it doesn't count for the streak with practice.
 
 After the last sentence, the bot sends a summary with the streak with practice, if an answered sentence of this lesson recall counted for a streak. A sentence's result doesn't show it. Without the streak with practice, the summary has nothing to show. Then the bot sends no summary, and the button of the next lesson goes on the result of the last sentence. The bot clears the exercise state, so this button starts a new lesson. The button has the same text as the button that starts a new lesson after a lesson, because it does the same thing.
@@ -216,7 +223,7 @@ The summary doesn't count the right translations, for the same reasons as the su
 
 To leave a lesson recall early, the learner sends `/wiederholen`. Every button that shows an exercise, for example the button of a reminder, also ends the lesson recall, because it changes the FSM state. Other commands, such as `/progress`, leave the lesson recall as it is.
 
-The result is HTML because of the marks, so the explanation and the reference go through `html.escape()`. `answer_diff.py` escapes the correction itself (see [Showing an exercise](#showing-an-exercise)).
+The result is HTML because of the marks, so the explanation and the reference go through `html.escape()`. `answer_diff.py` escapes the correction and the completion itself (see [Showing an exercise](#showing-an-exercise)).
 
 ### The data
 

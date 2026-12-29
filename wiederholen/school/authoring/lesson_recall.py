@@ -152,6 +152,13 @@ _CHECK_TOOL: Final[ToolParam] = {
                 "An empty string if the answer is correct or the guide gives no "
                 "correction for it.",
             },
+            "completion": {
+                "type": "string",
+                "description": "For a correct answer, the learner's answer with "
+                "the words that the guide says to add. The added words aren't "
+                "mistakes. An empty string if the answer is wrong or the guide "
+                "adds nothing to it.",
+            },
             "mistakes": {
                 "type": "array",
                 "items": {
@@ -230,6 +237,7 @@ class TranslationCheck:
     explanation: str | None
     correction: str | None
     mistakes: tuple[Pair, ...] = ()
+    completion: str | None = None
 
 
 # Both requests send both tools, so that they share the cached prefix
@@ -480,7 +488,14 @@ async def check_translation(
         explanation=explanation.strip() or None,
         correction=correction.strip() or None,
         mistakes=_parse_mistakes(tool_input.get("mistakes")),
+        completion=_parse_completion(tool_input.get("completion"), is_correct),
     )
+
+
+def _parse_completion(raw: object, is_correct: bool) -> str | None:
+    if not is_correct or not isinstance(raw, str):
+        return None
+    return raw.strip() or None
 
 
 def _parse_mistakes(raw: object) -> tuple[Pair, ...]:

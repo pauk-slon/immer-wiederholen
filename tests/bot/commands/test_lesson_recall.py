@@ -599,6 +599,54 @@ async def test_a_wrong_translation_shows_the_correction_then_the_explanation(
     assert _sent(requests)[-1].parse_mode == "HTML"
 
 
+async def test_a_completion_marks_every_added_word_then_the_explanation(
+    send: Any, state: FSMContext, generate: AsyncMock, check: AsyncMock
+) -> None:
+    await _start(send, state)
+    check.return_value = TranslationCheck(
+        is_correct=True,
+        explanation="«Ой» и «опять» — это ach и schon wieder.",
+        correction=None,
+        completion="Ach, du <erschrickst> schon wieder!",
+    )
+
+    requests = await send.message("Du <erschrickst>")
+
+    assert _sent(requests)[-1].text == (
+        f"{RU.correct_mark} Правильно! Можно добавить:\n<blockquote><u>Ach</u>, du &lt;erschrickst&gt; "
+        "<u>schon</u> <u>wieder</u>!</blockquote>"
+        "\n\n«Ой» и «опять» — это ach и schon wieder."
+    )
+
+
+@pytest.mark.parametrize(
+    "completion",
+    [
+        "Du erschreckst schon wieder.",
+        "Du erschrickstst",
+        "Du erschrickst",
+        "du erschrickst!",
+    ],
+    ids=[
+        "changes a word",
+        "adds letters",
+        "same as the answer",
+        "differs in case and punctuation",
+    ],
+)
+async def test_a_completion_that_doesnt_only_add_words_isnt_shown(
+    send: Any, state: FSMContext, generate: AsyncMock, check: AsyncMock, completion: str
+) -> None:
+    await _start(send, state)
+    check.return_value = TranslationCheck(
+        is_correct=True, explanation=None, correction=None, completion=completion
+    )
+
+    requests = await send.message("Du erschrickst")
+
+    assert _sent(requests)[-1].text == f"{RU.correct_mark} {RU.correct}"
+
+
 async def test_a_correction_that_only_removes_words_strikes_them_through(
     send: Any, state: FSMContext, generate: AsyncMock, check: AsyncMock
 ) -> None:
@@ -1219,6 +1267,38 @@ async def test_the_spans_record_the_generation_and_the_check(
         "lesson_recall.sentence_topics": ("government", "government"),
         "lesson_recall.failure": "model did not call the expected tool",
     }
+
+
+@pytest.mark.parametrize(
+    ("completion", "completed"),
+    [
+        ("Du erschrickst schon wieder.", True),
+        ("Du erschreckst schon wieder.", False),
+        ("Du erschrickst.", None),
+        (None, None),
+    ],
+    ids=["shown", "changes a word", "adds no word", "none"],
+)
+async def test_the_check_records_whether_it_showed_the_completion(
+    send: Any,
+    state: FSMContext,
+    generate: AsyncMock,
+    check: AsyncMock,
+    tracer: Tracer,
+    exporter: InMemorySpanExporter,
+    completion: str | None,
+    completed: bool | None,
+) -> None:
+    await _start(send, state)
+    check.return_value = TranslationCheck(
+        is_correct=True, explanation=None, correction=None, completion=completion
+    )
+
+    with patch("wiederholen.bot.commands.lesson_recall.default_tracer", tracer):
+        await send.message("Du erschrickst")
+
+    (span,) = exporter.get_finished_spans()
+    assert (span.attributes or {}).get("lesson_recall.completed") == completed
 
 
 async def test_the_check_records_the_mistakes_and_introduces_new_pairs(
