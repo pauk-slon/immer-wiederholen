@@ -22,6 +22,7 @@ from wiederholen.bot.button_styles import RECOMMENDED
 from wiederholen.bot.commands.wiederholen import (
     LESSON_RECALL,
     NEXT_EXERCISE,
+    SKIP_LESSON_RECALL,
     clear_exercise_state,
     handle_next_exercise,
     offers_lesson_recall,
@@ -494,6 +495,37 @@ async def handle_start(
         student_identity_store,
         anthropic_client,
         lesson_recall_id,
+    )
+
+
+@router.callback_query(F.data == SKIP_LESSON_RECALL)
+async def handle_skip(
+    callback: CallbackQuery,
+    state: FSMContext,
+    course: Course,
+    student_record_book: StudentRecordBook,
+    student_identity_store: StudentIdentityStore,
+    feature_flags: dict[str, frozenset[int]] | None = None,
+    cue_store: CueStore | None = None,
+) -> None:
+    current_state = await state.get_state()
+    # A tap on "Start" came first, before it removed this button
+    if current_state in _STARTED_STATES or (
+        current_state == LessonRecallState.generating.state
+        and not _wait_is_lost(await state.get_data())
+    ):
+        await callback.answer()
+        return
+    # So that a tap on "Start" after this one no longer starts a lesson recall
+    await state.update_data(finished_lesson=None)
+    await handle_next_exercise(
+        callback,
+        state,
+        course,
+        student_record_book,
+        student_identity_store,
+        cue_store=cue_store,
+        feature_flags=feature_flags,
     )
 
 
