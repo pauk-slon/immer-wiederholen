@@ -125,6 +125,26 @@ def test_a_lesson_puts_another_word_between_two_exercises_of_one_word() -> None:
         assert words[:2] != ["warten", "warten"]
 
 
+def test_a_lesson_takes_a_second_pair_of_a_word_only_if_no_other_word_is_left() -> None:
+    course = Course(
+        [
+            make_exercise(word="warten", topic="government"),
+            make_exercise(word="warten", topic="partizip_ii"),
+            make_exercise(word="hoffen"),
+            make_exercise(word="denken"),
+        ]
+    )
+
+    for _ in range(50):
+        lesson: dict = {}
+        words = [
+            _next(Tutor(course, {}, lesson=lesson, lesson_size=4)).word
+            for _ in range(4)
+        ]
+        assert words[:3].count("warten") == 1
+        assert words[3] == "warten"
+
+
 def test_new_words_of_a_lesson_use_the_daily_limit() -> None:
     reviewed, reviewed_schedule = make_reviews_answered_today()
     course = Course(

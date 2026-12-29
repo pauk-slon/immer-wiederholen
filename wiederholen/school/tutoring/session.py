@@ -427,8 +427,9 @@ class Tutor:
 
     def _select_lesson_exercises(self) -> list[Exercise]:
         # The single-exercise pick, repeated: each exercise counts as the
-        # last answer for the next pick, a pair is taken at most once, and
-        # a new word spends the daily budget as soon as it is taken
+        # last answer for the next pick, a pair is taken at most once, a word
+        # of the lesson is avoided, and a new word spends the daily budget as
+        # soon as it is taken
         due_introduced = self._get_due_pairs(is_introduced=True)
         due_not_introduced = self._get_due_pairs(is_introduced=False)
         not_scheduled = self._get_available_not_scheduled_pairs()
@@ -461,6 +462,7 @@ class Tutor:
                 budget,
                 last_pair,
                 word_levels,
+                lesson_words={exercise.word for exercise in selected},
             )
             if selected_word is None:
                 if not selected:
