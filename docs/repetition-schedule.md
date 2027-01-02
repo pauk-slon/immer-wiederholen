@@ -111,11 +111,11 @@ The sample of fresh words prefers easy words, so new material comes in about the
 
 `select_topic()` then prefers a topic of the chosen word that is **due for review**, which means that the learner answered it before and it is due today. If there is no such topic, it picks among the new topics of the word. These include the topics that a link scheduled on an earlier day and that the learner hasn't answered yet. A review has a deadline, and new material doesn't.
 
-The pick among the new topics uses the level too. The weight of a topic is the weight of its pair level (`Course.pair_levels`), with the same rule as for fresh words. The base is the lowest level among the new topics of the word that no link scheduled, and a topic without a level has the weight 1. A word comes early because of its easiest pair, so without this rule it often brings a harder topic with it. For example, a verb with a new `partizip_ii` pair at A1 and a new `praeteritum` pair at B1 would give the B1 exercise half of the time. With the rule, the B1 exercise comes in about 1 of 17 picks. It still comes, so a hard topic of a word doesn't wait until the easy topics of all words are done. When none of these topics has a level, the pick is equal, as before the rule.
+A word comes early because of its easiest pair. Without a rule, it often brings a harder topic with it. So the pick among the new topics uses the level too. Each new topic gets the weight of the level of its pair (`Course.pair_levels`), with the same rule as for fresh words. The base is the lowest level of the new topics that no link scheduled. A topic without a level has the weight 1. For example, a verb with a new `partizip_ii` pair at A1 and a new `praeteritum` pair at B1 gives the B1 pair in about 1 of 17 picks, not in half of them. The B1 pair still comes sometimes. So a harder topic doesn't wait until the learner starts every easier topic of the word. When none of these topics has a level, the pick is equal.
 
-A topic that a link scheduled keeps the weight 1, whatever its level. A link schedules a topic so that it comes soon after its source, and the source is often easier. With a weight by level, the link wouldn't bring a harder topic. A queued word is taken whatever its level for the same reason.
+A topic that a link scheduled gets the weight 1, whatever its level. A link schedules a topic so that it comes soon after its source. The source is often easier. With a weight by level, the link would seldom bring a harder topic. A queued word is taken whatever its level for the same reason.
 
-Reviews, queued words and the choice of an exercise in a pair don't use the level.
+Reviews, queued words, topics that a link scheduled and the choice of an exercise in a pair don't use the level.
 
 ### Lessons
 

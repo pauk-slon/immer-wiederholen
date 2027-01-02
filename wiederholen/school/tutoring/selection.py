@@ -129,8 +129,7 @@ class SelectablePairs:
             without_last_topic = [t for t in candidate_topics if t != last_pair[1]]
             if without_last_topic:
                 candidate_topics = without_last_topic
-        # A topic that a link queued keeps the weight 1 whatever its level,
-        # as a queued word does, so the link still brings it
+        # A link brings its topic whatever the level, as it does a queued word
         unscheduled_levels = {
             topic: pair_levels[(word, topic)]
             for topic in candidate_topics
