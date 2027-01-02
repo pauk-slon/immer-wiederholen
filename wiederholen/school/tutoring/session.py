@@ -479,7 +479,9 @@ class Tutor:
             if selected_word not in introduced_words:
                 introduced_words = introduced_words | {selected_word}
                 budget -= 1
-            selected_topic = selectable_pairs.select_topic(selected_word, last_pair)
+            selected_topic = selectable_pairs.select_topic(
+                selected_word, last_pair, self._course.pair_levels
+            )
             candidates = self._exercises_by_word_topic[selected_word][selected_topic]
             if filtered_exercises := [
                 exercise

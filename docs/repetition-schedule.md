@@ -109,9 +109,13 @@ The sample of fresh words prefers easy words, so new material comes in about the
 - A word without a level has the weight 1, the same as the easiest words, so a new exercise without a level doesn't wait at the end.
 - When no fresh word has a level, the sample is equal, as with `random.sample()`. So a course without levels gives the same choices for the same seed as before.
 
-The level affects only the sample of fresh words. Reviews, queued words, `select_topic()` and the choice of an exercise in a pair don't use it. So a word that comes early because of an easy topic can bring a harder topic with it.
-
 `select_topic()` then prefers a topic of the chosen word that is **due for review**, which means that the learner answered it before and it is due today. If there is no such topic, it picks among the new topics of the word. These include the topics that a link scheduled on an earlier day and that the learner hasn't answered yet. A review has a deadline, and new material doesn't.
+
+A word comes early because of its easiest pair. Without a rule, it often brings a harder topic with it. So the pick among the new topics uses the level too. Each new topic gets the weight of the level of its pair (`Course.pair_levels`), with the same rule as for fresh words. The base is the lowest level of the new topics that no link scheduled. A topic without a level has the weight 1. For example, a verb with a new `partizip_ii` pair at A1 and a new `praeteritum` pair at B1 gives the B1 pair in about 1 of 17 picks, not in half of them. The B1 pair still comes sometimes. So a harder topic doesn't wait until the learner starts every easier topic of the word. When none of these topics has a level, the pick is equal.
+
+A topic that a link scheduled gets the weight 1, whatever its level. A link schedules a topic so that it comes soon after its source. The source is often easier. With a weight by level, the link would seldom bring a harder topic. A queued word is taken whatever its level for the same reason.
+
+Reviews, queued words, topics that a link scheduled and the choice of an exercise in a pair don't use the level.
 
 ### Lessons
 
