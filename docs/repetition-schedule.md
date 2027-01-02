@@ -109,9 +109,11 @@ The sample of fresh words prefers easy words, so new material comes in about the
 - A word without a level has the weight 1, the same as the easiest words, so a new exercise without a level doesn't wait at the end.
 - When no fresh word has a level, the sample is equal, as with `random.sample()`. So a course without levels gives the same choices for the same seed as before.
 
-The level affects only the sample of fresh words. Reviews, queued words, `select_topic()` and the choice of an exercise in a pair don't use it. So a word that comes early because of an easy topic can bring a harder topic with it.
-
 `select_topic()` then prefers a topic of the chosen word that is **due for review**, which means that the learner answered it before and it is due today. If there is no such topic, it picks among the new topics of the word. These include the topics that a link scheduled on an earlier day and that the learner hasn't answered yet. A review has a deadline, and new material doesn't.
+
+The pick among the new topics uses the level too. The weight of a topic is the weight of its pair level (`Course.pair_levels`), with the same rule as for fresh words. The base is the lowest level among the new topics of the word, and a topic without a level has the weight 1. A word comes early because of its easiest pair, so without this rule it often brings a harder topic with it. For example, a word with a new `genus` pair at A1 and a new `praeteritum` pair at B1 would give the B1 exercise half of the time. With the rule, the B1 exercise comes in about 1 of 17 picks. It still comes, so a hard topic of a word doesn't wait until the easy topics of all words are done. When no new topic of the word has a level, the pick is equal, as before the rule.
+
+Reviews, queued words and the choice of an exercise in a pair don't use the level.
 
 ### Lessons
 

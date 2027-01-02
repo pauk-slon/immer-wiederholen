@@ -161,3 +161,75 @@ def test_a_word_of_the_lesson_is_picked_only_if_no_other_word_is_left() -> None:
             )
             is not None
         )
+
+
+def _topic_counts(
+    pairs: SelectablePairs,
+    word: str,
+    pair_levels: Mapping[tuple[str, str], float],
+    runs: int = 4000,
+) -> Counter[str]:
+    picks: Counter[str] = Counter()
+    for seed in range(runs):
+        random.seed(seed)
+        picks[pairs.select_topic(word, None, pair_levels)] += 1
+    return picks
+
+
+def test_a_new_topic_is_picked_in_the_ratio_of_its_level_weight() -> None:
+    # An easy topic brings its word, and the word shouldn't bring a hard
+    # topic as often as the easy one: 1, 0.25, and 1 without a level
+    pairs = SelectablePairs(
+        due_introduced=set(),
+        due_not_introduced=set(),
+        not_scheduled={
+            ("sprechen", "genus"),
+            ("sprechen", "praeteritum"),
+            ("sprechen", "partizip_ii"),
+        },
+    )
+    pair_levels = {("sprechen", "genus"): 1, ("sprechen", "praeteritum"): 2}
+
+    picks = _topic_counts(pairs, "sprechen", pair_levels)
+
+    total_weight = 1 + 0.25 + 1
+    assert picks["genus"] / 4000 == pytest.approx(1 / total_weight, abs=0.03)
+    assert picks["praeteritum"] / 4000 == pytest.approx(0.25 / total_weight, abs=0.03)
+    assert picks["partizip_ii"] / 4000 == pytest.approx(1 / total_weight, abs=0.03)
+
+
+def test_a_due_topic_is_picked_whatever_its_level() -> None:
+    pairs = SelectablePairs(
+        due_introduced={("sprechen", "praeteritum"), ("sprechen", "partizip_ii")},
+        due_not_introduced=set(),
+        not_scheduled={("sprechen", "genus")},
+    )
+    pair_levels = {
+        ("sprechen", "praeteritum"): 4,
+        ("sprechen", "partizip_ii"): 1,
+        ("sprechen", "genus"): 1,
+    }
+
+    picks = _topic_counts(pairs, "sprechen", pair_levels)
+
+    assert picks["genus"] == 0
+    assert picks["praeteritum"] / 4000 == pytest.approx(0.5, abs=0.03)
+
+
+def test_without_topic_levels_the_topic_choice_is_equal(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The same random calls as before levels, so the same seed gives the
+    # same choices
+    pairs = SelectablePairs(
+        due_introduced=set(),
+        due_not_introduced=set(),
+        not_scheduled={("sprechen", "genus"), ("sprechen", "praeteritum")},
+    )
+
+    def no_weighted_choice(*args: object, **kwargs: object) -> None:
+        raise AssertionError("the weighted choice must not run")
+
+    monkeypatch.setattr(random, "choices", no_weighted_choice)
+
+    assert pairs.select_topic("sprechen", None, {}) in {"genus", "praeteritum"}

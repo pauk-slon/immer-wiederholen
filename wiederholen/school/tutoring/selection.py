@@ -6,18 +6,22 @@ from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 
 
+def _level_weight(level: float, base: float) -> float:
+    # The lowest level is the base with the weight 1, and the weight halves
+    # with each half level above it
+    return 2 ** (-2 * (level - base))
+
+
 def _sample_by_level(
     words: list[str], count: int, word_levels: Mapping[str, float]
 ) -> list[str]:
     # A weighted sample without replacement by the method of Efraimidis and
     # Spirakis. Each word gets the key random() ** (1 / weight), and the largest keys win.
-    # The lowest level is the base with the weight 1, and the weight halves
-    # with each half level above it. A word without a level has the weight 1
+    # A word without a level has the weight 1
     base = min(word_levels[word] for word in words if word in word_levels)
 
     def key(word: str) -> float:
-        level = word_levels.get(word, base)
-        weight = 2 ** (-2 * (level - base))
+        weight = _level_weight(word_levels.get(word, base), base)
         return random.random() ** (1 / weight)
 
     return heapq.nlargest(count, words, key=key)
@@ -110,7 +114,12 @@ class SelectablePairs:
         weights = [max(due_pairs_by_word[word], 1) for word in words]
         return random.choices(words, weights)[0]
 
-    def select_topic(self, word: str, last_pair: tuple[str, str] | None) -> str:
+    def select_topic(
+        self,
+        word: str,
+        last_pair: tuple[str, str] | None,
+        pair_levels: Mapping[tuple[str, str], float],
+    ) -> str:
         due_topics = [topic for w, topic in self.due_introduced if w == word]
         candidate_topics = due_topics or [
             topic for w, topic in self.not_introduced if w == word
@@ -119,4 +128,17 @@ class SelectablePairs:
             without_last_topic = [t for t in candidate_topics if t != last_pair[1]]
             if without_last_topic:
                 candidate_topics = without_last_topic
-        return random.choice(candidate_topics)
+        topic_levels = {
+            topic: pair_levels[(word, topic)]
+            for topic in candidate_topics
+            if (word, topic) in pair_levels
+        }
+        if due_topics or not topic_levels:
+            return random.choice(candidate_topics)
+        # A new topic without a level has the weight 1, as a fresh word does
+        base = min(topic_levels.values())
+        weights = [
+            _level_weight(topic_levels.get(topic, base), base)
+            for topic in candidate_topics
+        ]
+        return random.choices(candidate_topics, weights)[0]
