@@ -183,48 +183,69 @@ def test_a_new_topic_is_picked_in_the_ratio_of_its_level_weight() -> None:
         due_introduced=set(),
         due_not_introduced=set(),
         not_scheduled={
-            ("sprechen", "genus"),
-            ("sprechen", "praeteritum"),
             ("sprechen", "partizip_ii"),
+            ("sprechen", "praeteritum"),
+            ("sprechen", "konjunktiv_ii"),
         },
     )
-    pair_levels = {("sprechen", "genus"): 1, ("sprechen", "praeteritum"): 2}
+    pair_levels = {("sprechen", "partizip_ii"): 1, ("sprechen", "praeteritum"): 2}
 
     picks = _topic_counts(pairs, "sprechen", pair_levels)
 
     total_weight = 1 + 0.25 + 1
-    assert picks["genus"] / 4000 == pytest.approx(1 / total_weight, abs=0.03)
-    assert picks["praeteritum"] / 4000 == pytest.approx(0.25 / total_weight, abs=0.03)
     assert picks["partizip_ii"] / 4000 == pytest.approx(1 / total_weight, abs=0.03)
+    assert picks["praeteritum"] / 4000 == pytest.approx(0.25 / total_weight, abs=0.03)
+    assert picks["konjunktiv_ii"] / 4000 == pytest.approx(1 / total_weight, abs=0.03)
 
 
 def test_a_due_topic_is_picked_whatever_its_level() -> None:
     pairs = SelectablePairs(
         due_introduced={("sprechen", "praeteritum"), ("sprechen", "partizip_ii")},
         due_not_introduced=set(),
-        not_scheduled={("sprechen", "genus")},
+        not_scheduled={("sprechen", "konjunktiv_ii")},
     )
     pair_levels = {
         ("sprechen", "praeteritum"): 4,
         ("sprechen", "partizip_ii"): 1,
-        ("sprechen", "genus"): 1,
+        ("sprechen", "konjunktiv_ii"): 1,
     }
 
     picks = _topic_counts(pairs, "sprechen", pair_levels)
 
-    assert picks["genus"] == 0
+    assert picks["konjunktiv_ii"] == 0
     assert picks["praeteritum"] / 4000 == pytest.approx(0.5, abs=0.03)
+
+
+def test_a_topic_that_a_link_queued_keeps_the_weight_of_the_easiest_topic() -> None:
+    # A link made praeteritum due, so its level doesn't hold it back
+    pairs = SelectablePairs(
+        due_introduced=set(),
+        due_not_introduced={("sprechen", "praeteritum")},
+        not_scheduled={("sprechen", "partizip_ii"), ("sprechen", "konjunktiv_ii")},
+    )
+    pair_levels = {
+        ("sprechen", "praeteritum"): 3,
+        ("sprechen", "partizip_ii"): 1,
+        ("sprechen", "konjunktiv_ii"): 3,
+    }
+
+    picks = _topic_counts(pairs, "sprechen", pair_levels)
+
+    total_weight = 1 + 1 + 1 / 16
+    assert picks["praeteritum"] / 4000 == pytest.approx(1 / total_weight, abs=0.03)
+    assert picks["konjunktiv_ii"] / 4000 == pytest.approx(
+        1 / 16 / total_weight, abs=0.02
+    )
 
 
 def test_without_topic_levels_the_topic_choice_is_equal(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # The same random calls as before levels, so the same seed gives the
-    # same choices
+    # One equal choice, as before levels
     pairs = SelectablePairs(
         due_introduced=set(),
         due_not_introduced=set(),
-        not_scheduled={("sprechen", "genus"), ("sprechen", "praeteritum")},
+        not_scheduled={("sprechen", "partizip_ii"), ("sprechen", "praeteritum")},
     )
 
     def no_weighted_choice(*args: object, **kwargs: object) -> None:
@@ -232,4 +253,4 @@ def test_without_topic_levels_the_topic_choice_is_equal(
 
     monkeypatch.setattr(random, "choices", no_weighted_choice)
 
-    assert pairs.select_topic("sprechen", None, {}) in {"genus", "praeteritum"}
+    assert pairs.select_topic("sprechen", None, {}) in {"partizip_ii", "praeteritum"}

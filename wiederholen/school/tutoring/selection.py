@@ -120,25 +120,27 @@ class SelectablePairs:
         last_pair: tuple[str, str] | None,
         pair_levels: Mapping[tuple[str, str], float],
     ) -> str:
-        due_topics = [topic for w, topic in self.due_introduced if w == word]
-        candidate_topics = due_topics or [
+        # Sorted, so the same seed gives the same choice in every process
+        due_topics = sorted(topic for w, topic in self.due_introduced if w == word)
+        candidate_topics = due_topics or sorted(
             topic for w, topic in self.not_introduced if w == word
-        ]
+        )
         if last_pair is not None and last_pair[0] == word:
             without_last_topic = [t for t in candidate_topics if t != last_pair[1]]
             if without_last_topic:
                 candidate_topics = without_last_topic
-        topic_levels = {
+        # A topic that a link queued keeps the weight 1 whatever its level,
+        # as a queued word does, so the link still brings it
+        unscheduled_levels = {
             topic: pair_levels[(word, topic)]
             for topic in candidate_topics
-            if (word, topic) in pair_levels
+            if (word, topic) in self.not_scheduled and (word, topic) in pair_levels
         }
-        if due_topics or not topic_levels:
+        if due_topics or not unscheduled_levels:
             return random.choice(candidate_topics)
-        # A new topic without a level has the weight 1, as a fresh word does
-        base = min(topic_levels.values())
+        base = min(unscheduled_levels.values())
         weights = [
-            _level_weight(topic_levels.get(topic, base), base)
+            _level_weight(unscheduled_levels.get(topic, base), base)
             for topic in candidate_topics
         ]
         return random.choices(candidate_topics, weights)[0]

@@ -392,6 +392,25 @@ def test_fresh_words_with_a_lower_level_come_first_most_of_the_time() -> None:
     assert words.count("sein") / len(words) > a1_share_per_word / 2
 
 
+def test_a_fresh_word_brings_its_easy_topic_more_often_than_its_hard_one() -> None:
+    # The word comes because of its A1 pair, and its B1 pair comes in about
+    # 1 of 17 picks
+    tutor = Tutor(
+        Course(
+            [
+                make_exercise(word="sprechen", topic="partizip_ii", level=["A1"]),
+                make_exercise(word="sprechen", topic="praeteritum", level=["B1"]),
+            ]
+        ),
+        {},
+    )
+
+    random.seed(1234)
+    topics = [_next(tutor).topic for _ in range(2000)]
+
+    assert topics.count("praeteritum") / len(topics) == pytest.approx(1 / 17, abs=0.02)
+
+
 def test_queued_words_take_priority_and_can_exhaust_the_entire_budget() -> None:
     # Words with an expedited-but-never-answered entry (e.g. via a
     # chain/gate) fill the daily budget before any genuinely untouched word
